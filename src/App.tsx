@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from 'react';
+import { BottomNav } from './components/BottomNav';
+import { Header } from './components/Header';
+import { PumpSettingsModal } from './components/PumpSettingsModal';
+import { ShiftHistoryModal } from './components/ShiftHistoryModal';
+import { SideMenuDrawer } from './components/SideMenuDrawer';
+import { StartShiftScreen } from './components/StartShiftScreen';
+import { AccountsTab } from './components/tabs/AccountsTab';
+import { DenominationTab } from './components/tabs/DenominationTab';
+import { DutyPaymentTab } from './components/tabs/DutyPaymentTab';
+import { ExpensesTab } from './components/tabs/ExpensesTab';
+import { FuelPriceTab } from './components/tabs/FuelPriceTab';
+import { HomeTab } from './components/tabs/HomeTab';
+import { OilTab } from './components/tabs/OilTab';
+import { OutstandingTab } from './components/tabs/OutstandingTab';
+import { PaytmTab } from './components/tabs/PaytmTab';
+import { SettleTab } from './components/tabs/SettleTab';
+import { WaterTab } from './components/tabs/WaterTab';
+import { FuelHubProvider, useFuelHub } from './context/FuelHubContext';
+import type { ActiveTab } from './types/fuelHub';
+
+const FuelHubShell: React.FC = () => {
+  const { state } = useFuelHub();
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isPumpSettingsOpen, setIsPumpSettingsOpen] = useState(false);
+
+  // When a shift is completed and returns to Start Shift screen, reset default tab to home
+  useEffect(() => {
+    if (!state.isShiftActive) {
+      setActiveTab('home');
+    }
+  }, [state.isShiftActive]);
+
+  // Scroll to top when switching tabs
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeTab]);
+
+  if (!state.isShiftActive) {
+    return <StartShiftScreen />;
+  }
+
+  return (
+    <div className="min-h-dvh bg-[#F8F9FA] flex flex-col">
+      <Header onOpenMenu={() => setIsMenuOpen(true)} />
+
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
+        {activeTab === 'home' && <HomeTab />}
+        {activeTab === 'fuelPrice' && <FuelPriceTab />}
+        {activeTab === 'accounts' && <AccountsTab />}
+        {activeTab === 'oil' && <OilTab />}
+        {activeTab === 'water' && <WaterTab />}
+        {activeTab === 'dutyPayment' && <DutyPaymentTab />}
+        {activeTab === 'paytm' && <PaytmTab />}
+        {activeTab === 'outstanding' && <OutstandingTab />}
+        {activeTab === 'expenses' && <ExpensesTab />}
+        {activeTab === 'denomination' && <DenominationTab />}
+        {activeTab === 'settle' && (
+          <SettleTab
+            suppressPrint={isHistoryOpen}
+            onOpenHistory={() => setIsHistoryOpen(true)}
+            onNavigateTab={setActiveTab}
+          />
+        )}
+      </main>
+
+      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+
+      <SideMenuDrawer
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
+        onOpenFuelPrice={() => setActiveTab('fuelPrice')}
+      />
+
+      <ShiftHistoryModal
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+      />
+
+      <PumpSettingsModal
+        isOpen={isPumpSettingsOpen}
+        onClose={() => setIsPumpSettingsOpen(false)}
+      />
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <FuelHubProvider>
+      <FuelHubShell />
+    </FuelHubProvider>
+  );
+};
+
+export default App;
