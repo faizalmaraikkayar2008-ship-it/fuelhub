@@ -1,24 +1,52 @@
 import React from 'react';
-import { ChevronRight, History, SlidersHorizontal, Tag, X } from 'lucide-react';
-import { useFuelHub } from '../context/FuelHubContext';
+import {
+  Banknote,
+  Check,
+  CheckCircle2,
+  Clock,
+  Droplet,
+  Fuel,
+  GlassWater,
+  Receipt,
+  Smartphone,
+  Tag,
+  Truck,
+  Wallet,
+  X,
+} from 'lucide-react';
+import type { ActiveTab } from '../types/fuelHub';
 
 interface SideMenuDrawerProps {
   isOpen: boolean;
+  activeTab: ActiveTab;
   onClose: () => void;
-  onOpenHistory: () => void;
-  onOpenPumpSettings: () => void;
-  onOpenFuelPrice: () => void;
+  onSelectTab: (tab: ActiveTab) => void;
 }
+
+const ALL_FEATURES: {
+  id: ActiveTab;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { id: 'home', label: 'Pump Reading', icon: Fuel },
+  { id: 'accounts', label: 'Accounts', icon: Truck },
+  { id: 'oil', label: 'Oil & Duty Oil', icon: Droplet },
+  { id: 'water', label: 'Distilled Water', icon: GlassWater },
+  { id: 'dutyPayment', label: 'Duty Payment', icon: Wallet },
+  { id: 'paytm', label: 'Paytm', icon: Smartphone },
+  { id: 'outstanding', label: 'Outstanding', icon: Clock },
+  { id: 'expenses', label: 'Expenses', icon: Receipt },
+  { id: 'denomination', label: 'Denomination', icon: Banknote },
+  { id: 'fuelPrice', label: 'Fuel Price', icon: Tag },
+  { id: 'settle', label: 'Settle & Shift History', icon: CheckCircle2 },
+];
 
 export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   isOpen,
+  activeTab,
   onClose,
-  onOpenHistory,
-  onOpenPumpSettings,
-  onOpenFuelPrice,
+  onSelectTab,
 }) => {
-  const { state } = useFuelHub();
-
   if (!isOpen) return null;
 
   return (
@@ -32,7 +60,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
 
       {/* Drawer panel */}
       <aside className="relative z-10 w-80 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col">
-        <div className="p-5 bg-[#0F5132] text-white flex items-center justify-between">
+        <div className="p-5 bg-[#0F5132] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <img
               src="/logo.png"
@@ -44,7 +72,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 Fuel Hub
               </h2>
               <p className="text-xs text-emerald-100/85 mt-1 font-medium">
-                Shift Controls &amp; History
+                All Features
               </p>
             </div>
           </div>
@@ -58,86 +86,49 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           </button>
         </div>
 
-        <div className="p-4 space-y-2.5 flex-1 overflow-y-auto">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenHistory();
-            }}
-            className="w-full flex items-center justify-between p-4 rounded-2xl bg-[#F8F9FA] hover:bg-emerald-50/70 border border-slate-200/80 transition-colors text-left cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0F5132]/10 text-[#0F5132] flex items-center justify-center shrink-0">
-                <History className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-sm">Shift History</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  {state.shiftHistory.length === 0
-                    ? 'No completed shifts yet'
-                    : `${state.shiftHistory.length} completed shift${
-                        state.shiftHistory.length === 1 ? '' : 's'
-                      }`}
+        <nav
+          aria-label="All Features Navigation"
+          className="p-3 space-y-1 flex-1 overflow-y-auto"
+        >
+          {ALL_FEATURES.map(({ id, label, icon: Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  onSelectTab(id);
+                  onClose();
+                }}
+                className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#0F5132] text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-[#F8F9FA] hover:text-[#0F5132]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4.5 h-4.5 shrink-0 ${
+                      isActive ? 'text-[#F59E0B]' : 'text-slate-500'
+                    }`}
+                  />
+                  <span
+                    className={`text-sm truncate ${
+                      isActive ? 'font-extrabold' : 'font-semibold'
+                    }`}
+                  >
+                    {label}
+                  </span>
                 </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#0F5132]" />
-          </button>
+                {isActive && (
+                  <Check className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenFuelPrice();
-            }}
-            className="w-full flex items-center justify-between p-4 rounded-2xl bg-[#F8F9FA] hover:bg-emerald-50/70 border border-slate-200/80 transition-colors text-left cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#0F5132] flex items-center justify-center shrink-0">
-                <Tag className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-sm">
-                  Fuel Price Settings
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  P: {state.fuelPrices.petrol || '—'} • D:{' '}
-                  {state.fuelPrices.diesel || '—'} • PP:{' '}
-                  {state.fuelPrices.powerPetrol || '—'}
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#0F5132]" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenPumpSettings();
-            }}
-            className="w-full flex items-center justify-between p-4 rounded-2xl bg-[#F8F9FA] hover:bg-emerald-50/70 border border-slate-200/80 transition-colors text-left cursor-pointer group"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/15 text-amber-700 flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-sm">
-                  Pump Count Settings
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  P: {state.pumpCounts.petrol} • D: {state.pumpCounts.diesel} • PP:{' '}
-                  {state.pumpCounts.powerPetrol}
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#0F5132]" />
-          </button>
-        </div>
-
-        <div className="p-4 border-t border-slate-100 text-center text-xs text-slate-400 font-medium">
+        <div className="p-4 border-t border-slate-100 text-center text-xs text-slate-400 font-medium shrink-0">
           Auto-saved locally on this device
         </div>
       </aside>
