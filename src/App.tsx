@@ -35,7 +35,11 @@ const FuelHubShell: React.FC = () => {
 
   // Scroll to top when switching tabs
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      // Ignore on unsupported environments
+    }
   }, [activeTab]);
 
   if (!state.isShiftActive) {

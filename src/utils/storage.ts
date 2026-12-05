@@ -15,18 +15,28 @@ export const LEGACY_STORAGE_KEY = 'fuel_hub_state_v1';
 export const DEVICE_ID_KEY = 'fuel_hub_device_id_v1';
 export const STORAGE_KEY_PREFIX = 'fuel_hub_state_device_';
 
+function getSafeStorage(): Storage | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function getOrCreateDeviceId(): string {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = getSafeStorage();
+  if (!storage) {
     return 'local_default';
   }
   try {
-    let deviceId = window.localStorage.getItem(DEVICE_ID_KEY);
+    let deviceId = storage.getItem(DEVICE_ID_KEY);
     if (!deviceId) {
       deviceId =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      window.localStorage.setItem(DEVICE_ID_KEY, deviceId);
+      storage.setItem(DEVICE_ID_KEY, deviceId);
     }
     return deviceId;
   } catch {
@@ -123,19 +133,20 @@ export function createInitialState(): AppState {
 
 export function loadAppState(): AppState {
   const fallback = createInitialState();
-  if (typeof window === 'undefined' || !window.localStorage) {
+  const storage = getSafeStorage();
+  if (!storage) {
     return fallback;
   }
 
   try {
     const deviceKey = getDeviceStorageKey();
-    let raw = window.localStorage.getItem(deviceKey);
+    let raw = storage.getItem(deviceKey);
     if (!raw) {
-      const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
       if (legacyRaw) {
         raw = legacyRaw;
-        window.localStorage.setItem(deviceKey, legacyRaw);
-        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+        storage.setItem(deviceKey, legacyRaw);
+        storage.removeItem(LEGACY_STORAGE_KEY);
       }
     }
     if (!raw) return fallback;
@@ -218,9 +229,10 @@ export function loadAppState(): AppState {
 }
 
 export function saveAppState(state: AppState): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  const storage = getSafeStorage();
+  if (!storage) return;
   try {
-    window.localStorage.setItem(getDeviceStorageKey(), JSON.stringify(state));
+    storage.setItem(getDeviceStorageKey(), JSON.stringify(state));
   } catch {
     // Ignore storage quota errors silently
   }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fuel-hub-v2';
+const CACHE_NAME = 'fuel-hub-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -6,7 +6,7 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['/', '/index.html', '/logo.png', '/manifest.webmanifest']).catch(() => {})
+        cache.addAll(['/logo.png', '/manifest.webmanifest']).catch(() => {})
       )
   );
 });
@@ -22,18 +22,33 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+
+  // Always network-first for HTML navigations so Vercel redeploys never serve stale JS/CSS hashes
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
+          if (response && response.status === 200) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return response;
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      });
     })
   );
 });
