@@ -48,7 +48,11 @@ const FuelHubShell: React.FC = () => {
 
   return (
     <div className="min-h-dvh bg-[#F8F9FA] flex flex-col">
-      <Header onOpenMenu={() => setIsMenuOpen(true)} />
+      <Header
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenMenu={() => setIsMenuOpen(true)}
+      />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
         {activeTab === 'home' && <HomeTab />}
