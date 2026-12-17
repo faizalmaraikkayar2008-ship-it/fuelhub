@@ -48,17 +48,17 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl overflow-hidden border border-[#E5E7EB]">
+        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 text-amber-700 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">
+              <h3 className="text-base font-extrabold text-[#111827]">
                 Pump Count Settings
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#6B7280]">
                 Customize active nozzles (default 4 each)
               </p>
             </div>
@@ -67,7 +67,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-2 rounded-xl text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -77,7 +77,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
           {FUEL_ROWS.map(({ key, label, badgeClass }) => (
             <div
               key={key}
-              className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F9FA] border border-slate-200/80"
+              className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#F3F4F6] border border-[#E5E7EB]"
             >
               <div>
                 <span
@@ -85,7 +85,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                 >
                   {label.replace(' Pumps', '')}
                 </span>
-                <div className="font-bold text-slate-900 text-sm">{label}</div>
+                <div className="font-bold text-[#111827] text-sm">{label}</div>
               </div>
 
               <div className="flex items-center gap-2.5">
@@ -93,11 +93,11 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                   type="button"
                   onClick={() => adjust(key, -1)}
                   aria-label={`Decrease ${label}`}
-                  className="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-white border border-[#E5E7EB] shadow-xs flex items-center justify-center text-[#111827] hover:bg-[#F4F6F0] active:scale-95 cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="w-8 text-center text-lg font-extrabold text-slate-900 tabular-nums">
+                <span className="w-8 text-center text-lg font-extrabold text-[#111827] tabular-nums">
                   {counts[key]}
                 </span>
                 <button
@@ -113,11 +113,11 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
           ))}
         </div>
 
-        <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex gap-3">
+        <div className="px-5 py-4 bg-[#F4F6F0] border-t border-[#E5E7EB] flex gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 px-4 rounded-xl border border-slate-200 bg-white font-bold text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="flex-1 py-3 px-4 rounded-xl border border-[#E5E7EB] bg-white font-bold text-sm text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
           >
             Cancel
           </button>

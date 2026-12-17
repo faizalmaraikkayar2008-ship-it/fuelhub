@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Clock, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { OutstandingEntry } from '../../types/fuelHub';
-import { formatCurrency, toNum } from '../../utils/calculations';
+import { formatCurrency2, toNum } from '../../utils/calculations';
 
 export const OutstandingTab: React.FC = () => {
   const {
@@ -37,33 +37,23 @@ export const OutstandingTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Total Outstanding Banner */}
-      <div className="bg-[#0F5132] rounded-2xl p-4 text-white shadow-md shadow-[#0F5132]/20 flex items-center justify-between">
-        <div>
-          <span className="text-xs font-bold text-emerald-100 uppercase tracking-wider">
-            Total Outstanding
-          </span>
-          <div className="text-2xl font-extrabold tabular-nums mt-0.5">
-            {formatCurrency(summary.totalOutstanding)}
-          </div>
-        </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-[#F59E0B]">
-          <Clock className="w-3.5 h-3.5" />
-          {state.outstandingEntries.length} Entr
-          {state.outstandingEntries.length === 1 ? 'y' : 'ies'}
-        </span>
+    <div className="space-y-4">
+      {/* Page Title */}
+      <div className="px-0.5">
+        <h1 className="text-xl font-black text-[#111827] tracking-tight">
+          Outstanding
+        </h1>
+        <p className="text-xs font-medium text-[#6B7280] mt-0.5">
+          Pending shift balance deducted from Net Sales
+        </p>
       </div>
 
-      {/* Simple Clean Amount + Save Card */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 p-4 shadow-xs space-y-3">
+      {/* Top Card: ADD OUTSTANDING (Simple Amount + Save) */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] p-4 shadow-[0_2px_10px_rgba(17,24,39,0.04)] space-y-3">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              {editingId ? 'Edit Outstanding' : 'Add Outstanding'}
-            </h2>
-            <p className="text-xs text-slate-500">Enter pending shift balance</p>
-          </div>
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+            {editingId ? 'EDIT OUTSTANDING' : 'ADD OUTSTANDING'}
+          </h2>
           {editingId && (
             <button
               type="button"
@@ -71,53 +61,93 @@ export const OutstandingTab: React.FC = () => {
                 setEditingId(null);
                 setOutstandingAmount('');
               }}
-              className="text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer"
+              className="text-xs font-bold text-[#6B7280] hover:text-[#111827] px-2.5 py-1 rounded-lg bg-[#F3F4F6] cursor-pointer"
             >
               Cancel Edit
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSave} className="flex gap-2">
-          <input
-            type="number"
-            inputMode="decimal"
-            step="any"
-            placeholder="Enter Amount (₹)"
-            value={outstandingAmount}
-            onChange={(e) => setOutstandingAmount(e.target.value)}
-            className="flex-1 min-w-0 px-3.5 py-3 rounded-xl bg-[#F8F9FA] border border-slate-200 text-base font-bold tabular-nums text-slate-900 focus:outline-none focus:bg-white focus:border-[#0F5132]"
-          />
-          <button
-            type="submit"
-            className="px-6 py-3 rounded-xl bg-[#0F5132] hover:bg-[#0A3B24] text-white font-bold text-sm shrink-0 cursor-pointer"
-          >
-            {editingId ? 'Update' : 'Save'}
-          </button>
+        <form onSubmit={handleSave} className="space-y-3">
+          <div>
+            <label
+              htmlFor="outstanding-amount"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+            >
+              AMOUNT (₹)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="outstanding-amount"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                placeholder="0.00"
+                value={outstandingAmount}
+                onChange={(e) => setOutstandingAmount(e.target.value)}
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-base font-extrabold tabular-nums text-[#111827] focus:outline-none focus:bg-white focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15"
+              />
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-[12px] bg-[#0F5132] hover:bg-[#0A3B24] text-white font-extrabold text-sm shrink-0 cursor-pointer"
+              >
+                {editingId ? 'Update' : 'Save'}
+              </button>
+            </div>
+          </div>
         </form>
       </section>
 
-      {/* Saved Outstanding Entries */}
-      <section className="space-y-2.5">
-        <h2 className="text-sm font-extrabold text-slate-900 px-1">
-          Saved Outstanding Entries
-        </h2>
+      {/* Middle Summary Cards: ENTRIES (White) & TOTAL OUTSTANDING (Dark Green) */}
+      <section className="grid grid-cols-2 gap-3">
+        <div className="bg-white rounded-[16px] border border-[#E5E7EB] p-4 shadow-[0_2px_10px_rgba(17,24,39,0.04)]">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280] block">
+            ENTRIES
+          </span>
+          <div className="text-2xl font-black text-[#111827] tabular-nums mt-1">
+            {state.outstandingEntries.length}
+          </div>
+        </div>
+
+        <div className="bg-[#0F5132] rounded-[16px] p-4 shadow-md shadow-[#0F5132]/20 text-white">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-100 block">
+            TOTAL OUTSTANDING
+          </span>
+          <div className="text-2xl font-black text-white tabular-nums mt-1">
+            {formatCurrency2(summary.totalOutstanding)}
+          </div>
+        </div>
+      </section>
+
+      {/* SHIFT ENTRIES Card */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+            SHIFT ENTRIES
+          </h2>
+          <span className="text-[11px] font-bold text-[#6B7280]">
+            {state.outstandingEntries.length} entr
+            {state.outstandingEntries.length === 1 ? 'y' : 'ies'}
+          </span>
+        </div>
+
         {state.outstandingEntries.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+          <div className="p-6 text-center text-sm text-[#6B7280]">
             No outstanding entries recorded in this shift yet.
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-[#E5E7EB]/70">
             {state.outstandingEntries.map((item, idx) => (
               <div
                 key={item.id}
-                className="bg-white rounded-2xl border border-slate-200/85 p-3.5 shadow-xs flex items-center justify-between gap-2"
+                className="px-4 py-3 flex items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                  <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#111827]">
                     #{state.outstandingEntries.length - idx}
                   </span>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-[#6B7280]">
                     {new Date(item.createdAt).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -126,14 +156,14 @@ export const OutstandingTab: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-base font-extrabold text-slate-900 tabular-nums mr-1">
-                    {formatCurrency(item.amount)}
+                  <span className="text-sm font-black text-[#111827] tabular-nums mr-1">
+                    {formatCurrency2(item.amount)}
                   </span>
                   <button
                     type="button"
                     onClick={() => startEdit(item)}
                     aria-label="Edit outstanding entry"
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F3F4F6] hover:bg-[#FEF3C7] text-[#374151] hover:text-[#92400E] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -144,7 +174,7 @@ export const OutstandingTab: React.FC = () => {
                       deleteOutstanding(item.id);
                     }}
                     aria-label="Delete outstanding entry"
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-700 cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F3F4F6] hover:bg-red-100 text-[#374151] hover:text-[#DC2626] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

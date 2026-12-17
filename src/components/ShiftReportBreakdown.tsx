@@ -25,8 +25,8 @@ import {
   calculateDutyOil,
   calculateMeterSale,
   calculatePaytm,
-  formatCurrency,
-  formatLitres,
+  formatCurrency2,
+  formatLitres2,
   round2,
   toNum,
 } from '../utils/calculations';
@@ -55,21 +55,21 @@ const FUEL_SECTIONS: {
     type: 'petrol',
     title: 'Petrol',
     totalLabel: 'Petrol Total',
-    badgeClass: 'bg-emerald-100 text-[#0F5132]',
+    badgeClass: 'bg-[#0F5132]/10 text-[#0F5132]',
     icon: Fuel,
   },
   {
     type: 'diesel',
     title: 'Diesel',
     totalLabel: 'Diesel Total',
-    badgeClass: 'bg-amber-100 text-amber-800',
+    badgeClass: 'bg-[#F59E0B]/20 text-[#92400E]',
     icon: Droplets,
   },
   {
     type: 'powerPetrol',
     title: 'Power Petrol',
     totalLabel: 'Power Petrol Total',
-    badgeClass: 'bg-slate-200 text-slate-800',
+    badgeClass: 'bg-[#F3F4F6] text-[#111827]',
     icon: Zap,
   },
 ];
@@ -89,14 +89,14 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
     data.waterSales.reduce((acc, w) => acc + w.bottles, 0)
   );
 
-  // Card 2: Group Account Vehicles by Vehicle/Lorry Name with total litres & total amount
+  // Group Account Vehicles by Lorry/Account Name with total litres & total amount
   const groupedAccounts = useMemo(() => {
     const groups = new Map<
       string,
       { lorryId: string; lorryName: string; totalLitres: number; totalAmount: number }
     >();
     for (const entry of data.accountEntries) {
-      const l = toNum(entry.litres);
+      const l = Math.max(0, toNum(entry.litres));
       const existing = groups.get(entry.lorryId);
       if (existing) {
         existing.totalLitres = round2(existing.totalLitres + l);
@@ -113,7 +113,20 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
     return Array.from(groups.values());
   }, [data.accountEntries]);
 
-  // Card 4: Group Duty Payments by recipient
+  // Group Expenses by category
+  const groupedExpenses = useMemo(() => {
+    const groups = new Map<string, number>();
+    for (const exp of data.expenses) {
+      const cat = exp.category.trim() || 'Tea / Food';
+      groups.set(cat, round2((groups.get(cat) || 0) + exp.amount));
+    }
+    return Array.from(groups.entries()).map(([category, total]) => ({
+      category,
+      total,
+    }));
+  }, [data.expenses]);
+
+  // Group Duty Payments by recipient
   const groupedDutyPayments = useMemo(() => {
     const groups = new Map<string, { name: string; total: number }>();
     for (const p of data.dutyPayments) {
@@ -130,64 +143,69 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
     return Array.from(groups.values());
   }, [data.dutyPayments]);
 
-  const summaryCards = [
+  const summaryCards: {
+    label: string;
+    value: string;
+    sub: string;
+    tone: 'green' | 'yellow' | 'red' | 'white';
+  }[] = [
     {
-      label: 'Total Fuel Sales',
-      value: formatCurrency(summary.totalFuelSales),
-      sub: formatLitres(totalFuelLitres),
-      highlight: true,
+      label: 'TOTAL FUEL SALES',
+      value: formatCurrency2(summary.totalFuelSales),
+      sub: formatLitres2(totalFuelLitres),
+      tone: 'green',
     },
     {
-      label: 'Account Credit',
-      value: formatCurrency(summary.totalAccountCredit),
+      label: 'ACCOUNT CREDIT',
+      value: formatCurrency2(summary.totalAccountCredit),
       sub: `${groupedAccounts.length} vehicle${
         groupedAccounts.length === 1 ? '' : 's'
       }`,
-      highlight: false,
+      tone: 'yellow',
     },
     {
-      label: 'Oil & Duty Oil',
-      value: formatCurrency(combinedOilSales),
-      sub: `Bottle ${formatCurrency(summary.totalOilSales)} • Loose ${formatCurrency(
+      label: 'OIL & DUTY OIL',
+      value: formatCurrency2(combinedOilSales),
+      sub: `Bottle ${formatCurrency2(summary.totalOilSales)} • Loose ${formatCurrency2(
         summary.dutyOilSales
       )}`,
-      highlight: false,
+      tone: 'white',
     },
     {
-      label: 'Distilled Water',
-      value: formatCurrency(summary.totalWaterSales),
+      label: 'DISTILLED WATER',
+      value: formatCurrency2(summary.totalWaterSales),
       sub: `${totalWaterBottles} bottle${totalWaterBottles === 1 ? '' : 's'}`,
-      highlight: false,
+      tone: 'white',
     },
     {
-      label: 'Expenses',
-      value: formatCurrency(summary.totalExpenses),
+      label: 'TOTAL EXPENSES',
+      value: formatCurrency2(summary.totalExpenses),
       sub: `${data.expenses.length} item${data.expenses.length === 1 ? '' : 's'}`,
-      highlight: false,
+      tone: 'red',
     },
     {
-      label: 'Duty Payments',
-      value: formatCurrency(summary.totalDutyPayments),
+      label: 'DUTY PAYMENTS',
+      value: formatCurrency2(summary.totalDutyPayments),
       sub: `${data.dutyPayments.length} transfer${
         data.dutyPayments.length === 1 ? '' : 's'
       }`,
-      highlight: false,
+      tone: 'white',
     },
     {
-      label: 'Today Paytm',
-      value: formatCurrency(summary.todayPaytm),
-      sub: `Normal ${formatCurrency(paytmCalc.normalPaytm)} + Extra ${formatCurrency(
+      label: 'TODAY PAYTM',
+      value: formatCurrency2(summary.todayPaytm),
+      sub: `Normal ${formatCurrency2(paytmCalc.normalPaytm)} + Extra ${formatCurrency2(
         paytmCalc.extraPaytm
       )}`,
-      highlight: false,
+      tone: 'white',
     },
     {
-      label: 'Outstanding',
-      value: formatCurrency(summary.totalOutstanding),
+      label: 'OUTSTANDING',
+      value: formatCurrency2(summary.totalOutstanding),
       sub: `${data.outstandingEntries.length} entr${
         data.outstandingEntries.length === 1 ? 'y' : 'ies'
       }`,
-      highlight: false,
+      tone: 'white',
     },
   ];
 
@@ -199,57 +217,70 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
     <div className="space-y-4">
       {/* Top 8 Summary Cards */}
       <section aria-label="Shift Summary Cards" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {summaryCards.map((card) => (
-          <div
-            key={card.label}
-            className={`rounded-2xl p-3.5 border shadow-xs ${
-              card.highlight
-                ? 'bg-[#0F5132] border-[#0F5132] text-white'
-                : 'bg-white border-slate-200/85 text-slate-900'
-            }`}
-          >
+        {summaryCards.map((card) => {
+          const cardClasses =
+            card.tone === 'green'
+              ? 'bg-[#0F5132] border-[#0F5132] text-white'
+              : card.tone === 'yellow'
+              ? 'bg-[#F59E0B] border-[#F59E0B] text-[#111827]'
+              : card.tone === 'red'
+              ? 'bg-[#DC2626] border-[#DC2626] text-white'
+              : 'bg-white border-[#E5E7EB] text-[#111827]';
+
+          const labelClass =
+            card.tone === 'green'
+              ? 'text-emerald-100'
+              : card.tone === 'yellow'
+              ? 'text-[#111827]/75'
+              : card.tone === 'red'
+              ? 'text-red-100'
+              : 'text-[#6B7280]';
+
+          const subClass =
+            card.tone === 'green'
+              ? 'text-[#F59E0B]'
+              : card.tone === 'yellow'
+              ? 'text-[#111827]/80'
+              : card.tone === 'red'
+              ? 'text-red-100'
+              : 'text-[#6B7280]';
+
+          return (
             <div
-              className={`text-[11px] font-bold uppercase tracking-wider truncate ${
-                card.highlight ? 'text-emerald-100' : 'text-slate-500'
-              }`}
+              key={card.label}
+              className={`rounded-[16px] p-3.5 border shadow-[0_2px_10px_rgba(17,24,39,0.04)] ${cardClasses}`}
             >
-              {card.label}
+              <div className={`text-[10px] font-extrabold uppercase tracking-wider truncate ${labelClass}`}>
+                {card.label}
+              </div>
+              <div className="text-base sm:text-lg font-black tabular-nums mt-1 truncate">
+                {card.value}
+              </div>
+              <div className={`text-[11px] font-bold mt-0.5 truncate tabular-nums ${subClass}`}>
+                {card.sub}
+              </div>
             </div>
-            <div
-              className={`text-lg font-extrabold tabular-nums mt-1 truncate ${
-                card.highlight ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              {card.value}
-            </div>
-            <div
-              className={`text-[11px] font-semibold mt-0.5 truncate tabular-nums ${
-                card.highlight ? 'text-[#F59E0B]' : 'text-slate-500'
-              }`}
-            >
-              {card.sub}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
 
-      {/* CARD 1: Fuel Sales Breakdown (Line-by-Line) */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      {/* CARD 1: Fuel Sales Breakdown */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-[#0F5132] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#0F5132]/10 text-[#0F5132] flex items-center justify-center">
               <Fuel className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-extrabold text-[#0F5132]">
+            <h3 className="text-sm sm:text-base font-black text-[#111827]">
               Fuel Sales Breakdown
             </h3>
           </div>
-          <span className="text-xs font-bold text-slate-500 tabular-nums">
-            {formatLitres(totalFuelLitres)}
+          <span className="text-xs font-extrabold text-[#6B7280] tabular-nums">
+            {formatLitres2(totalFuelLitres)}
           </span>
         </div>
 
-        <div className="divide-y divide-slate-200">
+        <div className="divide-y divide-[#E5E7EB]">
           {FUEL_SECTIONS.map((sec) => {
             const pumps = data.pumps.filter((p) => p.fuelType === sec.type);
             if (pumps.length === 0) return null;
@@ -271,30 +302,28 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               (p) =>
                 p.openingMeter.trim() !== '' ||
                 p.closingMeter.trim() !== '' ||
-                p.pricePerLitre.trim() !== '' ||
                 Boolean(p.testingDeduction)
             );
 
             return (
               <div key={sec.type} className="p-4 space-y-2.5">
-                {/* Sub-heading */}
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-6 h-6 rounded-lg ${sec.badgeClass} flex items-center justify-center`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </span>
-                  <h4 className="text-sm font-extrabold text-slate-900">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-[#111827]">
                     {sec.title}
                   </h4>
                 </div>
 
                 {activePumps.length === 0 ? (
-                  <div className="text-xs text-slate-400 py-1">
+                  <div className="text-xs text-[#6B7280] py-1">
                     No readings entered for {sec.title}
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-100 border border-slate-200/70 rounded-xl overflow-hidden">
+                  <div className="divide-y divide-[#E5E7EB]/70 border border-[#E5E7EB] rounded-[12px] overflow-hidden">
                     {activePumps.map((p) => {
                       const isTesting = Boolean(p.testingDeduction);
                       const calc = calculateMeterSale(
@@ -306,24 +335,24 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                       return (
                         <div
                           key={p.id}
-                          className="px-3.5 py-2.5 bg-[#F8F9FA]/60 flex items-center justify-between gap-3 text-xs"
+                          className="px-3.5 py-2.5 bg-[#F3F4F6]/60 flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-extrabold text-slate-900">
-                              {sec.title} #{p.pumpNumber}
+                            <span className="font-extrabold text-[#111827]">
+                              {sec.title} Pump {p.pumpNumber}
                             </span>
                             {isTesting && (
-                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#F59E0B] text-[#111827]">
                                 -5L Test
                               </span>
                             )}
                           </div>
                           <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                            <span className="font-bold text-slate-600">
-                              {formatLitres(calc.litresSold)}
+                            <span className="font-bold text-[#6B7280]">
+                              {formatLitres2(calc.litresSold)}
                             </span>
-                            <span className="font-extrabold text-slate-900 min-w-[76px] text-right">
-                              {formatCurrency(calc.totalAmount)}
+                            <span className="font-black text-[#111827] min-w-[82px] text-right">
+                              {formatCurrency2(calc.totalAmount)}
                             </span>
                           </div>
                         </div>
@@ -332,13 +361,12 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                   </div>
                 )}
 
-                {/* Subtotal Bar */}
-                <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-100/90 text-xs">
-                  <span className="font-extrabold text-slate-700">
-                    {sec.totalLabel} ({formatLitres(sectionLitres)})
+                <div className="flex items-center justify-between px-3.5 py-2 rounded-[12px] bg-[#F4F6F0] text-xs">
+                  <span className="font-extrabold text-[#374151]">
+                    {sec.totalLabel} ({formatLitres2(sectionLitres)})
                   </span>
-                  <span className="font-extrabold text-[#0F5132] tabular-nums text-sm">
-                    {formatCurrency(sectionAmount)}
+                  <span className="font-black text-[#0F5132] tabular-nums text-sm">
+                    {formatCurrency2(sectionAmount)}
                   </span>
                 </div>
               </div>
@@ -346,89 +374,88 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           })}
         </div>
 
-        {/* Highlighted Total Fuel Sales Bar */}
         <div className="px-4 py-3.5 bg-[#0F5132] text-white flex items-center justify-between gap-2">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-100">
               Total Fuel Sales
             </span>
             <span className="ml-2 text-xs font-bold text-[#F59E0B] tabular-nums">
-              ({formatLitres(totalFuelLitres)})
+              ({formatLitres2(totalFuelLitres)})
             </span>
           </div>
-          <span className="text-lg font-extrabold tabular-nums">
-            {formatCurrency(summary.totalFuelSales)}
+          <span className="text-lg font-black tabular-nums">
+            {formatCurrency2(summary.totalFuelSales)}
           </span>
         </div>
       </section>
 
-      {/* CARD 2: Account Vehicles Breakdown (Line-by-Line) */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      {/* CARD 2: Account Vehicles Breakdown */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-[#0F5132] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center">
               <Truck className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-extrabold text-[#0F5132]">
+            <h3 className="text-sm sm:text-base font-black text-[#111827]">
               Account Vehicles Breakdown
             </h3>
           </div>
-          <span className="text-xs font-bold text-slate-500">
+          <span className="text-xs font-bold text-[#6B7280]">
             {groupedAccounts.length} vehicle{groupedAccounts.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {groupedAccounts.length === 0 ? (
-          <div className="px-4 py-4 text-xs text-slate-400">
+          <div className="px-4 py-4 text-xs text-[#6B7280]">
             No credit vehicle entries in this shift
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E5E7EB]/70">
             {groupedAccounts.map((group) => (
               <div
                 key={group.lorryId}
-                className="px-4 py-3 grid grid-cols-[1fr_auto_96px] items-center gap-3 text-sm"
+                className="px-4 py-3 grid grid-cols-[1fr_auto_100px] items-center gap-3 text-sm"
               >
-                <span className="font-bold text-slate-900 truncate">
+                <span className="font-extrabold text-[#111827] truncate uppercase">
                   {group.lorryName}
                 </span>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                  {group.totalLitres > 0 ? formatLitres(group.totalLitres) : '—'}
+                <span className="text-xs font-bold text-[#6B7280] tabular-nums">
+                  {group.totalLitres > 0 ? formatLitres2(group.totalLitres) : '—'}
                 </span>
-                <span className="font-extrabold text-slate-900 text-right tabular-nums">
-                  {formatCurrency(group.totalAmount)}
+                <span className="font-black text-[#111827] text-right tabular-nums">
+                  {formatCurrency2(group.totalAmount)}
                 </span>
               </div>
             ))}
           </div>
         )}
 
-        <div className="px-4 py-3 bg-emerald-50/70 border-t border-slate-200 flex items-center justify-between">
+        <div className="px-4 py-3 bg-[#ECFDF5] border-t border-[#E5E7EB] flex items-center justify-between">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F5132]">
             Total Account Credit
           </span>
-          <span className="text-base font-extrabold text-[#0F5132] tabular-nums">
-            {formatCurrency(summary.totalAccountCredit)}
+          <span className="text-base font-black text-[#0F5132] tabular-nums">
+            {formatCurrency2(summary.totalAccountCredit)}
           </span>
         </div>
       </section>
 
-      {/* CARD 3: Oil, Duty Oil & Distilled Water Sales (Line-by-Line) */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      {/* CARD 3: Oil, Duty Oil & Distilled Water */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#0F5132]/10 text-[#0F5132] flex items-center justify-center">
               <Package className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-extrabold text-[#0F5132]">
-              Oil, Duty Oil &amp; Distilled Water Sales
+            <h3 className="text-sm sm:text-base font-black text-[#111827]">
+              Oil, Duty Oil &amp; Distilled Water
             </h3>
           </div>
         </div>
 
-        <div className="divide-y divide-slate-100 text-sm">
+        <div className="divide-y divide-[#E5E7EB]/70 text-sm">
           {data.oilSales.length === 0 && !hasDutyOilInput && data.waterSales.length === 0 ? (
-            <div className="px-4 py-4 text-xs text-slate-400">
+            <div className="px-4 py-4 text-xs text-[#6B7280]">
               No Oil, Duty Oil, or Distilled Water sales in this shift
             </div>
           ) : (
@@ -439,15 +466,16 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                   className="px-4 py-3 flex items-center justify-between gap-3"
                 >
                   <div>
-                    <span className="font-bold text-slate-900">
-                      {o.oilName} × {o.bottles} Bottle{o.bottles === 1 ? '' : 's'}
+                    <span className="font-extrabold text-[#111827]">
+                      {o.oilName}
                     </span>
-                    <span className="block text-[11px] text-slate-500 tabular-nums">
-                      Oil Sale @ {formatCurrency(o.pricePerBottle)}
+                    <span className="block text-[11px] font-semibold text-[#6B7280] tabular-nums">
+                      {o.bottles} Bottle{o.bottles === 1 ? '' : 's'} @{' '}
+                      {formatCurrency2(o.pricePerBottle)}
                     </span>
                   </div>
-                  <span className="font-extrabold text-slate-900 tabular-nums">
-                    {formatCurrency(o.totalAmount)}
+                  <span className="font-black text-[#111827] tabular-nums">
+                    {formatCurrency2(o.totalAmount)}
                   </span>
                 </div>
               ))}
@@ -455,19 +483,18 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               {hasDutyOilInput && (
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <div>
-                    <span className="font-bold text-slate-900">
-                      Duty Oil ({data.dutyOil.openingReading || '0'} →{' '}
-                      {data.dutyOil.closingReading || '0'})
+                    <span className="font-extrabold text-[#111827]">
+                      Duty Oil (Loose)
                     </span>
-                    <span className="block text-[11px] text-slate-500 tabular-nums">
-                      {formatLitres(dutyOilCalc.litresSold)}
-                      {data.dutyOil.pricePerLitre
-                        ? ` @ ₹${data.dutyOil.pricePerLitre}/L`
+                    <span className="block text-[11px] font-semibold text-[#6B7280] tabular-nums">
+                      {formatLitres2(dutyOilCalc.litresSold)}
+                      {toNum(data.dutyOil.pricePerLitre) > 0
+                        ? ` @ ${formatCurrency2(toNum(data.dutyOil.pricePerLitre))} / L`
                         : ''}
                     </span>
                   </div>
-                  <span className="font-extrabold text-slate-900 tabular-nums">
-                    {formatCurrency(dutyOilCalc.totalAmount)}
+                  <span className="font-black text-[#111827] tabular-nums">
+                    {formatCurrency2(dutyOilCalc.totalAmount)}
                   </span>
                 </div>
               )}
@@ -478,15 +505,16 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                   className="px-4 py-3 flex items-center justify-between gap-3"
                 >
                   <div>
-                    <span className="font-bold text-slate-900">
-                      Distilled Water ({w.bottles} × {formatCurrency(w.pricePerBottle)})
+                    <span className="font-extrabold text-[#111827]">
+                      Distilled Water
                     </span>
-                    <span className="block text-[11px] text-slate-500">
-                      Bottle Sale
+                    <span className="block text-[11px] font-semibold text-[#6B7280] tabular-nums">
+                      {w.bottles} Bottle{w.bottles === 1 ? '' : 's'} ×{' '}
+                      {formatCurrency2(w.pricePerBottle)}
                     </span>
                   </div>
-                  <span className="font-extrabold text-slate-900 tabular-nums">
-                    {formatCurrency(w.totalAmount)}
+                  <span className="font-black text-[#111827] tabular-nums">
+                    {formatCurrency2(w.totalAmount)}
                   </span>
                 </div>
               ))}
@@ -494,55 +522,55 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           )}
         </div>
 
-        <div className="px-4 py-3 bg-emerald-50/70 border-t border-slate-200 flex items-center justify-between">
+        <div className="px-4 py-3 bg-[#ECFDF5] border-t border-[#E5E7EB] flex items-center justify-between">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F5132]">
             Total Oil, Duty Oil &amp; Water
           </span>
-          <span className="text-base font-extrabold text-[#0F5132] tabular-nums">
-            {formatCurrency(round2(combinedOilSales + summary.totalWaterSales))}
+          <span className="text-base font-black text-[#0F5132] tabular-nums">
+            {formatCurrency2(round2(combinedOilSales + summary.totalWaterSales))}
           </span>
         </div>
       </section>
 
-      {/* CARD 4: Expenses & Duty Payments (Line-by-Line) */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      {/* CARD 4: Expenses & Duty Payments */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-red-50 text-[#DC2626] flex items-center justify-center">
               <Receipt className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-extrabold text-[#0F5132]">
+            <h3 className="text-sm sm:text-base font-black text-[#111827]">
               Expenses &amp; Duty Payments
             </h3>
           </div>
         </div>
 
-        <div className="divide-y divide-slate-200">
-          {/* Expenses Sub-list */}
+        <div className="divide-y divide-[#E5E7EB]">
+          {/* Expenses by Category */}
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
                 Expenses
               </span>
-              <span className="text-xs font-extrabold text-[#0F5132] tabular-nums">
-                {formatCurrency(summary.totalExpenses)}
+              <span className="text-xs font-black text-[#DC2626] tabular-nums">
+                {formatCurrency2(summary.totalExpenses)}
               </span>
             </div>
 
-            {data.expenses.length === 0 ? (
-              <div className="text-xs text-slate-400 py-1">
+            {groupedExpenses.length === 0 ? (
+              <div className="text-xs text-[#6B7280] py-1">
                 No expenses recorded
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 border border-slate-200/70 rounded-xl overflow-hidden">
-                {data.expenses.map((exp) => (
+              <div className="divide-y divide-[#E5E7EB]/70 border border-[#E5E7EB] rounded-[12px] overflow-hidden">
+                {groupedExpenses.map((exp) => (
                   <div
-                    key={exp.id}
-                    className="px-3 py-2.5 bg-[#F8F9FA]/60 flex items-center justify-between text-sm"
+                    key={exp.category}
+                    className="px-3.5 py-2.5 bg-[#F3F4F6]/60 flex items-center justify-between text-sm"
                   >
-                    <span className="font-bold text-slate-800">{exp.category}</span>
-                    <span className="font-extrabold text-slate-900 tabular-nums">
-                      {formatCurrency(exp.amount)}
+                    <span className="font-bold text-[#111827]">{exp.category}</span>
+                    <span className="font-black text-[#DC2626] tabular-nums">
+                      {formatCurrency2(exp.total)}
                     </span>
                   </div>
                 ))}
@@ -550,31 +578,31 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             )}
           </div>
 
-          {/* Duty Payments Sub-list */}
+          {/* Duty Payments by Recipient */}
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
                 Duty Payments
               </span>
-              <span className="text-xs font-extrabold text-[#0F5132] tabular-nums">
-                {formatCurrency(summary.totalDutyPayments)}
+              <span className="text-xs font-black text-[#0F5132] tabular-nums">
+                {formatCurrency2(summary.totalDutyPayments)}
               </span>
             </div>
 
             {groupedDutyPayments.length === 0 ? (
-              <div className="text-xs text-slate-400 py-1">
+              <div className="text-xs text-[#6B7280] py-1">
                 No duty payments recorded
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 border border-slate-200/70 rounded-xl overflow-hidden">
+              <div className="divide-y divide-[#E5E7EB]/70 border border-[#E5E7EB] rounded-[12px] overflow-hidden">
                 {groupedDutyPayments.map((dp) => (
                   <div
                     key={dp.name}
-                    className="px-3 py-2.5 bg-[#F8F9FA]/60 flex items-center justify-between text-sm"
+                    className="px-3.5 py-2.5 bg-[#F3F4F6]/60 flex items-center justify-between text-sm"
                   >
-                    <span className="font-bold text-slate-800">{dp.name}</span>
-                    <span className="font-extrabold text-slate-900 tabular-nums">
-                      {formatCurrency(dp.total)}
+                    <span className="font-bold text-[#111827]">{dp.name}</span>
+                    <span className="font-black text-[#111827] tabular-nums">
+                      {formatCurrency2(dp.total)}
                     </span>
                   </div>
                 ))}
@@ -584,150 +612,144 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
         </div>
       </section>
 
-      {/* CARD 5: Final Sales Calculation (Crystal Clear Step-by-Step) */}
-      <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+      {/* CARD 5: Step-by-Step Final Sales Calculation */}
+      <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center">
             <Calculator className="w-4 h-4" />
           </div>
-          <h3 className="text-base font-extrabold text-[#0F5132]">
+          <h3 className="text-sm sm:text-base font-black text-[#111827]">
             Final Sales Calculation
           </h3>
         </div>
 
         <div className="p-4 space-y-3">
-          {/* Positive Sales Components */}
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">Fuel Sales</span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {formatCurrency(summary.totalFuelSales)}
+              <span className="font-semibold text-[#374151]">Fuel Sales</span>
+              <span className="font-extrabold text-[#111827] tabular-nums">
+                {formatCurrency2(summary.totalFuelSales)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-[#0F5132] font-extrabold mr-1.5">(+)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#0F5132] font-black mr-1.5">(+)</span>
                 Oil Sales
               </span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {formatCurrency(summary.totalOilSales)}
+              <span className="font-extrabold text-[#111827] tabular-nums">
+                {formatCurrency2(summary.totalOilSales)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-[#0F5132] font-extrabold mr-1.5">(+)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#0F5132] font-black mr-1.5">(+)</span>
                 Duty Oil Sales
               </span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {formatCurrency(summary.dutyOilSales)}
+              <span className="font-extrabold text-[#111827] tabular-nums">
+                {formatCurrency2(summary.dutyOilSales)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-[#0F5132] font-extrabold mr-1.5">(+)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#0F5132] font-black mr-1.5">(+)</span>
                 Distilled Water Sales
               </span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {formatCurrency(summary.totalWaterSales)}
+              <span className="font-extrabold text-[#111827] tabular-nums">
+                {formatCurrency2(summary.totalWaterSales)}
               </span>
             </div>
           </div>
 
-          {/* = Total Gross Sales */}
-          <div className="px-3.5 py-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between">
-            <span className="text-sm font-extrabold text-[#0F5132]">
+          <div className="px-3.5 py-3 rounded-[12px] bg-[#ECFDF5] border border-[#0F5132]/20 flex items-center justify-between">
+            <span className="text-sm font-black text-[#0F5132]">
               = Total Gross Sales
             </span>
-            <span className="text-base font-extrabold text-[#0F5132] tabular-nums">
-              {formatCurrency(summary.totalGrossSales)}
+            <span className="text-base font-black text-[#0F5132] tabular-nums">
+              {formatCurrency2(summary.totalGrossSales)}
             </span>
           </div>
 
-          {/* Deductions */}
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-red-600 font-extrabold mr-1.5">(-)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
                 Account Credit
               </span>
-              <span className="font-bold text-red-700 tabular-nums">
-                {formatCurrency(summary.totalAccountCredit)}
+              <span className="font-extrabold text-[#DC2626] tabular-nums">
+                {formatCurrency2(summary.totalAccountCredit)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-semibold text-slate-700">
-                  <span className="text-red-600 font-extrabold mr-1.5">(-)</span>
+                <span className="font-semibold text-[#374151]">
+                  <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
                   Today Paytm
                 </span>
-                <span className="block text-[11px] text-slate-400 pl-5 tabular-nums">
-                  Normal {formatCurrency(paytmCalc.normalPaytm)} + Extra{' '}
-                  {formatCurrency(paytmCalc.extraPaytm)}
+                <span className="block text-[11px] text-[#6B7280] pl-5 tabular-nums">
+                  Normal {formatCurrency2(paytmCalc.normalPaytm)} + Extra{' '}
+                  {formatCurrency2(paytmCalc.extraPaytm)}
                 </span>
               </div>
-              <span className="font-bold text-red-700 tabular-nums">
-                {formatCurrency(summary.todayPaytm)}
+              <span className="font-extrabold text-[#DC2626] tabular-nums">
+                {formatCurrency2(summary.todayPaytm)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-red-600 font-extrabold mr-1.5">(-)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
                 Total Expenses
               </span>
-              <span className="font-bold text-red-700 tabular-nums">
-                {formatCurrency(summary.totalExpenses)}
+              <span className="font-extrabold text-[#DC2626] tabular-nums">
+                {formatCurrency2(summary.totalExpenses)}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-700">
-                <span className="text-red-600 font-extrabold mr-1.5">(-)</span>
+              <span className="font-semibold text-[#374151]">
+                <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
                 Duty Payments
               </span>
-              <span className="font-bold text-red-700 tabular-nums">
-                {formatCurrency(summary.totalDutyPayments)}
+              <span className="font-extrabold text-[#DC2626] tabular-nums">
+                {formatCurrency2(summary.totalDutyPayments)}
               </span>
             </div>
           </div>
 
-          {/* = Net Sales (Bold highlighted row) */}
-          <div className="px-3.5 py-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between">
-            <span className="text-sm font-extrabold text-slate-900">
+          <div className="px-3.5 py-3 rounded-[12px] bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-between">
+            <span className="text-sm font-black text-[#111827]">
               = Net Sales
             </span>
-            <span className="text-base font-extrabold text-slate-900 tabular-nums">
-              {formatCurrency(summary.netSales)}
+            <span className="text-base font-black text-[#111827] tabular-nums">
+              {formatCurrency2(summary.netSales)}
             </span>
           </div>
 
-          {/* (-) Outstanding */}
           <div className="flex items-center justify-between text-sm px-1">
-            <span className="font-semibold text-slate-700">
-              <span className="text-red-600 font-extrabold mr-1.5">(-)</span>
+            <span className="font-semibold text-[#374151]">
+              <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
               Outstanding
             </span>
-            <span className="font-bold text-red-700 tabular-nums">
-              {formatCurrency(summary.totalOutstanding)}
+            <span className="font-extrabold text-[#DC2626] tabular-nums">
+              {formatCurrency2(summary.totalOutstanding)}
             </span>
           </div>
 
-          {/* = FINAL NET SALES (Large dark-green highlight box) */}
-          <div className="rounded-2xl bg-[#0F5132] text-white p-4 shadow-md shadow-[#0F5132]/20 flex items-center justify-between gap-2">
+          <div className="rounded-[16px] bg-[#0F5132] text-white p-4 shadow-md shadow-[#0F5132]/20 flex items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-extrabold tracking-wide text-[#F59E0B]">
+              <div className="text-sm font-black tracking-wide text-[#F59E0B]">
                 = FINAL NET SALES
               </div>
               <div className="text-xs text-emerald-100 font-medium mt-0.5">
                 Expected Cash in Hand
               </div>
             </div>
-            <div className="text-2xl font-extrabold tabular-nums">
-              {formatCurrency(summary.finalNetSales)}
+            <div className="text-2xl font-black tabular-nums">
+              {formatCurrency2(summary.finalNetSales)}
             </div>
           </div>
         </div>

@@ -49,9 +49,9 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
       />
       <form
         onSubmit={handleSave}
-        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] bg-[#F8F9FA] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] bg-[#F4F6F0] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E5E7EB]"
       >
-        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-base font-extrabold text-slate-900">
               Edit Archived Shift
@@ -102,7 +102,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
             {draft.pumps.map((pump, idx) => (
               <div
                 key={pump.id}
-                className="p-2.5 rounded-xl bg-[#F8F9FA] border border-slate-200/70 space-y-2"
+                className="p-2.5 rounded-xl bg-[#F3F4F6] border border-slate-200/70 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-extrabold text-slate-800">
@@ -217,7 +217,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       dutyOil: { ...prev.dutyOil, openingReading: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
               <div>
@@ -234,7 +234,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       dutyOil: { ...prev.dutyOil, closingReading: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
               <div>
@@ -251,7 +251,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       dutyOil: { ...prev.dutyOil, pricePerLitre: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
             </div>
@@ -277,7 +277,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold"
                   />
                   <input
                     type="number"
@@ -298,7 +298,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <input
                     type="number"
@@ -319,7 +319,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -357,7 +357,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <input
                     type="number"
@@ -378,7 +378,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -424,7 +424,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -469,7 +469,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -499,7 +499,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold"
                   />
                   <input
                     type="number"
@@ -514,7 +514,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -546,7 +546,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         ),
                       }));
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                   <button
                     type="button"
@@ -587,7 +587,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       paytm: { ...prev.paytm, nightPaytm: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
               <div>
@@ -604,7 +604,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       paytm: { ...prev.paytm, yesterdayPaytm: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
               <div>
@@ -621,7 +621,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                       paytm: { ...prev.paytm, extraPaytm: e.target.value },
                     }))
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                 />
               </div>
             </div>
@@ -651,7 +651,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                         },
                       }))
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#F8F9FA] border border-slate-200 font-bold tabular-nums"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-slate-200 font-bold tabular-nums"
                   />
                 </div>
               ))}

@@ -59,17 +59,17 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
           aria-hidden="true"
         />
 
-        <div className="relative z-10 w-full sm:max-w-3xl max-h-[92dvh] bg-[#F8F9FA] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
-          <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="relative z-10 w-full sm:max-w-3xl max-h-[92dvh] bg-[#F4F6F0] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E5E7EB]">
+          <div className="px-5 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-[#0F5132]/10 text-[#0F5132] flex items-center justify-center">
                 <History className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">
+                <h2 className="text-base font-black text-[#111827]">
                   Shift History
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#6B7280]">
                   {state.shiftHistory.length} completed shift
                   {state.shiftHistory.length === 1 ? '' : 's'}
                 </p>
@@ -80,7 +80,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close history"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className="p-2 rounded-xl text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -108,7 +108,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                 return (
                   <div
                     key={record.id}
-                    className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden"
+                    className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden"
                   >
                     <div className="p-4 flex items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors">
                       <button
@@ -228,7 +228,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                     )}
 
                     {isExpanded && (
-                      <div className="p-4 bg-[#F8F9FA] border-t border-slate-200 space-y-4">
+                      <div className="p-4 bg-[#F4F6F0] border-t border-[#E5E7EB] space-y-4">
                         {/* Cards 1-5 */}
                         <ShiftReportBreakdown
                           data={{

@@ -103,7 +103,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#0F5132] text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-[#F8F9FA] hover:text-[#0F5132]'
+                    : 'text-[#111827] hover:bg-[#F4F6F0] hover:text-[#0F5132]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">

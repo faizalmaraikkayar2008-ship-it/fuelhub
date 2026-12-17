@@ -7,7 +7,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { Denominations, ShiftSummarySnapshot } from '../types/fuelHub';
-import { formatCurrency, toNonNegInt, toNum } from '../utils/calculations';
+import { formatCurrency2, toNonNegInt, toNum } from '../utils/calculations';
 
 const DENOM_ROWS: {
   key: keyof Denominations;
@@ -15,13 +15,13 @@ const DENOM_ROWS: {
   multiplier: number | null;
   badgeColor: string;
 }[] = [
-  { key: 'n500', label: '₹500', multiplier: 500, badgeColor: 'bg-slate-900 text-white' },
+  { key: 'n500', label: '₹500', multiplier: 500, badgeColor: 'bg-[#111827] text-white' },
   { key: 'n200', label: '₹200', multiplier: 200, badgeColor: 'bg-amber-600 text-white' },
   { key: 'n100', label: '₹100', multiplier: 100, badgeColor: 'bg-indigo-600 text-white' },
   { key: 'n50', label: '₹50', multiplier: 50, badgeColor: 'bg-cyan-700 text-white' },
-  { key: 'n20', label: '₹20', multiplier: 20, badgeColor: 'bg-emerald-700 text-white' },
+  { key: 'n20', label: '₹20', multiplier: 20, badgeColor: 'bg-[#0F5132] text-white' },
   { key: 'n10', label: '₹10', multiplier: 10, badgeColor: 'bg-orange-700 text-white' },
-  { key: 'coins', label: 'Coins', multiplier: null, badgeColor: 'bg-[#F59E0B] text-slate-950' },
+  { key: 'coins', label: 'Coins', multiplier: null, badgeColor: 'bg-[#F59E0B] text-[#111827]' },
 ];
 
 interface CashDenominationBreakdownCardProps {
@@ -43,14 +43,14 @@ export const CashDenominationBreakdownCard: React.FC<
   const isExcess = summary.difference > 0.01;
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/85 shadow-xs overflow-hidden">
-      <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+    <section className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden">
+      <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-[#0F5132] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-xl bg-[#0F5132]/10 text-[#0F5132] flex items-center justify-center">
             <Banknote className="w-4 h-4" />
           </div>
-          <h3 className="text-base font-extrabold text-[#0F5132]">
-            Saved Cash Denomination Breakdown
+          <h3 className="text-sm sm:text-base font-black text-[#111827]">
+            Saved Cash Denomination
           </h3>
         </div>
 
@@ -58,7 +58,7 @@ export const CashDenominationBreakdownCard: React.FC<
           <button
             type="button"
             onClick={onEditDenomination}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8F9FA] border border-slate-200 hover:border-[#0F5132]/40 text-xs font-bold text-[#0F5132] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] hover:border-[#0F5132]/40 text-xs font-bold text-[#0F5132] cursor-pointer shrink-0"
           >
             <Pencil className="w-3.5 h-3.5" />
             {hasSavedDenomination ? 'Edit Cash' : 'Enter Cash'}
@@ -68,8 +68,8 @@ export const CashDenominationBreakdownCard: React.FC<
 
       <div className="p-4 space-y-3">
         {!hasSavedDenomination ? (
-          <div className="rounded-xl bg-[#F8F9FA] border border-dashed border-slate-300 p-4 text-center space-y-2">
-            <p className="text-xs font-semibold text-slate-500">
+          <div className="rounded-[12px] bg-[#F3F4F6] border border-dashed border-[#D1D5DB] p-4 text-center space-y-2">
+            <p className="text-xs font-semibold text-[#6B7280]">
               No cash denomination saved yet for this shift.
             </p>
             {onEditDenomination && (
@@ -78,12 +78,12 @@ export const CashDenominationBreakdownCard: React.FC<
                 onClick={onEditDenomination}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F5132] text-white text-xs font-bold cursor-pointer"
               >
-                Go to Denomination Tab
+                Go to Denomination
               </button>
             )}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-[#F8F9FA] overflow-hidden">
+          <div className="divide-y divide-[#E5E7EB]/70 rounded-[12px] border border-[#E5E7EB] bg-[#F3F4F6]/60 overflow-hidden">
             {DENOM_ROWS.map((row) => {
               const rawVal = denominations[row.key];
               const count =
@@ -104,13 +104,12 @@ export const CashDenominationBreakdownCard: React.FC<
                     >
                       {row.label}
                     </span>
-                    <span className="font-bold text-slate-700">
+                    <span className="font-bold text-[#374151]">
                       {row.multiplier !== null ? `× ${count}` : 'Total'}
                     </span>
                   </div>
-                  <span className="font-extrabold text-slate-900">
-                    <span className="text-slate-400 font-bold mr-1">=</span>
-                    {formatCurrency(rowTotal)}
+                  <span className="font-black text-[#111827]">
+                    {formatCurrency2(rowTotal)}
                   </span>
                 </div>
               );
@@ -119,49 +118,49 @@ export const CashDenominationBreakdownCard: React.FC<
         )}
 
         {/* Total Cash in Hand */}
-        <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-[#0F5132] text-white">
+        <div className="flex items-center justify-between px-4 py-3 rounded-[12px] bg-[#0F5132] text-white">
           <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-100">
             Total Cash in Hand
           </span>
-          <span className="text-xl font-extrabold text-[#F59E0B] tabular-nums">
-            {formatCurrency(summary.totalCashInHand)}
+          <span className="text-xl font-black text-[#F59E0B] tabular-nums">
+            {formatCurrency2(summary.totalCashInHand)}
           </span>
         </div>
 
         {/* Excess / Shortage Difference */}
         <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between ${
+          className={`p-3.5 rounded-[12px] border flex items-center justify-between ${
             isExact
-              ? 'bg-emerald-50 border-emerald-200 text-[#0F5132]'
+              ? 'bg-[#ECFDF5] border-[#0F5132]/20 text-[#0F5132]'
               : isExcess
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-red-50 border-red-200 text-red-800'
+              ? 'bg-[#FEF3C7] border-[#F59E0B]/50 text-[#111827]'
+              : 'bg-red-50 border-red-200 text-[#DC2626]'
           }`}
         >
           <div className="flex items-center gap-2.5">
             {isExact ? (
-              <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+              <CheckCircle2 className="w-5 h-5 text-[#0F5132] shrink-0" />
             ) : isExcess ? (
-              <TrendingUp className="w-5 h-5 text-amber-700" />
+              <TrendingUp className="w-5 h-5 text-[#92400E] shrink-0" />
             ) : (
-              <TrendingDown className="w-5 h-5 text-red-600" />
+              <TrendingDown className="w-5 h-5 text-[#DC2626] shrink-0" />
             )}
             <div>
-              <div className="text-xs font-extrabold uppercase tracking-wider">
+              <div className="text-xs font-black uppercase tracking-wider">
                 {isExact ? 'Cash Tally Exact' : isExcess ? 'Excess' : 'Shortage'}
               </div>
-              <div className="text-xs opacity-80 tabular-nums">
-                Cash in Hand ({formatCurrency(summary.totalCashInHand)}) − Final Net (
-                {formatCurrency(summary.finalNetSales)})
+              <div className="text-xs opacity-85 tabular-nums">
+                Cash ({formatCurrency2(summary.totalCashInHand)}) − Final Net (
+                {formatCurrency2(summary.finalNetSales)})
               </div>
             </div>
           </div>
-          <div className="text-lg font-extrabold tabular-nums">
+          <div className="text-lg font-black tabular-nums">
             {isExact
-              ? '₹0'
+              ? '₹0.00'
               : isExcess
-              ? `+${formatCurrency(summary.difference)}`
-              : formatCurrency(summary.difference)}
+              ? `+${formatCurrency2(summary.difference)}`
+              : formatCurrency2(summary.difference)}
           </div>
         </div>
       </div>
