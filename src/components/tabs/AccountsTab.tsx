@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Mic,
   Pencil,
   Plus,
   Settings2,
@@ -24,7 +25,9 @@ const FUEL_TYPE_LABELS: Record<FuelType | 'other', string> = {
   other: 'Other',
 };
 
-export const AccountsTab: React.FC = () => {
+export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const {
     state,
     summary,
@@ -317,20 +320,34 @@ export const AccountsTab: React.FC = () => {
           </p>
         </div>
 
-        {state.savedLorries.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmDeleteLorry(null);
-              setRenamingId(null);
-              setIsManageOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            {t.manage}
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenVoiceEntry && (
+            <button
+              type="button"
+              onClick={onOpenVoiceEntry}
+              aria-label={t.voiceEntry}
+              title={t.voiceEntry}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-xs font-extrabold text-[#EAD2AC] shadow-2xs cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t.voiceEntry}</span>
+            </button>
+          )}
+          {state.savedLorries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDeleteLorry(null);
+                setRenamingId(null);
+                setIsManageOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              {t.manage}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Card 1: QUICK ACCOUNT ENTRY */}

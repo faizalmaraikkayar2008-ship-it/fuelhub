@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
+import { CalculatorModal } from './components/CalculatorModal';
 import { Header } from './components/Header';
 import { PumpSettingsModal } from './components/PumpSettingsModal';
 import { ShiftHistoryModal } from './components/ShiftHistoryModal';
 import { SideMenuDrawer } from './components/SideMenuDrawer';
 import { StartShiftScreen } from './components/StartShiftScreen';
+import { UndoSafetyToast } from './components/UndoSafetyToast';
+import { VoiceEntryModal } from './components/VoiceEntryModal';
 import { AccountsTab } from './components/tabs/AccountsTab';
 import { DenominationTab } from './components/tabs/DenominationTab';
 import { DutyPaymentTab } from './components/tabs/DutyPaymentTab';
@@ -19,6 +22,7 @@ import { SettingsTab } from './components/tabs/SettingsTab';
 import { WaterTab } from './components/tabs/WaterTab';
 import { FuelHubProvider, useFuelHub } from './context/FuelHubContext';
 import type { ActiveTab } from './types/fuelHub';
+import type { VoicePreferredContext } from './utils/voiceParser';
 
 const FuelHubShell: React.FC = () => {
   const { state } = useFuelHub();
@@ -26,6 +30,11 @@ const FuelHubShell: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isPumpSettingsOpen, setIsPumpSettingsOpen] = useState(false);
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
+  const [voiceModal, setVoiceModal] = useState<{
+    isOpen: boolean;
+    context: VoicePreferredContext;
+  }>({ isOpen: false, context: 'auto' });
 
   // When a shift is completed and returns to Start Shift screen, reset default tab to home
   useEffect(() => {
@@ -53,6 +62,18 @@ const FuelHubShell: React.FC = () => {
         onOpenMenu={() => setIsMenuOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenFuelPrice={() => setActiveTab('fuelPrice')}
+        onOpenCalculator={() => setIsCalculatorOpen(true)}
+        onOpenVoiceEntry={() =>
+          setVoiceModal({
+            isOpen: true,
+            context:
+              activeTab === 'accounts'
+                ? 'accounts'
+                : activeTab === 'expenses'
+                ? 'expenses'
+                : 'auto',
+          })
+        }
         onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
         onOpenSettings={() => setActiveTab('settings')}
       />
@@ -60,13 +81,25 @@ const FuelHubShell: React.FC = () => {
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
         {activeTab === 'home' && <HomeTab />}
         {activeTab === 'fuelPrice' && <FuelPriceTab />}
-        {activeTab === 'accounts' && <AccountsTab />}
+        {activeTab === 'accounts' && (
+          <AccountsTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'accounts' })
+            }
+          />
+        )}
         {activeTab === 'oil' && <OilTab />}
         {activeTab === 'water' && <WaterTab />}
         {activeTab === 'dutyPayment' && <DutyPaymentTab />}
         {activeTab === 'paytm' && <PaytmTab />}
         {activeTab === 'outstanding' && <OutstandingTab />}
-        {activeTab === 'expenses' && <ExpensesTab />}
+        {activeTab === 'expenses' && (
+          <ExpensesTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'expenses' })
+            }
+          />
+        )}
         {activeTab === 'denomination' && <DenominationTab />}
         {activeTab === 'settings' && <SettingsTab />}
         {activeTab === 'settle' && (
@@ -96,6 +129,20 @@ const FuelHubShell: React.FC = () => {
         isOpen={isPumpSettingsOpen}
         onClose={() => setIsPumpSettingsOpen(false)}
       />
+
+      <CalculatorModal
+        isOpen={isCalculatorOpen}
+        onClose={() => setIsCalculatorOpen(false)}
+      />
+
+      <VoiceEntryModal
+        isOpen={voiceModal.isOpen}
+        preferredContext={voiceModal.context}
+        onClose={() => setVoiceModal((prev) => ({ ...prev, isOpen: false }))}
+        onSavedNavigate={setActiveTab}
+      />
+
+      <UndoSafetyToast />
     </div>
   );
 };

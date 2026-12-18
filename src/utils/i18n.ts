@@ -236,6 +236,14 @@ export interface AppStrings {
   qrShareCaption: string;
   shareLink: string;
   linkCopied: string;
+
+  // Calculator, Voice Entry & Undo Toast
+  calculator: string;
+  calculatorDesc: string;
+  voiceEntry: string;
+  voiceEntryDesc: string;
+  deletedToastPrefix: string;
+  undo: string;
 }
 
 const EN_STRINGS: AppStrings = {
@@ -460,6 +468,13 @@ const EN_STRINGS: AppStrings = {
   qrShareCaption: 'Scan with any phone camera to open & install Fuel Hub instantly',
   shareLink: 'Share Link',
   linkCopied: 'Link Copied!',
+
+  calculator: 'Calculator',
+  calculatorDesc: 'Quick math (+, −, ×, ÷, %)',
+  voiceEntry: 'Voice Entry',
+  voiceEntryDesc: 'Speak in Tamil or English',
+  deletedToastPrefix: 'Deleted',
+  undo: 'UNDO',
 };
 
 const TA_STRINGS: AppStrings = {
@@ -684,6 +699,13 @@ const TA_STRINGS: AppStrings = {
   qrShareCaption: 'உடனடியாகத் திறந்து நிறுவ எந்த போன் கேமராவாலும் ஸ்கேன் செய்யவும்',
   shareLink: 'லிங்க் பகிர்',
   linkCopied: 'லிங்க் நகலெடுக்கப்பட்டது!',
+
+  calculator: 'கால்குலேட்டர்',
+  calculatorDesc: 'உடனடி கணித கணக்கீடு',
+  voiceEntry: 'குரல் பதிவு (Voice)',
+  voiceEntryDesc: 'தமிழ் அல்லது ஆங்கிலத்தில் பேசுங்கள்',
+  deletedToastPrefix: 'நீக்கப்பட்டது',
+  undo: 'மீட்டெடு',
 };
 
 export function getStrings(language: AppLanguage): AppStrings {

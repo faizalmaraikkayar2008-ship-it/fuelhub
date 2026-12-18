@@ -98,6 +98,7 @@
 
   /* Keep Warm Cream buttons/pills dark maroon text, while lifting dark-on-light maroon text to Warm Cream */
   html[data-theme="dark"] .bg-white.text-\[\#560B0B\],
+  html[data-theme="dark"] .bg-\[\#F4F1EC\].text-\[\#560B0B\],
   html[data-theme="dark"] .bg-white:not(.bg-\[\#EAD2AC\]) .text-\[\#560B0B\]:not(.bg-\[\#EAD2AC\]):not(.bg-\[\#EAD2AC\] *),
   html[data-theme="dark"] .bg-\[\#F4F1EC\] .text-\[\#560B0B\],
   html[data-theme="dark"] .bg-\[\#EAD2AC\]\/25 .text-\[\#560B0B\],
@@ -120,12 +121,14 @@
   }
 
   html[data-theme="dark"] input,
-  html[data-theme="dark"] select {
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea {
     color: #F8F5F0 !important;
   }
 
   html[data-theme="dark"] input:focus,
-  html[data-theme="dark"] select:focus {
+  html[data-theme="dark"] select:focus,
+  html[data-theme="dark"] textarea:focus {
     background-color: #361313 !important;
   }
 

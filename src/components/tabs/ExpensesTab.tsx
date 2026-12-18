@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { Check, Mic, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { ExpenseEntry } from '../../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../../utils/calculations';
 import { getStrings } from '../../utils/i18n';
 
-export const ExpensesTab: React.FC = () => {
+export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const {
     state,
     summary,
@@ -67,13 +69,28 @@ export const ExpensesTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="px-0.5">
-        <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          {t.navExpenses}
-        </h1>
-        <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          {t.expensesSubtitle}
-        </p>
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div>
+          <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
+            {t.navExpenses}
+          </h1>
+          <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
+            {t.expensesSubtitle}
+          </p>
+        </div>
+
+        {onOpenVoiceEntry && (
+          <button
+            type="button"
+            onClick={onOpenVoiceEntry}
+            aria-label={t.voiceEntry}
+            title={t.voiceEntry}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-xs font-extrabold text-[#EAD2AC] shadow-2xs cursor-pointer shrink-0"
+          >
+            <Mic className="w-3.5 h-3.5" />
+            <span>{t.voiceEntry}</span>
+          </button>
+        )}
       </div>
 
       {/* Top Card: ADD EXPENSE */}

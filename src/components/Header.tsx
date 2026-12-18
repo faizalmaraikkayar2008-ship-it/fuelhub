@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Calculator,
   ChevronRight,
   History,
   Menu,
+  Mic,
   MoreVertical,
   Settings,
   SlidersHorizontal,
@@ -15,6 +17,8 @@ interface HeaderProps {
   onOpenMenu: () => void;
   onOpenHistory: () => void;
   onOpenFuelPrice: () => void;
+  onOpenCalculator: () => void;
+  onOpenVoiceEntry: () => void;
   onOpenPumpSettings: () => void;
   onOpenSettings: () => void;
 }
@@ -23,6 +27,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenMenu,
   onOpenHistory,
   onOpenFuelPrice,
+  onOpenCalculator,
+  onOpenVoiceEntry,
   onOpenPumpSettings,
   onOpenSettings,
 }) => {
@@ -102,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               role="menu"
               aria-label="Quick Actions and Settings"
-              className="absolute right-0 top-full mt-2 w-72 bg-white text-[#2A0E0E] rounded-[16px] border border-[#E6E0D6] shadow-xl shadow-black/20 p-2 z-50 space-y-1.5"
+              className="absolute right-0 top-full mt-2 w-72 max-h-[80dvh] overflow-y-auto bg-white text-[#2A0E0E] rounded-[16px] border border-[#E6E0D6] shadow-xl shadow-black/20 p-2 z-50 space-y-1.5"
             >
               <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B] border-b border-[#E6E0D6]">
                 {t.quickActions}
@@ -156,6 +162,56 @@ export const Header: React.FC<HeaderProps> = ({
                       {state.shiftHistory.length === 0
                         ? t.noCompletedShifts
                         : t.completedShiftsCount(state.shiftHistory.length)}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsDropdownOpen(false);
+                  onOpenCalculator();
+                }}
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
+                    <Calculator className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-[#2A0E0E] text-sm">
+                      {t.calculator}
+                    </div>
+                    <div className="text-[11px] text-[#7A6B6B]">
+                      {t.calculatorDesc}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsDropdownOpen(false);
+                  onOpenVoiceEntry();
+                }}
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#EAD2AC] text-[#560B0B] flex items-center justify-center shrink-0">
+                    <Mic className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-[#2A0E0E] text-sm">
+                      {t.voiceEntry}
+                    </div>
+                    <div className="text-[11px] text-[#7A6B6B]">
+                      {t.voiceEntryDesc}
                     </div>
                   </div>
                 </div>

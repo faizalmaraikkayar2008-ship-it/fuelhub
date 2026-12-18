@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AccountEntry,
   AppLanguage,
@@ -19,6 +19,7 @@ import type {
 } from '../types/fuelHub';
 import {
   calculateShiftSummary,
+  formatCurrency2,
   recalculateArchivedShift,
   reconcilePumpsWithCounts,
   round2,
@@ -30,6 +31,21 @@ import {
   loadAppState,
   saveAppState,
 } from '../utils/storage';
+
+const UNDO_WINDOW_MS = 30000;
+
+interface InternalUndoRecord {
+  id: string;
+  label: string;
+  expiresAt: number;
+  restore: (prev: AppState) => AppState;
+}
+
+export interface ActiveUndoNotice {
+  id: string;
+  label: string;
+  expiresAt: number;
+}
 
 interface FuelHubContextValue {
   state: AppState;
@@ -84,6 +100,9 @@ interface FuelHubContextValue {
   completeShift: () => CompletedShiftRecord;
   updateHistoryRecord: (record: CompletedShiftRecord) => void;
   deleteHistoryRecord: (id: string) => void;
+  activeUndo: ActiveUndoNotice | null;
+  undoLastDelete: () => void;
+  dismissUndo: (id?: string) => void;
 }
 
 const FuelHubContext = createContext<FuelHubContextValue | null>(null);
@@ -97,7 +116,68 @@ export function resolveDisplayTheme(mode: DisplayMode, now = new Date()): 'day' 
 
 export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => loadAppState());
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
+
   const [clockTick, setClockTick] = useState(() => Date.now());
+  const [undoQueue, setUndoQueue] = useState<InternalUndoRecord[]>([]);
+
+  const pushUndo = useCallback(
+    (label: string, restore: (prev: AppState) => AppState) => {
+      const now = Date.now();
+      const record: InternalUndoRecord = {
+        id: generateId('undo'),
+        label,
+        expiresAt: now + UNDO_WINDOW_MS,
+        restore,
+      };
+      setUndoQueue((prev) => [...prev.filter((item) => item.expiresAt > now), record]);
+    },
+    []
+  );
+
+  // Auto-expire 30s undo items when any pending undo toast exists
+  useEffect(() => {
+    if (undoQueue.length === 0) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setUndoQueue((prev) => {
+        const filtered = prev.filter((item) => item.expiresAt > now);
+        return filtered.length === prev.length ? prev : filtered;
+      });
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [undoQueue.length]);
+
+  const activeUndo = useMemo<ActiveUndoNotice | null>(() => {
+    if (undoQueue.length === 0) return null;
+    const latest = undoQueue[undoQueue.length - 1];
+    return {
+      id: latest.id,
+      label: latest.label,
+      expiresAt: latest.expiresAt,
+    };
+  }, [undoQueue]);
+
+  const undoLastDelete = useCallback(() => {
+    const now = Date.now();
+    const valid = undoQueue.filter((item) => item.expiresAt > now);
+    const target = valid[valid.length - 1];
+    if (!target) {
+      setUndoQueue([]);
+      return;
+    }
+    setState((prev) => target.restore(prev));
+    setUndoQueue(valid.slice(0, -1));
+  }, [undoQueue]);
+
+  const dismissUndo = useCallback((id?: string) => {
+    if (!id) {
+      setUndoQueue((prev) => prev.slice(0, -1));
+      return;
+    }
+    setUndoQueue((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   useEffect(() => {
     saveAppState(state);
@@ -236,12 +316,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteLorry = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      savedLorries: prev.savedLorries.filter((l) => l.id !== id),
-    }));
-  }, []);
+  const deleteLorry = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.savedLorries.findIndex((l) => l.id === id);
+      if (idx === -1) return;
+      const deleted = curr.savedLorries[idx];
+
+      setState((prev) => ({
+        ...prev,
+        savedLorries: prev.savedLorries.filter((l) => l.id !== id),
+      }));
+
+      pushUndo(deleted.name, (prev) => {
+        if (prev.savedLorries.some((l) => l.id === deleted.id)) return prev;
+        const copy = [...prev.savedLorries];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, savedLorries: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addAccountEntry = useCallback(
     (entry: Omit<AccountEntry, 'id' | 'createdAt'>) => {
@@ -273,12 +368,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  const deleteAccountEntry = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      accountEntries: prev.accountEntries.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteAccountEntry = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.accountEntries.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.accountEntries[idx];
+
+      setState((prev) => ({
+        ...prev,
+        accountEntries: prev.accountEntries.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(`${deleted.lorryName} (${formatCurrency2(deleted.amount)})`, (prev) => {
+        if (prev.accountEntries.some((item) => item.id === deleted.id)) return prev;
+        const copy = [...prev.accountEntries];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, accountEntries: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addOilName = useCallback((rawName: string) => {
     const trimmed = rawName.trim();
@@ -295,14 +405,37 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const deleteOilName = useCallback((name: string) => {
-    setState((prev) => ({
-      ...prev,
-      savedOilNames: prev.savedOilNames.filter(
-        (n) => n.toLowerCase() !== name.trim().toLowerCase()
-      ),
-    }));
-  }, []);
+  const deleteOilName = useCallback(
+    (name: string) => {
+      const curr = stateRef.current;
+      const idx = curr.savedOilNames.findIndex(
+        (n) => n.toLowerCase() === name.trim().toLowerCase()
+      );
+      if (idx === -1) return;
+      const deleted = curr.savedOilNames[idx];
+
+      setState((prev) => ({
+        ...prev,
+        savedOilNames: prev.savedOilNames.filter(
+          (n) => n.toLowerCase() !== name.trim().toLowerCase()
+        ),
+      }));
+
+      pushUndo(deleted, (prev) => {
+        if (
+          prev.savedOilNames.some(
+            (n) => n.toLowerCase() === deleted.toLowerCase()
+          )
+        ) {
+          return prev;
+        }
+        const copy = [...prev.savedOilNames];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, savedOilNames: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addOilSale = useCallback(
     (entry: Omit<OilSaleEntry, 'id' | 'createdAt' | 'totalAmount'>) => {
@@ -361,12 +494,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  const deleteOilSale = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      oilSales: prev.oilSales.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteOilSale = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.oilSales.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.oilSales[idx];
+
+      setState((prev) => ({
+        ...prev,
+        oilSales: prev.oilSales.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(`${deleted.oilName} (${formatCurrency2(deleted.totalAmount)})`, (prev) => {
+        if (prev.oilSales.some((item) => item.id === deleted.id)) return prev;
+        const copy = [...prev.oilSales];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, oilSales: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const updateDutyOil = useCallback((field: keyof DutyOilReading, value: string) => {
     setState((prev) => ({
@@ -407,12 +555,30 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  const deleteWaterSale = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      waterSales: prev.waterSales.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteWaterSale = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.waterSales.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.waterSales[idx];
+
+      setState((prev) => ({
+        ...prev,
+        waterSales: prev.waterSales.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(
+        `${deleted.bottles} × ${formatCurrency2(deleted.pricePerBottle)}`,
+        (prev) => {
+          if (prev.waterSales.some((item) => item.id === deleted.id)) return prev;
+          const copy = [...prev.waterSales];
+          copy.splice(Math.min(idx, copy.length), 0, deleted);
+          return { ...prev, waterSales: copy };
+        }
+      );
+    },
+    [pushUndo]
+  );
 
   const addRecipient = useCallback((rawName: string): string | null => {
     const trimmed = rawName.trim();
@@ -448,12 +614,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteRecipient = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      savedRecipients: prev.savedRecipients.filter((r) => r.id !== id),
-    }));
-  }, []);
+  const deleteRecipient = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.savedRecipients.findIndex((r) => r.id === id);
+      if (idx === -1) return;
+      const deleted = curr.savedRecipients[idx];
+
+      setState((prev) => ({
+        ...prev,
+        savedRecipients: prev.savedRecipients.filter((r) => r.id !== id),
+      }));
+
+      pushUndo(deleted.name, (prev) => {
+        if (prev.savedRecipients.some((r) => r.id === deleted.id)) return prev;
+        const copy = [...prev.savedRecipients];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, savedRecipients: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addDutyPayment = useCallback(
     (entry: Omit<DutyPaymentEntry, 'id' | 'createdAt'>) => {
@@ -485,12 +666,30 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  const deleteDutyPayment = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      dutyPayments: prev.dutyPayments.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteDutyPayment = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.dutyPayments.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.dutyPayments[idx];
+
+      setState((prev) => ({
+        ...prev,
+        dutyPayments: prev.dutyPayments.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(
+        `${deleted.recipientName} (${formatCurrency2(deleted.amount)})`,
+        (prev) => {
+          if (prev.dutyPayments.some((item) => item.id === deleted.id)) return prev;
+          const copy = [...prev.dutyPayments];
+          copy.splice(Math.min(idx, copy.length), 0, deleted);
+          return { ...prev, dutyPayments: copy };
+        }
+      );
+    },
+    [pushUndo]
+  );
 
   const updatePaytm = useCallback((field: keyof PaytmCalculation, value: string) => {
     setState((prev) => ({
@@ -522,12 +721,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteOutstanding = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      outstandingEntries: prev.outstandingEntries.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteOutstanding = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.outstandingEntries.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.outstandingEntries[idx];
+
+      setState((prev) => ({
+        ...prev,
+        outstandingEntries: prev.outstandingEntries.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(formatCurrency2(deleted.amount), (prev) => {
+        if (prev.outstandingEntries.some((item) => item.id === deleted.id)) return prev;
+        const copy = [...prev.outstandingEntries];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, outstandingEntries: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addExpenseCategory = useCallback((rawName: string) => {
     const trimmed = rawName.trim();
@@ -544,14 +758,37 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const deleteExpenseCategory = useCallback((name: string) => {
-    setState((prev) => ({
-      ...prev,
-      savedExpenseCategories: prev.savedExpenseCategories.filter(
-        (c) => c.toLowerCase() !== name.toLowerCase()
-      ),
-    }));
-  }, []);
+  const deleteExpenseCategory = useCallback(
+    (name: string) => {
+      const curr = stateRef.current;
+      const idx = curr.savedExpenseCategories.findIndex(
+        (c) => c.toLowerCase() === name.toLowerCase()
+      );
+      if (idx === -1) return;
+      const deleted = curr.savedExpenseCategories[idx];
+
+      setState((prev) => ({
+        ...prev,
+        savedExpenseCategories: prev.savedExpenseCategories.filter(
+          (c) => c.toLowerCase() !== name.toLowerCase()
+        ),
+      }));
+
+      pushUndo(deleted, (prev) => {
+        if (
+          prev.savedExpenseCategories.some(
+            (c) => c.toLowerCase() === deleted.toLowerCase()
+          )
+        ) {
+          return prev;
+        }
+        const copy = [...prev.savedExpenseCategories];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, savedExpenseCategories: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const addExpense = useCallback((category: string, amount: number) => {
     setState((prev) => ({
@@ -579,12 +816,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteExpense = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      expenses: prev.expenses.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteExpense = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.expenses.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.expenses[idx];
+
+      setState((prev) => ({
+        ...prev,
+        expenses: prev.expenses.filter((item) => item.id !== id),
+      }));
+
+      pushUndo(`${deleted.category} (${formatCurrency2(deleted.amount)})`, (prev) => {
+        if (prev.expenses.some((item) => item.id === deleted.id)) return prev;
+        const copy = [...prev.expenses];
+        copy.splice(Math.min(idx, copy.length), 0, deleted);
+        return { ...prev, expenses: copy };
+      });
+    },
+    [pushUndo]
+  );
 
   const updateDenomination = useCallback((field: keyof Denominations, value: string) => {
     setState((prev) => ({
@@ -602,12 +854,27 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const deleteDenominations = useCallback(() => {
+    const curr = stateRef.current;
+    const hadValues =
+      Boolean(curr.denominationsSavedAt) ||
+      Object.values(curr.denominations).some((v) => String(v).trim() !== '');
+    const snapshot = { ...curr.denominations };
+    const savedAt = curr.denominationsSavedAt;
+
     setState((prev) => ({
       ...prev,
       denominations: { ...EMPTY_DENOMINATIONS },
       denominationsSavedAt: null,
     }));
-  }, []);
+
+    if (hadValues) {
+      pushUndo('Cash Denomination', (prev) => ({
+        ...prev,
+        denominations: { ...snapshot },
+        denominationsSavedAt: savedAt,
+      }));
+    }
+  }, [pushUndo]);
 
   const clearDenominations = useCallback(() => {
     setState((prev) => ({
@@ -620,6 +887,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const completeShift = useCallback((): CompletedShiftRecord => {
     const { nextState, record } = completeShiftInState(state);
     setState(nextState);
+    setUndoQueue([]);
     return record;
   }, [state]);
 
@@ -633,12 +901,34 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
-  const deleteHistoryRecord = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      shiftHistory: prev.shiftHistory.filter((item) => item.id !== id),
-    }));
-  }, []);
+  const deleteHistoryRecord = useCallback(
+    (id: string) => {
+      const curr = stateRef.current;
+      const idx = curr.shiftHistory.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+      const deleted = curr.shiftHistory[idx];
+
+      setState((prev) => ({
+        ...prev,
+        shiftHistory: prev.shiftHistory.filter((item) => item.id !== id),
+      }));
+
+      const dateStr = new Date(deleted.completedAt).toLocaleDateString(undefined, {
+        day: '2-digit',
+        month: 'short',
+      });
+      pushUndo(
+        `${dateStr} (${formatCurrency2(deleted.summary.finalNetSales)})`,
+        (prev) => {
+          if (prev.shiftHistory.some((item) => item.id === deleted.id)) return prev;
+          const copy = [...prev.shiftHistory];
+          copy.splice(Math.min(idx, copy.length), 0, deleted);
+          return { ...prev, shiftHistory: copy };
+        }
+      );
+    },
+    [pushUndo]
+  );
 
   const value: FuelHubContextValue = {
     state,
@@ -689,6 +979,9 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     completeShift,
     updateHistoryRecord,
     deleteHistoryRecord,
+    activeUndo,
+    undoLastDelete,
+    dismissUndo,
   };
 
   return <FuelHubContext.Provider value={value}>{children}</FuelHubContext.Provider>;
