@@ -3,7 +3,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 import { getStrings } from '../utils/i18n';
 
-const UNDO_TOTAL_MS = 30000;
+const UNDO_TOTAL_MS = 5000;
 
 export const UndoSafetyToast: React.FC = () => {
   const { state, activeUndo, undoLastDelete, dismissUndo } = useFuelHub();
@@ -15,7 +15,7 @@ export const UndoSafetyToast: React.FC = () => {
     setNow(Date.now());
     const interval = window.setInterval(() => {
       setNow(Date.now());
-    }, 250);
+    }, 100);
     return () => window.clearInterval(interval);
   }, [activeUndo]);
 
@@ -68,7 +68,7 @@ export const UndoSafetyToast: React.FC = () => {
           </div>
         </div>
 
-        {/* 30-second countdown progress bar */}
+        {/* 5-second countdown progress bar */}
         <div className="h-1 w-full bg-[#560B0B]">
           <div
             className="h-full bg-[#EAD2AC] transition-[width] duration-200 ease-linear"

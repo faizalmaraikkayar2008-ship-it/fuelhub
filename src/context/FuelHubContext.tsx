@@ -32,7 +32,7 @@ import {
   saveAppState,
 } from '../utils/storage';
 
-const UNDO_WINDOW_MS = 30000;
+const UNDO_WINDOW_MS = 5000;
 
 interface InternalUndoRecord {
   id: string;
@@ -141,7 +141,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  // Auto-expire 30s undo items when any pending undo toast exists
+  // Auto-expire 5s undo items when any pending undo toast exists
   useEffect(() => {
     if (undoQueue.length === 0) return;
     const timer = window.setInterval(() => {
@@ -150,7 +150,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const filtered = prev.filter((item) => item.expiresAt > now);
         return filtered.length === prev.length ? prev : filtered;
       });
-    }, 500);
+    }, 200);
     return () => window.clearInterval(timer);
   }, [undoQueue.length]);
 
