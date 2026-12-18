@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   History,
+  ImageDown,
   MessageCircle,
   Pencil,
   Printer,
@@ -14,6 +15,7 @@ import {
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { ActiveTab } from '../../types/fuelHub';
 import { formatCurrency2 } from '../../utils/calculations';
+import { exportShiftReportPhoto } from '../../utils/exportReportImage';
 import { getStrings } from '../../utils/i18n';
 import {
   copyShiftSummaryToClipboard,
@@ -60,6 +62,7 @@ export const SettleTab: React.FC<{
   const [showConfirmComplete, setShowConfirmComplete] = useState(false);
   const [showQuickEdit, setShowQuickEdit] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const isExact = Math.abs(summary.difference) < 0.01;
   const isExcess = summary.difference > 0.01;
@@ -97,6 +100,25 @@ export const SettleTab: React.FC<{
 
   const handleShareWhatsApp = () => {
     shareReportOnWhatsApp(currentShareData);
+  };
+
+  const handleSavePhoto = async () => {
+    if (photoStatus === 'saving') return;
+    setPhotoStatus('saving');
+    try {
+      const ok = await exportShiftReportPhoto(currentShareData, {
+        language: state.language,
+        reportDate: new Date(),
+      });
+      if (ok) {
+        setPhotoStatus('saved');
+        setTimeout(() => setPhotoStatus('idle'), 2200);
+      } else {
+        setPhotoStatus('idle');
+      }
+    } catch {
+      setPhotoStatus('idle');
+    }
   };
 
   const handleConfirmComplete = () => {
@@ -151,9 +173,9 @@ export const SettleTab: React.FC<{
           onEditDenomination={() => onNavigateTab('denomination')}
         />
 
-        {/* Actions: Share on WhatsApp, Copy Summary, Print / Save as PDF, Edit, Complete Shift */}
+        {/* Actions: Share on WhatsApp, Copy Summary, Save Photo (HD), Print / Save as PDF, Edit, Complete Shift */}
         <div className="space-y-2.5 pb-2">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={handleShareWhatsApp}
@@ -177,6 +199,25 @@ export const SettleTab: React.FC<{
                 <>
                   <Copy className="w-4 h-4" />
                   {t.copySummary}
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSavePhoto}
+              disabled={photoStatus === 'saving'}
+              className="py-3.5 px-4 rounded-[16px] bg-[#3B0606] hover:bg-[#560B0B] border-2 border-[#EAD2AC]/45 text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {photoStatus === 'saved' ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[2.8]" />
+                  {t.photoSaved}
+                </>
+              ) : (
+                <>
+                  <ImageDown className="w-4 h-4" />
+                  {photoStatus === 'saving' ? t.savingPhoto : t.savePhoto}
                 </>
               )}
             </button>

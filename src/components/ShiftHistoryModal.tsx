@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Copy,
   History,
+  ImageDown,
   MessageCircle,
   Pencil,
   Printer,
@@ -14,6 +15,7 @@ import {
 import { useFuelHub } from '../context/FuelHubContext';
 import type { CompletedShiftRecord } from '../types/fuelHub';
 import { formatCurrency } from '../utils/calculations';
+import { exportShiftReportPhoto } from '../utils/exportReportImage';
 import { getStrings } from '../utils/i18n';
 import {
   copyShiftSummaryToClipboard,
@@ -44,6 +46,8 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
     null
   );
   const [copiedRecordId, setCopiedRecordId] = useState<string | null>(null);
+  const [savingPhotoId, setSavingPhotoId] = useState<string | null>(null);
+  const [savedPhotoId, setSavedPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
     const handleAfterPrint = () => setPrintingRecord(null);
@@ -81,6 +85,25 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
       setTimeout(() => {
         setCopiedRecordId((curr) => (curr === record.id ? null : curr));
       }, 2000);
+    }
+  };
+
+  const handleSavePhotoRecord = async (record: CompletedShiftRecord) => {
+    if (savingPhotoId) return;
+    setSavingPhotoId(record.id);
+    try {
+      const ok = await exportShiftReportPhoto(buildShareData(record), {
+        language: state.language,
+        reportDate: new Date(record.completedAt),
+      });
+      if (ok) {
+        setSavedPhotoId(record.id);
+        setTimeout(() => {
+          setSavedPhotoId((curr) => (curr === record.id ? null : curr));
+        }, 2200);
+      }
+    } finally {
+      setSavingPhotoId((curr) => (curr === record.id ? null : curr));
     }
   };
 
@@ -323,6 +346,26 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                               <>
                                 <Copy className="w-3.5 h-3.5" />
                                 {t.copySummary}
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSavePhotoRecord(record)}
+                            disabled={savingPhotoId === record.id}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#3B0606] hover:bg-[#560B0B] text-[#EAD2AC] text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            {savedPhotoId === record.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                                {t.photoSaved}
+                              </>
+                            ) : (
+                              <>
+                                <ImageDown className="w-3.5 h-3.5" />
+                                {savingPhotoId === record.id
+                                  ? t.savingPhoto
+                                  : t.savePhoto}
                               </>
                             )}
                           </button>

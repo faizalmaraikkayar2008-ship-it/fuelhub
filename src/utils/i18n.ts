@@ -224,6 +224,9 @@ export interface AppStrings {
   copySummary: string;
   copied: string;
   printSavePdf: string;
+  savePhoto: string;
+  savingPhoto: string;
+  photoSaved: string;
   completeShift: string;
   completeShiftTitle: string;
   completeShiftDesc: string;
@@ -466,6 +469,9 @@ const EN_STRINGS: AppStrings = {
   copySummary: 'Copy Summary',
   copied: 'Copied!',
   printSavePdf: 'Print / Save as PDF',
+  savePhoto: 'Save Photo (HD)',
+  savingPhoto: 'Saving HD...',
+  photoSaved: 'Photo Saved!',
   completeShift: 'Complete Shift',
   completeShiftTitle: 'Complete Current Shift?',
   completeShiftDesc:
@@ -707,6 +713,9 @@ const TA_STRINGS: AppStrings = {
   copySummary: 'சுருக்கத்தை நகலெடு',
   copied: 'நகலெடுக்கப்பட்டது!',
   printSavePdf: 'பிரிண்ட் / PDF சேமி',
+  savePhoto: 'புகைப்படம் சேமி (HD)',
+  savingPhoto: 'சேமிக்கிறது...',
+  photoSaved: 'சேமிக்கப்பட்டது!',
   completeShift: 'ஷிப்டை முடி',
   completeShiftTitle: 'தற்போதைய ஷிப்டை முடிக்கவா?',
   completeShiftDesc:
