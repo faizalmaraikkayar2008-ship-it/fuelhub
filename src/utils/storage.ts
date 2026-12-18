@@ -64,9 +64,9 @@ export const DEFAULT_FUEL_PRICES: FuelPrices = {
 
 export const DEFAULT_EXPENSE_CATEGORIES: string[] = [
   'Tea / Food',
+  'Transport',
   'Maintenance',
   'Cleaning',
-  'Transport',
 ];
 
 export const DEFAULT_OIL_NAMES: string[] = [
@@ -184,11 +184,20 @@ export function loadAppState(): AppState {
         ? parsed.savedRecipients
         : createDefaultDutyRecipients();
 
-    const savedExpenseCategories =
+    const rawCategories =
       Array.isArray(parsed.savedExpenseCategories) &&
       parsed.savedExpenseCategories.length > 0
-        ? parsed.savedExpenseCategories
+        ? parsed.savedExpenseCategories.filter(
+            (c) =>
+              typeof c === 'string' &&
+              c.trim() !== '' &&
+              c.trim().toLowerCase() !== 'stationery' &&
+              c.trim().toLowerCase() !== 'miscellaneous'
+          )
         : [...DEFAULT_EXPENSE_CATEGORIES];
+
+    const savedExpenseCategories =
+      rawCategories.length > 0 ? rawCategories : [...DEFAULT_EXPENSE_CATEGORIES];
 
     const savedOilNames = Array.isArray(parsed.savedOilNames)
       ? parsed.savedOilNames

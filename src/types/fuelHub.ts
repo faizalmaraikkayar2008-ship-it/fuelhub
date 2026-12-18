@@ -91,6 +91,7 @@ export interface DutyPaymentEntry {
   id: string;
   recipientId: string;
   recipientName: string;
+  description?: string;
   amount: number;
   createdAt: string;
 }
@@ -110,6 +111,7 @@ export interface OutstandingEntry {
 export interface ExpenseEntry {
   id: string;
   category: string;
+  description?: string;
   amount: number;
   createdAt: string;
 }

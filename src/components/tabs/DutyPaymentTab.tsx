@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { DutyPaymentEntry, DutyPaymentRecipient } from '../../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../../utils/calculations';
@@ -22,6 +22,7 @@ export const DutyPaymentTab: React.FC = () => {
   const [selectedRecipientId, setSelectedRecipientId] = useState(
     state.savedRecipients[0]?.id || ''
   );
+  const [description, setDescription] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
 
@@ -31,32 +32,66 @@ export const DutyPaymentTab: React.FC = () => {
   const [confirmDeleteRcpt, setConfirmDeleteRcpt] =
     useState<DutyPaymentRecipient | null>(null);
 
-  const paymentTotalsByRecipient = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const p of state.dutyPayments) {
-      map.set(p.recipientId, round2((map.get(p.recipientId) || 0) + p.amount));
+  // Keep selectedRecipientId valid if recipients list changes
+  useEffect(() => {
+    if (
+      state.savedRecipients.length > 0 &&
+      !state.savedRecipients.some((r) => r.id === selectedRecipientId) &&
+      !editingPaymentId
+    ) {
+      setSelectedRecipientId(state.savedRecipients[0].id);
     }
-    return map;
-  }, [state.dutyPayments]);
+  }, [state.savedRecipients, selectedRecipientId, editingPaymentId]);
 
-  const recipientTotals = useMemo(() => {
-    const groups = new Map<string, { id: string; name: string; total: number }>();
-    for (const p of state.dutyPayments) {
-      const existing = groups.get(p.recipientId);
-      if (existing) {
-        existing.total = round2(existing.total + p.amount);
-      } else {
-        groups.set(p.recipientId, {
-          id: p.recipientId,
-          name: p.recipientName,
-          total: round2(p.amount),
-        });
+  const recipientOptions = useMemo(() => {
+    const list = state.savedRecipients.map((r) => ({ id: r.id, name: r.name }));
+    if (
+      editingPaymentId &&
+      selectedRecipientId &&
+      !list.some((r) => r.id === selectedRecipientId)
+    ) {
+      const entry = state.dutyPayments.find((p) => p.id === editingPaymentId);
+      if (entry) {
+        list.push({ id: entry.recipientId, name: entry.recipientName });
       }
     }
-    return Array.from(groups.values());
-  }, [state.dutyPayments]);
+    return list;
+  }, [state.savedRecipients, editingPaymentId, selectedRecipientId, state.dutyPayments]);
 
-  const selectedRecipient = state.savedRecipients.find(
+  // Line-by-line recipient totals (Owner GPay, MD Cash, Matram GPay, Manager UPI + custom + any entry recipients)
+  const recipientTotals = useMemo(() => {
+    const ordered: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+
+    for (const r of state.savedRecipients) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        ordered.push({ id: r.id, name: r.name });
+      }
+    }
+    for (const p of state.dutyPayments) {
+      if (!seen.has(p.recipientId)) {
+        seen.add(p.recipientId);
+        ordered.push({ id: p.recipientId, name: p.recipientName });
+      }
+    }
+
+    const totalsMap = new Map<string, number>();
+    for (const p of state.dutyPayments) {
+      totalsMap.set(
+        p.recipientId,
+        round2((totalsMap.get(p.recipientId) || 0) + p.amount)
+      );
+    }
+
+    return ordered.map((item) => ({
+      id: item.id,
+      name: item.name,
+      total: totalsMap.get(item.id) || 0,
+    }));
+  }, [state.savedRecipients, state.dutyPayments]);
+
+  const selectedRecipient = recipientOptions.find(
     (r) => r.id === selectedRecipientId
   );
 
@@ -95,9 +130,11 @@ export const DutyPaymentTab: React.FC = () => {
 
     if (!targetRecipient) return;
 
-    const payload = {
+    const trimmedDesc = description.trim();
+    const payload: Omit<DutyPaymentEntry, 'id' | 'createdAt'> = {
       recipientId: targetRecipient.id,
       recipientName: targetRecipient.name,
+      description: trimmedDesc || undefined,
       amount: amt,
     };
 
@@ -107,12 +144,14 @@ export const DutyPaymentTab: React.FC = () => {
     } else {
       addDutyPayment(payload);
     }
+    setDescription('');
     setPaymentAmount('');
   };
 
   const startEditPayment = (entry: DutyPaymentEntry) => {
     setEditingPaymentId(entry.id);
     setSelectedRecipientId(entry.recipientId);
+    setDescription(entry.description || '');
     setPaymentAmount(String(entry.amount));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -120,32 +159,12 @@ export const DutyPaymentTab: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <div>
-          <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-            {t.navDutyPayment}
-          </h1>
-          <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-            {t.dutyPaymentSubtitle}
-          </p>
-        </div>
-
-        {state.savedRecipients.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmDeleteRcpt(null);
-              setRenamingId(null);
-              setIsManageOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            {t.manage}
-          </button>
-        )}
+        <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
+          {t.navDutyPayment}
+        </h1>
       </div>
 
-      {/* Top Card: ADD DUTY PAYMENT */}
+      {/* Card 1: ADD DUTY PAYMENT */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
@@ -156,6 +175,7 @@ export const DutyPaymentTab: React.FC = () => {
               type="button"
               onClick={() => {
                 setEditingPaymentId(null);
+                setDescription('');
                 setPaymentAmount('');
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
@@ -165,50 +185,51 @@ export const DutyPaymentTab: React.FC = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {state.savedRecipients.map((rcpt) => {
-            const active = selectedRecipientId === rcpt.id;
-            const total = paymentTotalsByRecipient.get(rcpt.id) || 0;
-            return (
-              <button
-                key={rcpt.id}
-                type="button"
-                onClick={() => setSelectedRecipientId(rcpt.id)}
-                className={`px-3.5 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-2xs'
-                    : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/50'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold truncate">{rcpt.name}</div>
-                  {total > 0 && (
-                    <div
-                      className={`text-[10px] font-extrabold tabular-nums mt-0.5 ${
-                        active ? 'text-[#EAD2AC]/90' : 'text-[#560B0B]'
-                      }`}
-                    >
-                      {formatCurrency2(total)}
-                    </div>
-                  )}
-                </div>
-                {active && (
-                  <Check className="w-3.5 h-3.5 text-[#EAD2AC] shrink-0 stroke-[3]" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
         <form onSubmit={handleSavePayment} className="space-y-3">
+          <div>
+            <label
+              htmlFor="duty-recipient-select"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              {t.recipientName}
+            </label>
+            <select
+              id="duty-recipient-select"
+              value={selectedRecipientId}
+              onChange={(e) => setSelectedRecipientId(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            >
+              {recipientOptions.map((rcpt) => (
+                <option key={rcpt.id} value={rcpt.id}>
+                  {rcpt.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="duty-payment-description"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              {t.description}
+            </label>
+            <input
+              id="duty-payment-description"
+              type="text"
+              placeholder={t.optionalNote}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            />
+          </div>
+
           <div>
             <label
               htmlFor="duty-payment-amount"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              {selectedRecipient
-                ? t.amountFor(selectedRecipient.name)
-                : `${t.amount} (₹)`}
+              {t.amount}
             </label>
             <input
               id="duty-payment-amount"
@@ -216,9 +237,7 @@ export const DutyPaymentTab: React.FC = () => {
               inputMode="decimal"
               step="any"
               min="0"
-              placeholder={
-                selectedRecipient ? '0.00' : 'Select recipient above first'
-              }
+              placeholder="0.00"
               value={paymentAmount}
               onChange={(e) => setPaymentAmount(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
@@ -228,14 +247,14 @@ export const DutyPaymentTab: React.FC = () => {
           <button
             type="submit"
             disabled={!selectedRecipientId && !editingPaymentId}
-            className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] disabled:opacity-45 text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
+            className="w-full py-3.5 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.99] disabled:opacity-45 text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-all cursor-pointer"
           >
             {editingPaymentId ? t.updatePayment : t.addPayment}
           </button>
         </form>
       </section>
 
-      {/* Middle Summary Cards */}
+      {/* Summary Row (2 Side-by-Side Cards) */}
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
@@ -247,7 +266,7 @@ export const DutyPaymentTab: React.FC = () => {
         </div>
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/90 block">
             {t.totalDutyPayments}
           </span>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
@@ -256,35 +275,47 @@ export const DutyPaymentTab: React.FC = () => {
         </div>
       </section>
 
-      {/* RECIPIENT TOTALS Card */}
-      {recipientTotals.length > 0 && (
-        <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#E6E0D6]">
-            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              {t.recipientTotals}
-            </h2>
-          </div>
-          <div className="divide-y divide-[#E6E0D6]/70">
-            {recipientTotals.map((item) => (
-              <div
-                key={item.id}
-                className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
-              >
-                <span className="font-bold text-[#2A0E0E]">{item.name}</span>
-                <span className="font-black text-[#560B0B] tabular-nums">
-                  {formatCurrency2(item.total)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Card 2: RECIPIENT TOTALS */}
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E6E0D6]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+            {t.recipientTotals}
+          </h2>
+        </div>
 
-      {/* SHIFT ENTRIES Card */}
+        <div className="divide-y divide-[#E6E0D6]/70">
+          {recipientTotals.map((item) => (
+            <div
+              key={item.id}
+              className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
+            >
+              <span className="font-bold text-[#2A0E0E]">{item.name}</span>
+              <span
+                className={`font-black tabular-nums ${
+                  item.total > 0 ? 'text-[#560B0B]' : 'text-[#7A6B6B]'
+                }`}
+              >
+                {formatCurrency2(item.total)}
+              </span>
+            </div>
+          ))}
+
+          <div className="px-4 py-3 bg-[#F4F1EC] flex items-center justify-between gap-2 text-sm">
+            <span className="font-black text-[#2A0E0E]">
+              {t.totalDutyPaymentsRow}
+            </span>
+            <span className="font-black text-[#560B0B] tabular-nums">
+              {formatCurrency2(summary.totalDutyPayments)}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Card 3: SHIFT DUTY PAYMENTS */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {t.shiftEntries}
+            {t.shiftDutyPayments}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
             {state.dutyPayments.length} {t.entries}
@@ -296,59 +327,98 @@ export const DutyPaymentTab: React.FC = () => {
             {t.noDutyPaymentsYet}
           </div>
         ) : (
-          <div className="divide-y divide-[#E6E0D6]/70">
-            {state.dutyPayments.map((item) => (
-              <div
-                key={item.id}
-                className="px-4 py-3 flex items-center justify-between gap-2"
-              >
-                <div>
-                  <span className="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#560B0B] text-[#EAD2AC]">
-                    {item.recipientName}
-                  </span>
-                  <div className="text-[11px] text-[#7A6B6B] mt-1">
-                    {new Date(item.createdAt).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
-                    {formatCurrency2(item.amount)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => startEditPayment(item)}
-                    aria-label="Edit payment"
-                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (editingPaymentId === item.id) setEditingPaymentId(null);
-                      deleteDutyPayment(item.id);
-                    }}
-                    aria-label="Delete payment"
-                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F4F1EC] border-b border-[#E6E0D6] text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+                  <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">{t.time}</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">
+                    {t.recipientColumn}
+                  </th>
+                  <th className="py-2.5 px-2">{t.description}</th>
+                  <th className="py-2.5 px-2 text-right whitespace-nowrap">
+                    {t.amount}
+                  </th>
+                  <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E6E0D6]/70 text-xs sm:text-sm">
+                {state.dutyPayments.map((item) => (
+                  <tr key={item.id} className="hover:bg-[#F9F7F4]/60">
+                    <td className="py-3 pl-4 pr-2 text-[11px] font-semibold text-[#7A6B6B] whitespace-nowrap tabular-nums">
+                      {new Date(item.createdAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                    <td className="py-3 px-2 whitespace-nowrap">
+                      <span className="inline-block text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-[#560B0B] text-[#EAD2AC]">
+                        {item.recipientName}
+                      </span>
+                    </td>
+                    <td className="py-3 px-2 text-xs font-semibold text-[#2A0E0E] max-w-[140px] truncate">
+                      {item.description?.trim() || '—'}
+                    </td>
+                    <td className="py-3 px-2 text-right font-black text-[#2A0E0E] tabular-nums whitespace-nowrap">
+                      {formatCurrency2(item.amount)}
+                    </td>
+                    <td className="py-3 pl-2 pr-4 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEditPayment(item)}
+                          aria-label="Edit payment"
+                          className="p-1.5 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingPaymentId === item.id) {
+                              setEditingPaymentId(null);
+                              setDescription('');
+                              setPaymentAmount('');
+                            }
+                            deleteDutyPayment(item.id);
+                          }}
+                          aria-label="Delete payment"
+                          className="p-1.5 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
 
-      {/* Bottom Card: ADD CUSTOM RECIPIENT */}
+      {/* Card 4: ADD CUSTOM RECIPIENT */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
-        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          {t.addCustomRecipient}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+            {t.addCustomRecipient}
+          </h2>
+          {state.savedRecipients.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDeleteRcpt(null);
+                setRenamingId(null);
+                setIsManageOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[11px] font-bold text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer shrink-0"
+            >
+              <Settings2 className="w-3 h-3" />
+              {t.manage}
+            </button>
+          )}
+        </div>
+
         <form onSubmit={handleAddRecipient} className="flex gap-2">
           <input
             type="text"
@@ -381,9 +451,6 @@ export const DutyPaymentTab: React.FC = () => {
                 <h3 className="text-base font-extrabold text-[#2A0E0E]">
                   {t.manageRecipients}
                 </h3>
-                <p className="text-xs text-[#7A6B6B]">
-                  Edit or safely remove saved payment names
-                </p>
               </div>
               <button
                 type="button"
@@ -407,7 +474,7 @@ export const DutyPaymentTab: React.FC = () => {
                       onClick={() => setConfirmDeleteRcpt(null)}
                       className="flex-1 py-2 rounded-xl bg-white border border-red-200 text-xs font-bold text-[#2A0E0E] cursor-pointer"
                     >
-                      Cancel
+                      {t.cancel}
                     </button>
                     <button
                       type="button"
@@ -420,7 +487,7 @@ export const DutyPaymentTab: React.FC = () => {
                       }}
                       className="flex-1 py-2 rounded-xl bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
                     >
-                      Confirm Delete
+                      {t.confirmDelete}
                     </button>
                   </div>
                 </div>

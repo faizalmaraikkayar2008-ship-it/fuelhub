@@ -90,8 +90,13 @@ interface FuelHubContextValue {
   deleteOutstanding: (id: string) => void;
   addExpenseCategory: (name: string) => void;
   deleteExpenseCategory: (name: string) => void;
-  addExpense: (category: string, amount: number) => void;
-  updateExpense: (id: string, category: string, amount: number) => void;
+  addExpense: (category: string, amount: number, description?: string) => void;
+  updateExpense: (
+    id: string,
+    category: string,
+    amount: number,
+    description?: string
+  ) => void;
   deleteExpense: (id: string) => void;
   updateDenomination: (field: keyof Denominations, value: string) => void;
   saveDenominations: (denominations: Denominations) => void;
@@ -790,31 +795,45 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [pushUndo]
   );
 
-  const addExpense = useCallback((category: string, amount: number) => {
-    setState((prev) => ({
-      ...prev,
-      expenses: [
-        {
-          id: generateId('exp'),
-          category: category.trim() || 'Tea / Food',
-          amount: round2(amount),
-          createdAt: new Date().toISOString(),
-        },
-        ...prev.expenses,
-      ],
-    }));
-  }, []);
+  const addExpense = useCallback(
+    (category: string, amount: number, description?: string) => {
+      const trimmedDesc = description?.trim() || '';
+      setState((prev) => ({
+        ...prev,
+        expenses: [
+          {
+            id: generateId('exp'),
+            category: category.trim() || 'Tea / Food',
+            ...(trimmedDesc ? { description: trimmedDesc } : {}),
+            amount: round2(amount),
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.expenses,
+        ],
+      }));
+    },
+    []
+  );
 
-  const updateExpense = useCallback((id: string, category: string, amount: number) => {
-    setState((prev) => ({
-      ...prev,
-      expenses: prev.expenses.map((item) =>
-        item.id === id
-          ? { ...item, category: category.trim() || 'Tea / Food', amount: round2(amount) }
-          : item
-      ),
-    }));
-  }, []);
+  const updateExpense = useCallback(
+    (id: string, category: string, amount: number, description?: string) => {
+      const trimmedDesc = description?.trim() || '';
+      setState((prev) => ({
+        ...prev,
+        expenses: prev.expenses.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                category: category.trim() || 'Tea / Food',
+                ...(trimmedDesc ? { description: trimmedDesc } : { description: undefined }),
+                amount: round2(amount),
+              }
+            : item
+        ),
+      }));
+    },
+    []
+  );
 
   const deleteExpense = useCallback(
     (id: string) => {

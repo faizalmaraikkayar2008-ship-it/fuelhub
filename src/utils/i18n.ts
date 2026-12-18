@@ -137,6 +137,10 @@ export interface AppStrings {
   updatePayment: string;
   totalDutyPayments: string;
   recipientTotals: string;
+  recipientName: string;
+  recipientColumn: string;
+  shiftDutyPayments: string;
+  totalDutyPaymentsRow: string;
   addCustomRecipient: string;
   addRecipient: string;
   newRecipientPlaceholder: string;
@@ -166,7 +170,13 @@ export interface AppStrings {
   addExpense: string;
   editExpense: string;
   category: string;
+  description: string;
+  optionalNote: string;
+  time: string;
+  shiftExpenses: string;
+  newCategoryPlaceholder: string;
   totalExpenses: string;
+  totalExpensesRow: string;
   categoryTotals: string;
   addCustomCategory: string;
   addCategory: string;
@@ -374,6 +384,10 @@ const EN_STRINGS: AppStrings = {
   updatePayment: 'Update Payment',
   totalDutyPayments: 'TOTAL DUTY PAYMENTS',
   recipientTotals: 'RECIPIENT TOTALS',
+  recipientName: 'RECIPIENT / NAME',
+  recipientColumn: 'RECIPIENT',
+  shiftDutyPayments: 'SHIFT DUTY PAYMENTS',
+  totalDutyPaymentsRow: 'Total Duty Payments',
   addCustomRecipient: 'ADD CUSTOM RECIPIENT',
   addRecipient: 'Add Recipient',
   newRecipientPlaceholder: 'New recipient name',
@@ -400,7 +414,13 @@ const EN_STRINGS: AppStrings = {
   addExpense: 'ADD EXPENSE',
   editExpense: 'EDIT EXPENSE',
   category: 'CATEGORY',
+  description: 'DESCRIPTION',
+  optionalNote: 'Optional note',
+  time: 'TIME',
+  shiftExpenses: 'SHIFT EXPENSES',
+  newCategoryPlaceholder: 'New category',
   totalExpenses: 'TOTAL EXPENSES',
+  totalExpensesRow: 'Total Expenses',
   categoryTotals: 'CATEGORY TOTALS',
   addCustomCategory: 'ADD CUSTOM CATEGORY',
   addCategory: 'Add Category',
@@ -605,6 +625,10 @@ const TA_STRINGS: AppStrings = {
   updatePayment: 'பேமெண்ட் புதுப்பி',
   totalDutyPayments: 'மொத்த ட்யூட்டி பேமெண்ட்',
   recipientTotals: 'பெறுநர் வாரியான மொத்தம்',
+  recipientName: 'பெறுநர் / பெயர்',
+  recipientColumn: 'பெறுநர்',
+  shiftDutyPayments: 'ஷிப்ட் ட்யூட்டி பேமெண்ட்',
+  totalDutyPaymentsRow: 'மொத்த ட்யூட்டி பேமெண்ட்',
   addCustomRecipient: 'புதிய பெறுநர் சேர்',
   addRecipient: 'பெறுநர் சேர்',
   newRecipientPlaceholder: 'புதிய பெறுநர் பெயர்',
@@ -631,7 +655,13 @@ const TA_STRINGS: AppStrings = {
   addExpense: 'செலவு சேர்',
   editExpense: 'செலவு திருத்து',
   category: 'வகை',
+  description: 'விவரம்',
+  optionalNote: 'விருப்பக் குறிப்பு',
+  time: 'நேரம்',
+  shiftExpenses: 'ஷிப்ட் செலவுகள்',
+  newCategoryPlaceholder: 'புதிய வகை',
   totalExpenses: 'மொத்த செலவுகள்',
+  totalExpensesRow: 'மொத்த செலவுகள்',
   categoryTotals: 'வகை வாரியான மொத்தம்',
   addCustomCategory: 'புதிய செலவு வகை சேர்',
   addCategory: 'வகை சேர்',
