@@ -15,20 +15,20 @@ export const FuelHubLogo: React.FC<FuelHubLogoProps> = ({ size = 36, className =
     className={className}
     aria-hidden="true"
   >
-    <rect width="64" height="64" rx="16" fill="#0B0B0C" />
+    <rect width="64" height="64" rx="16" fill="#560B0B" />
     <path
       d="M19 16C19 13.7909 20.7909 12 23 12H37C39.2091 12 41 13.7909 41 16V49H19V16Z"
-      fill="#FFFFFF"
+      fill="#EAD2AC"
     />
-    <rect x="23" y="16.5" width="14" height="10.5" rx="2.5" fill="#093E78" />
+    <rect x="23" y="16.5" width="14" height="10.5" rx="2.5" fill="#560B0B" />
     <path
       d="M30 18.8C30 18.8 27.3 21.9 27.3 23.6C27.3 25.1 28.5 26.3 30 26.3C31.5 26.3 32.7 25.1 32.7 23.6C32.7 21.9 30 18.8 30 18.8Z"
-      fill="#B8F200"
+      fill="#A3A8A2"
     />
-    <rect x="16.5" y="47.5" width="27" height="4.5" rx="2" fill="#B8F200" />
+    <rect x="16.5" y="47.5" width="27" height="4.5" rx="2" fill="#A3A8A2" />
     <path
       d="M41 21H44C46.2091 21 48 22.7909 48 25V40C48 41.6569 46.6569 43 45 43C43.3431 43 42 41.6569 42 40V32"
-      stroke="#B8F200"
+      stroke="#EAD2AC"
       strokeWidth="3.2"
       strokeLinecap="round"
     />

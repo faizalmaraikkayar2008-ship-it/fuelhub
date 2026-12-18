@@ -49,7 +49,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
       />
       <form
         onSubmit={handleSave}
-        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] bg-[#F1F5F9] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E2E8F0]"
+        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] bg-[#F9F7F4] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E6E0D6]"
       >
         <div className="px-5 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
           <div>
@@ -72,12 +72,12 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
 
         <div className="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Live Preview Banner */}
-          <div className="bg-gradient-to-br from-[#093E78] to-[#062952] border border-[#B8F200]/35 text-white rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] border border-[#EAD2AC]/30 text-white rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-[10px] font-bold uppercase text-white/80 block">
                 Updated Final Net Sales
               </span>
-              <span className="text-lg font-black text-[#B8F200] tabular-nums">
+              <span className="text-lg font-black text-[#EAD2AC] tabular-nums">
                 {formatCurrency(liveSummary.finalNetSales)}
               </span>
             </div>
@@ -85,7 +85,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
               <span className="text-[10px] font-bold uppercase text-white/80 block">
                 Cash: {formatCurrency(liveSummary.totalCashInHand)}
               </span>
-              <span className="text-xs font-extrabold text-[#B8F200] tabular-nums">
+              <span className="text-xs font-extrabold text-[#EAD2AC] tabular-nums">
                 Diff:{' '}
                 {liveSummary.difference > 0
                   ? `+${formatCurrency(liveSummary.difference)}`
@@ -126,7 +126,7 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
                           ),
                         }));
                       }}
-                      className="w-3.5 h-3.5 accent-[#093E78]"
+                      className="w-3.5 h-3.5 accent-[#560B0B]"
                     />
                     Testing (-5 L)
                   </label>
@@ -669,9 +669,9 @@ export const EditArchivedShiftModal: React.FC<EditArchivedShiftModalProps> = ({
           </button>
           <button
             type="submit"
-            className="flex-1 py-3 rounded-xl bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/50 text-white font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 py-3 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#B8F200]" />
+            <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
             Save Changes
           </button>
         </div>

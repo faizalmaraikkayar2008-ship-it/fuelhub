@@ -119,10 +119,10 @@ export const DutyPaymentTab: React.FC = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <h1 className="text-xl font-black text-[#0B0B0C] tracking-tight">
+          <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
             Duty Payment
           </h1>
-          <p className="text-xs font-medium text-[#64748B] mt-0.5">
+          <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
             Cash &amp; UPI handovers during shift
           </p>
         </div>
@@ -135,7 +135,7 @@ export const DutyPaymentTab: React.FC = () => {
               setRenamingId(null);
               setIsManageOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#093E78]/40 text-xs font-bold text-[#0B0B0C] hover:text-[#093E78] shadow-2xs cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
           >
             <Settings2 className="w-3.5 h-3.5" />
             Manage
@@ -144,9 +144,9 @@ export const DutyPaymentTab: React.FC = () => {
       </div>
 
       {/* Top Card: ADD DUTY PAYMENT */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3.5">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             {editingPaymentId ? 'EDIT DUTY PAYMENT' : 'ADD DUTY PAYMENT'}
           </h2>
           {editingPaymentId && (
@@ -156,14 +156,13 @@ export const DutyPaymentTab: React.FC = () => {
                 setEditingPaymentId(null);
                 setPaymentAmount('');
               }}
-              className="text-xs font-bold text-[#64748B] hover:text-[#0B0B0C] px-2.5 py-1 rounded-lg bg-[#F1F5F9] cursor-pointer"
+              className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
             >
               Cancel Edit
             </button>
           )}
         </div>
 
-        {/* Preset Recipient Buttons */}
         <div className="grid grid-cols-2 gap-2">
           {state.savedRecipients.map((rcpt) => {
             const active = selectedRecipientId === rcpt.id;
@@ -175,8 +174,8 @@ export const DutyPaymentTab: React.FC = () => {
                 onClick={() => setSelectedRecipientId(rcpt.id)}
                 className={`px-3.5 py-2.5 rounded-[12px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#093E78] border-[#B8F200] text-white shadow-2xs'
-                    : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#0B0B0C] hover:border-[#093E78]/50'
+                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-2xs'
+                    : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/50'
                 }`}
               >
                 <div className="min-w-0">
@@ -184,7 +183,7 @@ export const DutyPaymentTab: React.FC = () => {
                   {total > 0 && (
                     <div
                       className={`text-[10px] font-extrabold tabular-nums mt-0.5 ${
-                        active ? 'text-[#B8F200]' : 'text-[#093E78]'
+                        active ? 'text-[#EAD2AC]/90' : 'text-[#560B0B]'
                       }`}
                     >
                       {formatCurrency2(total)}
@@ -192,7 +191,7 @@ export const DutyPaymentTab: React.FC = () => {
                   )}
                 </div>
                 {active && (
-                  <Check className="w-3.5 h-3.5 text-[#B8F200] shrink-0 stroke-[3]" />
+                  <Check className="w-3.5 h-3.5 text-[#EAD2AC] shrink-0 stroke-[3]" />
                 )}
               </button>
             );
@@ -203,7 +202,7 @@ export const DutyPaymentTab: React.FC = () => {
           <div>
             <label
               htmlFor="duty-payment-amount"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               {selectedRecipient
                 ? `AMOUNT FOR ${selectedRecipient.name.toUpperCase()} (₹)`
@@ -220,14 +219,14 @@ export const DutyPaymentTab: React.FC = () => {
               }
               value={paymentAmount}
               onChange={(e) => setPaymentAmount(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
 
           <button
             type="submit"
             disabled={!selectedRecipientId && !editingPaymentId}
-            className="w-full py-3 px-4 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 disabled:opacity-45 text-white font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
+            className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] disabled:opacity-45 text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
           >
             {editingPaymentId ? 'Update Payment' : 'Add Payment'}
           </button>
@@ -236,20 +235,20 @@ export const DutyPaymentTab: React.FC = () => {
 
       {/* Middle Summary Cards */}
       <section className="grid grid-cols-2 gap-3">
-        <div className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)]">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] block">
+        <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
             ENTRIES
           </span>
-          <div className="text-2xl font-black text-[#0B0B0C] tabular-nums mt-1">
+          <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {state.dutyPayments.length}
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-[#093E78] to-[#062952] rounded-[16px] p-4 border border-[#B8F200]/35 shadow-md shadow-[#093E78]/25 text-white">
+        <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
             TOTAL DUTY PAYMENTS
           </span>
-          <div className="text-2xl font-black text-[#B8F200] tabular-nums mt-1">
+          <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(summary.totalDutyPayments)}
           </div>
         </div>
@@ -257,20 +256,20 @@ export const DutyPaymentTab: React.FC = () => {
 
       {/* RECIPIENT TOTALS Card */}
       {recipientTotals.length > 0 && (
-        <section className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#E2E8F0]">
-            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+        <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E6E0D6]">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
               RECIPIENT TOTALS
             </h2>
           </div>
-          <div className="divide-y divide-[#E2E8F0]/70">
+          <div className="divide-y divide-[#E6E0D6]/70">
             {recipientTotals.map((item) => (
               <div
                 key={item.id}
                 className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
               >
-                <span className="font-bold text-[#0B0B0C]">{item.name}</span>
-                <span className="font-black text-[#093E78] tabular-nums">
+                <span className="font-bold text-[#2A0E0E]">{item.name}</span>
+                <span className="font-black text-[#560B0B] tabular-nums">
                   {formatCurrency2(item.total)}
                 </span>
               </div>
@@ -280,32 +279,32 @@ export const DutyPaymentTab: React.FC = () => {
       )}
 
       {/* SHIFT ENTRIES Card */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             SHIFT ENTRIES
           </h2>
-          <span className="text-[11px] font-bold text-[#64748B]">
+          <span className="text-[11px] font-bold text-[#7A6B6B]">
             {state.dutyPayments.length} transfer{state.dutyPayments.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {state.dutyPayments.length === 0 ? (
-          <div className="p-6 text-center text-sm text-[#64748B]">
+          <div className="p-6 text-center text-sm text-[#7A6B6B]">
             No duty payments recorded in this shift yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#E2E8F0]/70">
+          <div className="divide-y divide-[#E6E0D6]/70">
             {state.dutyPayments.map((item) => (
               <div
                 key={item.id}
                 className="px-4 py-3 flex items-center justify-between gap-2"
               >
                 <div>
-                  <span className="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#093E78] text-[#B8F200]">
+                  <span className="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#560B0B] text-[#EAD2AC]">
                     {item.recipientName}
                   </span>
-                  <div className="text-[11px] text-[#64748B] mt-1">
+                  <div className="text-[11px] text-[#7A6B6B] mt-1">
                     {new Date(item.createdAt).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -314,14 +313,14 @@ export const DutyPaymentTab: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-[#0B0B0C] tabular-nums mr-1">
+                  <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
                     {formatCurrency2(item.amount)}
                   </span>
                   <button
                     type="button"
                     onClick={() => startEditPayment(item)}
                     aria-label="Edit payment"
-                    className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 text-[#334155] hover:text-[#093E78] cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -332,7 +331,7 @@ export const DutyPaymentTab: React.FC = () => {
                       deleteDutyPayment(item.id);
                     }}
                     aria-label="Delete payment"
-                    className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-red-100 text-[#334155] hover:text-[#DC2626] cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -344,8 +343,8 @@ export const DutyPaymentTab: React.FC = () => {
       </section>
 
       {/* Bottom Card: ADD CUSTOM RECIPIENT */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3">
-        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
+        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
           ADD CUSTOM RECIPIENT
         </h2>
         <form onSubmit={handleAddRecipient} className="flex gap-2">
@@ -354,13 +353,13 @@ export const DutyPaymentTab: React.FC = () => {
             placeholder="New recipient name"
             value={newRecipient}
             onChange={(e) => setNewRecipient(e.target.value)}
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-bold text-[#0B0B0C] placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
           />
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-4 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#B8F200]" />
+            <Plus className="w-4 h-4" />
             Add Recipient
           </button>
         </form>
@@ -370,17 +369,17 @@ export const DutyPaymentTab: React.FC = () => {
       {isManageOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setIsManageOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full sm:max-w-md max-h-[85dvh] bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E2E8F0]">
-            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+          <div className="relative z-10 w-full sm:max-w-md max-h-[85dvh] bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E6E0D6]">
+            <div className="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-[#0B0B0C]">
+                <h3 className="text-base font-extrabold text-[#2A0E0E]">
                   Manage Recipients
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#7A6B6B]">
                   Edit or safely remove saved payment names
                 </p>
               </div>
@@ -388,7 +387,7 @@ export const DutyPaymentTab: React.FC = () => {
                 type="button"
                 onClick={() => setIsManageOpen(false)}
                 aria-label="Close manage recipients"
-                className="p-2 rounded-xl text-[#64748B] hover:text-[#0B0B0C] hover:bg-[#F1F5F9] cursor-pointer"
+                className="p-2 rounded-xl text-[#7A6B6B] hover:text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -404,7 +403,7 @@ export const DutyPaymentTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteRcpt(null)}
-                      className="flex-1 py-2 rounded-xl bg-white border border-red-200 text-xs font-bold text-[#0B0B0C] cursor-pointer"
+                      className="flex-1 py-2 rounded-xl bg-white border border-red-200 text-xs font-bold text-[#2A0E0E] cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -430,7 +429,7 @@ export const DutyPaymentTab: React.FC = () => {
                 return (
                   <div
                     key={rcpt.id}
-                    className="p-3 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-between gap-2"
+                    className="p-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2"
                   >
                     {isRenaming ? (
                       <form
@@ -446,25 +445,25 @@ export const DutyPaymentTab: React.FC = () => {
                           value={renameValue}
                           onChange={(e) => setRenameValue(e.target.value)}
                           autoFocus
-                          className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white border border-[#093E78] text-sm font-bold text-[#0B0B0C] focus:outline-none"
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white border border-[#560B0B] text-sm font-bold text-[#2A0E0E] focus:outline-none"
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 rounded-xl bg-[#093E78] text-white text-xs font-bold cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] text-xs font-bold cursor-pointer"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingId(null)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#E2E8F0] text-[#0B0B0C] text-xs font-bold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-[#E6E0D6] text-[#2A0E0E] text-xs font-bold cursor-pointer"
                         >
                           Cancel
                         </button>
                       </form>
                     ) : (
                       <>
-                        <span className="text-sm font-bold text-[#0B0B0C] truncate">
+                        <span className="text-sm font-bold text-[#2A0E0E] truncate">
                           {rcpt.name}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -475,7 +474,7 @@ export const DutyPaymentTab: React.FC = () => {
                               setRenameValue(rcpt.name);
                             }}
                             aria-label={`Edit ${rcpt.name}`}
-                            className="p-2 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#093E78]/10 text-[#334155] hover:text-[#093E78] cursor-pointer"
+                            className="p-2 rounded-xl bg-white border border-[#E6E0D6] hover:bg-[#EAD2AC]/40 text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -483,7 +482,7 @@ export const DutyPaymentTab: React.FC = () => {
                             type="button"
                             onClick={() => setConfirmDeleteRcpt(rcpt)}
                             aria-label={`Delete ${rcpt.name}`}
-                            className="p-2 rounded-xl bg-white border border-[#E2E8F0] hover:bg-red-50 text-[#334155] hover:text-[#DC2626] cursor-pointer"
+                            className="p-2 rounded-xl bg-white border border-[#E6E0D6] hover:bg-red-50 text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

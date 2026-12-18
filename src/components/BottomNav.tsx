@@ -24,7 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
   return (
     <nav
       aria-label="Primary Navigation"
-      className="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] shadow-[0_-4px_20px_rgba(11,11,12,0.08)] safe-pb"
+      className="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E0D6] shadow-[0_-4px_20px_rgba(86,11,11,0.08)] safe-pb"
     >
       <div className="max-w-3xl mx-auto grid grid-cols-5">
         {NAV_ITEMS.map(({ id, label, ariaLabel, icon: Icon }) => {
@@ -37,17 +37,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
               onClick={() => onSelectTab(id)}
               className={`relative flex flex-col items-center justify-center py-2 px-0.5 transition-colors cursor-pointer ${
                 isActive
-                  ? 'text-[#093E78]'
-                  : 'text-[#64748B] hover:text-[#0B0B0C]'
+                  ? 'text-[#560B0B]'
+                  : 'text-[#7A6B6B] hover:text-[#2A0E0E]'
               }`}
             >
               {isActive && (
-                <span className="absolute top-0 w-10 h-1 rounded-b-full bg-[#B8F200] shadow-[0_1px_6px_rgba(184,242,0,0.8)]" />
+                <span className="absolute top-0 w-10 h-1 rounded-b-full bg-[#560B0B]" />
               )}
               <div
                 className={`p-1.5 rounded-xl transition-colors ${
                   isActive
-                    ? 'bg-[#093E78] text-[#B8F200] shadow-xs'
+                    ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
                     : ''
                 }`}
               >
@@ -55,7 +55,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
               </div>
               <span
                 className={`text-[11px] mt-0.5 leading-tight text-center tracking-tight ${
-                  isActive ? 'font-black text-[#093E78]' : 'font-semibold'
+                  isActive ? 'font-black text-[#560B0B]' : 'font-semibold'
                 }`}
               >
                 {label}

@@ -51,33 +51,33 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isDropdownOpen]);
 
   return (
-    <header className="no-print sticky top-0 z-30 bg-[#0B0B0C] text-white border-b border-white/10 shadow-md">
+    <header className="no-print sticky top-0 z-30 bg-[#560B0B] text-[#EAD2AC] border-b border-[#3B0606] shadow-md">
       <div className="max-w-3xl mx-auto px-4 h-15 grid grid-cols-[44px_1fr_44px] items-center gap-2">
-        {/* Left: Menu Button (☰) in Electric Lime Green (#B8F200) */}
+        {/* Left: Menu Button (☰) in Warm Cream (#EAD2AC) */}
         <div className="flex items-center justify-start">
           <button
             type="button"
             onClick={onOpenMenu}
             aria-label="Open all features menu"
-            className="p-2 -ml-2 rounded-xl text-[#B8F200] hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
+            className="p-2 -ml-2 rounded-xl text-[#EAD2AC] hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
           >
             <Menu className="w-6 h-6" />
           </button>
         </div>
 
-        {/* Center: /logo.png + bold FUEL HUB title */}
+        {/* Center: /fuelhub-logo.png + bold FUEL HUB title */}
         <div className="flex items-center justify-center gap-2.5 min-w-0">
           <img
-            src="/logo.png"
+            src="/fuelhub-logo.png"
             alt="Fuel Hub"
-            className="w-9 h-9 rounded-xl bg-[#0B0B0C] object-cover ring-1 ring-[#B8F200]/50 shadow-xs shrink-0"
+            className="w-9 h-9 rounded-xl bg-[#560B0B] object-cover ring-1 ring-[#EAD2AC]/50 shadow-xs shrink-0"
           />
-          <span className="text-lg sm:text-xl font-black tracking-tight text-white uppercase truncate">
+          <span className="text-lg sm:text-xl font-black tracking-tight text-[#EAD2AC] uppercase truncate">
             FUEL HUB
           </span>
         </div>
 
-        {/* Right: Three-Dots Menu (⋮) in Electric Lime Green (#B8F200) */}
+        {/* Right: Three-Dots Menu (⋮) in Warm Cream (#EAD2AC) */}
         <div ref={menuContainerRef} className="relative flex items-center justify-end">
           <button
             type="button"
@@ -86,8 +86,8 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={isDropdownOpen}
             className={`p-2 -mr-2 rounded-xl transition-colors cursor-pointer ${
               isDropdownOpen
-                ? 'bg-[#093E78] text-[#B8F200] ring-1 ring-[#B8F200]/60 shadow-xs'
-                : 'text-[#B8F200] hover:bg-white/10 active:bg-white/15'
+                ? 'bg-[#3B0606] text-[#EAD2AC] ring-1 ring-[#EAD2AC]/60 shadow-xs'
+                : 'text-[#EAD2AC] hover:bg-white/10 active:bg-white/15'
             }`}
           >
             <MoreVertical className="w-6 h-6" />
@@ -97,9 +97,9 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               role="menu"
               aria-label="Quick Actions and Settings"
-              className="absolute right-0 top-full mt-2 w-72 bg-white text-[#0B0B0C] rounded-[16px] border border-[#E2E8F0] shadow-xl shadow-slate-900/20 p-2 z-50 space-y-1.5"
+              className="absolute right-0 top-full mt-2 w-72 bg-white text-[#2A0E0E] rounded-[16px] border border-[#E6E0D6] shadow-xl shadow-black/20 p-2 z-50 space-y-1.5"
             >
-              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B] border-b border-[#E6E0D6]">
                 Quick Actions &amp; Settings
               </div>
 
@@ -110,24 +110,24 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsDropdownOpen(false);
                   onOpenFuelPrice();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#093E78] text-[#B8F200] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
                     <Tag className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <div className="font-bold text-[#0B0B0C] text-sm">
+                    <div className="font-bold text-[#2A0E0E] text-sm">
                       Fuel Price
                     </div>
-                    <div className="text-[11px] text-[#64748B] tabular-nums">
+                    <div className="text-[11px] text-[#7A6B6B] tabular-nums">
                       P: {state.fuelPrices.petrol || '—'} • D:{' '}
                       {state.fuelPrices.diesel || '—'} • PP:{' '}
                       {state.fuelPrices.powerPetrol || '—'}
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#64748B] group-hover:text-[#093E78]" />
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
               </button>
 
               <button
@@ -137,17 +137,17 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsDropdownOpen(false);
                   onOpenHistory();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#093E78] text-[#B8F200] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
                     <History className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <div className="font-bold text-[#0B0B0C] text-sm">
+                    <div className="font-bold text-[#2A0E0E] text-sm">
                       Shift History
                     </div>
-                    <div className="text-[11px] text-[#64748B]">
+                    <div className="text-[11px] text-[#7A6B6B]">
                       {state.shiftHistory.length === 0
                         ? 'No completed shifts yet'
                         : `${state.shiftHistory.length} completed shift${
@@ -156,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#64748B] group-hover:text-[#093E78]" />
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
               </button>
 
               <button
@@ -166,24 +166,24 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsDropdownOpen(false);
                   onOpenPumpSettings();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#0B0B0C] text-[#B8F200] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#3B0606] text-[#EAD2AC] flex items-center justify-center shrink-0">
                     <SlidersHorizontal className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <div className="font-bold text-[#0B0B0C] text-sm">
+                    <div className="font-bold text-[#2A0E0E] text-sm">
                       Pump Count Settings
                     </div>
-                    <div className="text-[11px] text-[#64748B] tabular-nums">
+                    <div className="text-[11px] text-[#7A6B6B] tabular-nums">
                       P: {state.pumpCounts.petrol} • D:{' '}
                       {state.pumpCounts.diesel} • PP:{' '}
                       {state.pumpCounts.powerPetrol}
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#64748B] group-hover:text-[#093E78]" />
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
               </button>
             </div>
           )}

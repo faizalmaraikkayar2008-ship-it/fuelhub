@@ -2,35 +2,38 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 
-interface GridNode {
-  baseX: number;
-  baseY: number;
-  col: number;
-  row: number;
+interface FireflyEmber {
   x: number;
   y: number;
-  energy: number;
-}
-
-interface MagneticRipple {
-  x: number;
-  y: number;
-  radius: number;
-  maxRadius: number;
-  alpha: number;
-  speed: number;
-  isLime: boolean;
-}
-
-interface CometPoint {
-  x: number;
-  y: number;
-  life: number;
-  maxLife: number;
   vx: number;
   vy: number;
-  size: number;
-  isLime: boolean;
+  radius: number;
+  phase: number;
+  speed: number;
+  alpha: number;
+  isCream: boolean;
+}
+
+interface SilkRibbon {
+  yRatio: number;
+  amp: number;
+  freq: number;
+  speed: number;
+  phase: number;
+  width: number;
+  alpha: number;
+  isCream: boolean;
+}
+
+interface TrailingEmber {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  radius: number;
+  isCream: boolean;
 }
 
 export const StartShiftScreen: React.FC = () => {
@@ -48,34 +51,6 @@ export const StartShiftScreen: React.FC = () => {
     let height = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    let nodes: GridNode[] = [];
-    let cols = 0;
-    let rows = 0;
-    const hexSpacing = 54;
-    const rowHeight = hexSpacing * 0.866;
-
-    const buildMesh = () => {
-      nodes = [];
-      cols = Math.ceil(width / hexSpacing) + 3;
-      rows = Math.ceil(height / rowHeight) + 3;
-      for (let r = 0; r < rows; r++) {
-        const offsetX = r % 2 === 1 ? hexSpacing * 0.5 : 0;
-        for (let c = 0; c < cols; c++) {
-          const baseX = (c - 1) * hexSpacing + offsetX;
-          const baseY = (r - 1) * rowHeight;
-          nodes.push({
-            baseX,
-            baseY,
-            col: c,
-            row: r,
-            x: baseX,
-            y: baseY,
-            energy: 0,
-          });
-        }
-      }
-    };
-
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -84,327 +59,305 @@ export const StartShiftScreen: React.FC = () => {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      buildMesh();
     };
 
     resize();
 
-    const ripples: MagneticRipple[] = [];
-    const cometTrail: CometPoint[] = [];
+    const ribbons: SilkRibbon[] = [
+      { yRatio: 0.24, amp: 46, freq: 0.0055, speed: 0.85, phase: 0.0, width: 2.6, alpha: 0.22, isCream: true },
+      { yRatio: 0.34, amp: 58, freq: 0.0046, speed: -0.68, phase: 1.4, width: 1.9, alpha: 0.18, isCream: false },
+      { yRatio: 0.46, amp: 64, freq: 0.0052, speed: 0.92, phase: 2.6, width: 3.1, alpha: 0.24, isCream: true },
+      { yRatio: 0.58, amp: 52, freq: 0.0048, speed: -0.78, phase: 3.8, width: 2.1, alpha: 0.17, isCream: false },
+      { yRatio: 0.72, amp: 44, freq: 0.0061, speed: 0.72, phase: 5.0, width: 2.4, alpha: 0.2, isCream: true },
+    ];
+
+    const fireflyCount = Math.min(48, Math.max(24, Math.floor((width * height) / 26000)));
+    const fireflies: FireflyEmber[] = Array.from({ length: fireflyCount }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.42,
+      vy: -0.15 - Math.random() * 0.35,
+      radius: 2.2 + Math.random() * 4.5,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.02 + Math.random() * 0.025,
+      alpha: 0.35 + Math.random() * 0.45,
+      isCream: i % 3 !== 2,
+    }));
+
+    const trailEmbers: TrailingEmber[] = [];
 
     const pointer = {
       targetX: width * 0.5,
       targetY: height * 0.4,
       x: width * 0.5,
       y: height * 0.4,
-      prevX: width * 0.5,
-      prevY: height * 0.4,
+      vx: 0,
+      vy: 0,
       active: false,
-      lastRippleX: width * 0.5,
-      lastRippleY: height * 0.4,
-      lastRippleAt: 0,
+      lastTrailX: width * 0.5,
+      lastTrailY: height * 0.4,
     };
 
-    const spawnRipple = (x: number, y: number, strong = false) => {
-      ripples.push({
-        x,
-        y,
-        radius: 6,
-        maxRadius: strong ? 240 : 170,
-        alpha: strong ? 0.85 : 0.55,
-        speed: strong ? 4.4 : 3.2,
-        isLime: ripples.length % 3 !== 2,
-      });
-      if (ripples.length > 18) {
-        ripples.shift();
-      }
-    };
-
-    const spawnComet = (x: number, y: number, dx: number, dy: number) => {
+    const spawnTrailEmbers = (x: number, y: number, dx: number, dy: number) => {
       for (let i = 0; i < 2; i++) {
-        cometTrail.push({
-          x: x + (Math.random() - 0.5) * 6,
-          y: y + (Math.random() - 0.5) * 6,
-          vx: -dx * 0.08 + (Math.random() - 0.5) * 0.9,
-          vy: -dy * 0.08 + (Math.random() - 0.5) * 0.9,
+        trailEmbers.push({
+          x: x + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 14,
+          vx: -dx * 0.045 + (Math.random() - 0.5) * 0.85,
+          vy: -dy * 0.045 - 0.25 + (Math.random() - 0.5) * 0.7,
           life: 0,
-          maxLife: 24 + Math.random() * 14,
-          size: 2.2 + Math.random() * 2.4,
-          isLime: i === 0 || Math.random() > 0.35,
+          maxLife: 32 + Math.random() * 18,
+          radius: 2.4 + Math.random() * 3.8,
+          isCream: i === 0 || Math.random() > 0.3,
         });
       }
-      if (cometTrail.length > 90) {
-        cometTrail.splice(0, cometTrail.length - 90);
+      if (trailEmbers.length > 75) {
+        trailEmbers.splice(0, trailEmbers.length - 75);
       }
     };
 
-    const handlePointerMove = (x: number, y: number) => {
+    const handleMove = (x: number, y: number) => {
       const dx = x - pointer.targetX;
       const dy = y - pointer.targetY;
       pointer.targetX = x;
       pointer.targetY = y;
       pointer.active = true;
 
-      if (dx * dx + dy * dy > 10) {
-        spawnComet(x, y, dx, dy);
-      }
-
-      const now = performance.now();
-      const distSinceRipple = Math.hypot(
-        x - pointer.lastRippleX,
-        y - pointer.lastRippleY
-      );
-      if (distSinceRipple > 65 && now - pointer.lastRippleAt > 110) {
-        pointer.lastRippleX = x;
-        pointer.lastRippleY = y;
-        pointer.lastRippleAt = now;
-        spawnRipple(x, y, false);
+      if (Math.hypot(x - pointer.lastTrailX, y - pointer.lastTrailY) > 10) {
+        pointer.lastTrailX = x;
+        pointer.lastTrailY = y;
+        spawnTrailEmbers(x, y, dx, dy);
       }
     };
 
-    const onMouseMove = (e: MouseEvent) => handlePointerMove(e.clientX, e.clientY);
-    const onMouseDown = (e: MouseEvent) => {
-      handlePointerMove(e.clientX, e.clientY);
-      spawnRipple(e.clientX, e.clientY, true);
-    };
+    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches[0]) {
-        const { clientX, clientY } = e.touches[0];
-        handlePointerMove(clientX, clientY);
-        spawnRipple(clientX, clientY, true);
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches[0]) {
-        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
-    const onMouseLeave = () => {
+    const onLeave = () => {
       pointer.active = false;
     };
 
     window.addEventListener('resize', resize);
     window.addEventListener('mousemove', onMouseMove, { passive: true });
-    window.addEventListener('mousedown', onMouseDown, { passive: true });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
-    window.addEventListener('mouseleave', onMouseLeave);
+    window.addEventListener('mouseleave', onLeave);
 
     let tick = 0;
-    const magneticRadius = 195;
-
-    const getNode = (r: number, c: number): GridNode | null => {
-      if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
-      return nodes[r * cols + c] || null;
-    };
-
-    const drawLink = (a: GridNode, b: GridNode | null) => {
-      if (!b) return;
-      const energy = Math.max(a.energy, b.energy);
-      const wave =
-        0.5 + 0.5 * Math.sin((a.baseX + b.baseY) * 0.014 - tick * 2.2);
-
-      if (energy > 0.14) {
-        const limeMix = Math.min(1, (energy - 0.14) * 1.35);
-        const r = Math.round(9 + (184 - 9) * limeMix);
-        const g = Math.round(62 + (242 - 62) * limeMix);
-        const bl = Math.round(120 + (0 - 120) * limeMix);
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${bl}, ${0.26 + energy * 0.62})`;
-        ctx.lineWidth = 1 + energy * 1.35;
-      } else {
-        ctx.strokeStyle = `rgba(9, 62, 120, ${0.2 + wave * 0.22})`;
-        ctx.lineWidth = 0.9;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    };
 
     const render = () => {
-      tick += 0.018;
+      tick += 0.016;
 
-      // Solid Midnight Black canvas fill
-      ctx.fillStyle = '#0B0B0C';
+      // Deep Maroon canvas backdrop with subtle depth vignette (#560B0B -> #3B0606 edges)
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.4,
+        20,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.85
+      );
+      bgGrad.addColorStop(0, '#560B0B');
+      bgGrad.addColorStop(0.65, '#4A0909');
+      bgGrad.addColorStop(1, '#3B0606');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
       if (!pointer.active) {
         pointer.targetX =
-          width * 0.5 + Math.cos(tick * 0.85) * Math.min(135, width * 0.2);
+          width * 0.5 + Math.cos(tick * 0.72) * Math.min(150, width * 0.22);
         pointer.targetY =
-          height * 0.39 + Math.sin(tick * 1.1) * Math.min(90, height * 0.14);
+          height * 0.42 + Math.sin(tick * 0.95) * Math.min(95, height * 0.14);
       }
 
-      pointer.prevX = pointer.x;
-      pointer.prevY = pointer.y;
-      pointer.x += (pointer.targetX - pointer.x) * 0.14;
-      pointer.y += (pointer.targetY - pointer.y) * 0.14;
+      const prevX = pointer.x;
+      const prevY = pointer.y;
+      pointer.x += (pointer.targetX - pointer.x) * 0.085;
+      pointer.y += (pointer.targetY - pointer.y) * 0.085;
+      pointer.vx = pointer.x - prevX;
+      pointer.vy = pointer.y - prevY;
 
-      // Ambient Royal Blue aura behind the center logo
+      // Soft warm champagne aura behind center logo
       const logoAura = ctx.createRadialGradient(
         width * 0.5,
-        height * 0.38,
-        15,
+        height * 0.39,
+        12,
         width * 0.5,
-        height * 0.38,
-        300
+        height * 0.39,
+        260
       );
-      logoAura.addColorStop(0, 'rgba(9, 62, 120, 0.34)');
-      logoAura.addColorStop(0.55, 'rgba(184, 242, 0, 0.06)');
-      logoAura.addColorStop(1, 'rgba(11, 11, 12, 0)');
+      logoAura.addColorStop(0, 'rgba(234, 210, 172, 0.16)');
+      logoAura.addColorStop(0.55, 'rgba(163, 168, 162, 0.06)');
+      logoAura.addColorStop(1, 'rgba(86, 11, 11, 0)');
       ctx.fillStyle = logoAura;
       ctx.beginPath();
-      ctx.arc(width * 0.5, height * 0.38, 300, 0, Math.PI * 2);
+      ctx.arc(width * 0.5, height * 0.39, 260, 0, Math.PI * 2);
       ctx.fill();
 
-      // Magnetic energy pulse glow at pointer
-      const pointerGlow = ctx.createRadialGradient(
+      // Magnetic fluid halo gracefully following pointer
+      const haloRadius = 210 + Math.sin(tick * 2.1) * 14;
+      const fluidHalo = ctx.createRadialGradient(
         pointer.x,
         pointer.y,
         0,
         pointer.x,
         pointer.y,
-        magneticRadius * 1.15
+        haloRadius
       );
-      pointerGlow.addColorStop(0, 'rgba(184, 242, 0, 0.24)');
-      pointerGlow.addColorStop(0.38, 'rgba(9, 62, 120, 0.26)');
-      pointerGlow.addColorStop(1, 'rgba(11, 11, 12, 0)');
-      ctx.fillStyle = pointerGlow;
+      fluidHalo.addColorStop(0, 'rgba(234, 210, 172, 0.26)');
+      fluidHalo.addColorStop(0.35, 'rgba(163, 168, 162, 0.12)');
+      fluidHalo.addColorStop(0.7, 'rgba(234, 210, 172, 0.04)');
+      fluidHalo.addColorStop(1, 'rgba(86, 11, 11, 0)');
+      ctx.fillStyle = fluidHalo;
       ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, magneticRadius * 1.15, 0, Math.PI * 2);
+      ctx.arc(pointer.x, pointer.y, haloRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Update Cyber Energy Wave & Magnetic Grid Distortion
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        const waveX = Math.sin(n.baseY * 0.02 + tick * 1.8) * 3.5;
-        const waveY = Math.cos(n.baseX * 0.018 - tick * 1.6) * 3.5;
+      // Silky flowing Champagne Cream & Metallic Silver light ribbons (NO grids)
+      const segments = 22;
+      for (let r = 0; r < ribbons.length; r++) {
+        const rb = ribbons[r];
+        const baseY = height * rb.yRatio;
+        const pts: { x: number; y: number }[] = [];
 
-        const dx = n.baseX - pointer.x;
-        const dy = n.baseY - pointer.y;
-        const dist = Math.hypot(dx, dy);
+        for (let s = 0; s <= segments; s++) {
+          const px = (s / segments) * (width + 80) - 40;
+          const wave =
+            Math.sin(px * rb.freq + tick * rb.speed + rb.phase) * rb.amp +
+            Math.cos(px * rb.freq * 0.55 - tick * rb.speed * 0.7) * (rb.amp * 0.45);
 
-        let distortX = 0;
-        let distortY = 0;
-        let localEnergy = 0;
-
-        if (dist < magneticRadius && dist > 0.001) {
-          const factor = 1 - dist / magneticRadius;
-          const smoothFactor = factor * factor;
-          const pulse = Math.sin(dist * 0.07 - tick * 4.5) * 6 * factor;
-          const push = smoothFactor * 24 + pulse;
-          distortX = (dx / dist) * push;
-          distortY = (dy / dist) * push;
-          localEnergy = Math.max(localEnergy, smoothFactor);
-        }
-
-        // Apply active magnetic ripple wave boost
-        for (let r = 0; r < ripples.length; r++) {
-          const rp = ripples[r];
-          const rDist = Math.hypot(n.baseX - rp.x, n.baseY - rp.y);
-          const ringDiff = Math.abs(rDist - rp.radius);
-          if (ringDiff < 34 && rDist > 0.001) {
-            const ringPower = (1 - ringDiff / 34) * rp.alpha;
-            distortX += ((n.baseX - rp.x) / rDist) * ringPower * 10;
-            distortY += ((n.baseY - rp.y) / rDist) * ringPower * 10;
-            localEnergy = Math.max(localEnergy, ringPower * 0.9);
+          const dx = px - pointer.x;
+          const dy = baseY + wave - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          let swirlY = 0;
+          let swirlX = 0;
+          if (dist < 240 && dist > 1) {
+            const pull = Math.pow(1 - dist / 240, 2);
+            // Smooth liquid silk swirl around pointer
+            swirlY = -dy * pull * 0.42 + Math.sin(tick * 2.4 + r) * pull * 16;
+            swirlX = (pointer.vx * 1.4 - dx * 0.05) * pull;
           }
+
+          pts.push({
+            x: px + swirlX,
+            y: baseY + wave + swirlY,
+          });
         }
 
-        n.x = n.baseX + waveX + distortX;
-        n.y = n.baseY + waveY + distortY;
-        n.energy = n.energy * 0.85 + localEnergy * 0.15;
-      }
-
-      // Draw Hexagonal Energy Mesh
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const node = getNode(r, c);
-          if (!node) continue;
-          drawLink(node, getNode(r, c + 1));
-          drawLink(node, getNode(r + 1, c));
-          if (r % 2 === 1) {
-            drawLink(node, getNode(r + 1, c + 1));
-          } else {
-            drawLink(node, getNode(r + 1, c - 1));
-          }
-        }
-      }
-
-      // Draw glowing intersection vertices
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        if (n.energy > 0.12) {
-          ctx.save();
-          ctx.fillStyle =
-            n.energy > 0.35
-              ? `rgba(184, 242, 0, ${0.4 + n.energy * 0.6})`
-              : `rgba(9, 62, 120, ${0.4 + n.energy * 0.6})`;
-          ctx.shadowColor = n.energy > 0.35 ? '#B8F200' : '#093E78';
-          ctx.shadowBlur = n.energy > 0.35 ? 10 : 6;
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, 1.3 + n.energy * 1.9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-
-      // Update & draw expanding Magnetic Ripples
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        rp.radius += rp.speed;
-        rp.alpha *= 0.965;
-        if (rp.radius >= rp.maxRadius || rp.alpha < 0.03) {
-          ripples.splice(i, 1);
-          continue;
-        }
+        // Outer soft silk glow stroke
         ctx.save();
-        ctx.strokeStyle = rp.isLime
-          ? `rgba(184, 242, 0, ${rp.alpha})`
-          : `rgba(9, 62, 120, ${rp.alpha * 1.15})`;
-        ctx.lineWidth = rp.isLime ? 1.8 : 2.2;
-        ctx.shadowColor = rp.isLime ? '#B8F200' : '#093E78';
-        ctx.shadowBlur = 14;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = rb.isCream
+          ? `rgba(234, 210, 172, ${rb.alpha})`
+          : `rgba(163, 168, 162, ${rb.alpha})`;
+        ctx.lineWidth = rb.width * 2.6;
+        ctx.shadowColor = rb.isCream ? '#EAD2AC' : '#A3A8A2';
+        ctx.shadowBlur = 18;
+
         ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length - 1; s++) {
+          const xc = (pts[s].x + pts[s + 1].x) * 0.5;
+          const yc = (pts[s].y + pts[s + 1].y) * 0.5;
+          ctx.quadraticCurveTo(pts[s].x, pts[s].y, xc, yc);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ctx.stroke();
+
+        // Inner bright silk core filament
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = rb.isCream
+          ? `rgba(234, 210, 172, ${rb.alpha * 1.65})`
+          : `rgba(163, 168, 162, ${rb.alpha * 1.5})`;
+        ctx.lineWidth = rb.width * 0.65;
         ctx.stroke();
         ctx.restore();
       }
 
-      // Update & draw Glowing Comet Trail
-      for (let i = cometTrail.length - 1; i >= 0; i--) {
-        const pt = cometTrail[i];
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.life += 1;
-        const progress = 1 - pt.life / pt.maxLife;
+      // Glowing bokeh firefly embers swirling gracefully around pointer
+      for (let i = 0; i < fireflies.length; i++) {
+        const f = fireflies[i];
+        f.phase += f.speed;
+
+        const dx = pointer.x - f.x;
+        const dy = pointer.y - f.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 220 && dist > 6) {
+          const influence = (1 - dist / 220) * 0.032;
+          // Gentle orbital swirl + soft magnetic pull
+          f.vx += (dx / dist) * influence * 0.65 - (dy / dist) * influence * 0.75;
+          f.vy += (dy / dist) * influence * 0.65 + (dx / dist) * influence * 0.75;
+        }
+
+        f.vx *= 0.985;
+        f.vy *= 0.985;
+        f.x += f.vx + Math.sin(f.phase) * 0.32;
+        f.y += f.vy + Math.cos(f.phase * 0.8) * 0.22;
+
+        if (f.x < -20) f.x = width + 20;
+        if (f.x > width + 20) f.x = -20;
+        if (f.y < -20) f.y = height + 20;
+        if (f.y > height + 20) f.y = -20;
+
+        const twinkle = 0.55 + 0.45 * Math.sin(f.phase * 1.6);
+        const alpha = f.alpha * twinkle;
+        const colorRgb = f.isCream ? '234, 210, 172' : '163, 168, 162';
+
+        // Soft bokeh halo
+        const bokeh = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius * 3.2);
+        bokeh.addColorStop(0, `rgba(${colorRgb}, ${alpha * 0.9})`);
+        bokeh.addColorStop(0.45, `rgba(${colorRgb}, ${alpha * 0.28})`);
+        bokeh.addColorStop(1, `rgba(${colorRgb}, 0)`);
+        ctx.fillStyle = bokeh;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp bright ember core
+        ctx.fillStyle = `rgba(${colorRgb}, ${Math.min(1, alpha * 1.25)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Pointer trailing bokeh embers
+      for (let i = trailEmbers.length - 1; i >= 0; i--) {
+        const t = trailEmbers[i];
+        t.x += t.vx;
+        t.y += t.vy;
+        t.life += 1;
+        const progress = 1 - t.life / t.maxLife;
         if (progress <= 0) {
-          cometTrail.splice(i, 1);
+          trailEmbers.splice(i, 1);
           continue;
         }
 
-        ctx.save();
-        ctx.globalAlpha = progress * 0.9;
-        ctx.fillStyle = pt.isLime ? '#B8F200' : '#093E78';
-        ctx.shadowColor = pt.isLime ? '#B8F200' : '#093E78';
-        ctx.shadowBlur = 14;
+        const colorRgb = t.isCream ? '234, 210, 172' : '163, 168, 162';
+        const emberGlow = ctx.createRadialGradient(
+          t.x,
+          t.y,
+          0,
+          t.x,
+          t.y,
+          t.radius * 2.8 * progress
+        );
+        emberGlow.addColorStop(0, `rgba(${colorRgb}, ${progress * 0.9})`);
+        emberGlow.addColorStop(0.5, `rgba(${colorRgb}, ${progress * 0.3})`);
+        emberGlow.addColorStop(1, `rgba(${colorRgb}, 0)`);
+        ctx.fillStyle = emberGlow;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * progress, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, t.radius * 2.8 * progress, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      }
-
-      // Active pointer magnetic core orb
-      if (pointer.active) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(184, 242, 0, 0.95)';
-        ctx.shadowColor = '#B8F200';
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.arc(pointer.x, pointer.y, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
 
       animId = window.requestAnimationFrame(render);
@@ -416,16 +369,15 @@ export const StartShiftScreen: React.FC = () => {
       window.cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('mouseleave', onMouseLeave);
+      window.removeEventListener('mouseleave', onLeave);
     };
   }, []);
 
   return (
-    <div className="min-h-dvh bg-[#0B0B0C] text-white flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden select-none">
-      {/* Interactive Cyber Energy Wave & Magnetic Ripple Grid Canvas */}
+    <div className="min-h-dvh bg-[#560B0B] text-[#EAD2AC] flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden select-none">
+      {/* Interactive Liquid Silk & Golden Firefly Aura Canvas */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
@@ -433,27 +385,27 @@ export const StartShiftScreen: React.FC = () => {
       />
 
       <div className="w-full max-w-md flex flex-col items-center text-center relative z-10">
-        {/* Seamless Blended Custom /logo.png on Midnight Black (#0B0B0C) */}
+        {/* Seamless Blended /fuelhub-logo.png on Deep Maroon (#560B0B) */}
         <div className="relative flex items-center justify-center mb-5">
           <div
             aria-hidden="true"
-            className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#093E78]/45 via-[#B8F200]/20 to-transparent blur-2xl"
+            className="absolute inset-6 rounded-full bg-gradient-to-tr from-[#EAD2AC]/25 via-[#A3A8A2]/15 to-transparent blur-2xl"
           />
           <img
-            src="/logo.png"
+            src="/fuelhub-logo.png"
             alt="Fuel Hub Logo"
-            className="relative w-64 h-64 sm:w-72 sm:h-72 object-contain mix-blend-lighten [mask-image:radial-gradient(closest-side,black_76%,transparent_100%)]"
+            className="relative w-64 h-64 sm:w-72 sm:h-72 object-contain [mask-image:radial-gradient(closest-side,black_70%,transparent_98%)]"
           />
         </div>
 
-        {/* Sleek Royal Blue (#093E78) Button accented with Electric Lime Green (#B8F200) */}
+        {/* Sleek Elevated Warm Cream (#EAD2AC) Button with Deep Maroon (#560B0B) Bold Text */}
         <button
           type="button"
           onClick={startShift}
-          className="mt-3 w-full max-w-xs py-4 px-6 rounded-2xl bg-gradient-to-r from-[#093E78] via-[#0B4D94] to-[#093E78] hover:brightness-110 active:scale-[0.985] text-white font-black text-lg tracking-wide border-2 border-[#B8F200]/80 shadow-[0_0_28px_rgba(184,242,0,0.32),0_0_20px_rgba(9,62,120,0.65)] transition-all flex items-center justify-center gap-3 cursor-pointer"
+          className="mt-3 w-full max-w-xs py-4 px-6 rounded-2xl bg-gradient-to-r from-[#EAD2AC] via-[#F2DFBE] to-[#EAD2AC] hover:brightness-105 active:scale-[0.985] text-[#560B0B] font-black text-lg tracking-wide border border-white/40 shadow-[0_12px_32px_rgba(0,0,0,0.35),0_0_24px_rgba(234,210,172,0.3)] transition-all flex items-center justify-center gap-3 cursor-pointer"
         >
           <span>Start Shift</span>
-          <span className="w-7 h-7 rounded-full bg-[#B8F200] text-[#0B0B0C] flex items-center justify-center shadow-[0_0_12px_rgba(184,242,0,0.75)]">
+          <span className="w-7 h-7 rounded-full bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shadow-sm">
             <ArrowRight className="w-4 h-4 stroke-[2.8]" />
           </span>
         </button>

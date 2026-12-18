@@ -90,20 +90,19 @@ export const OilTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Page Title */}
       <div className="px-0.5">
-        <h1 className="text-xl font-black text-[#0B0B0C] tracking-tight">
+        <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
           Oil &amp; Duty Oil
         </h1>
-        <p className="text-xs font-medium text-[#64748B] mt-0.5">
+        <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
           Packaged oil bottles (auto-merges duplicates) &amp; Duty Oil meter
         </p>
       </div>
 
       {/* Top Card: ADD OIL SALE */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3.5">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             {editingOilId ? 'EDIT OIL SALE' : 'ADD OIL SALE'}
           </h2>
           <div className="flex items-center gap-2">
@@ -116,7 +115,7 @@ export const OilTab: React.FC = () => {
                   setOilBottles('');
                   setOilPrice('');
                 }}
-                className="text-xs font-bold text-[#64748B] hover:text-[#0B0B0C] px-2.5 py-1 rounded-lg bg-[#F1F5F9] cursor-pointer"
+                className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
               >
                 Cancel Edit
               </button>
@@ -130,8 +129,8 @@ export const OilTab: React.FC = () => {
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer ${
                   isManageMode
-                    ? 'bg-[#093E78] border-[#B8F200] text-[#B8F200]'
-                    : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#334155] hover:border-[#093E78]/40'
+                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC]'
+                    : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/40'
                 }`}
               >
                 <Settings2 className="w-3.5 h-3.5" />
@@ -141,7 +140,6 @@ export const OilTab: React.FC = () => {
           </div>
         </div>
 
-        {/* Confirmation prompt when deleting a saved oil name */}
         {confirmDeleteOilName && (
           <div className="p-3 rounded-[12px] bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="text-xs font-bold text-red-900">
@@ -151,7 +149,7 @@ export const OilTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOilName(null)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-bold text-[#0B0B0C] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-bold text-[#2A0E0E] cursor-pointer"
               >
                 Cancel
               </button>
@@ -178,9 +176,8 @@ export const OilTab: React.FC = () => {
           </div>
         )}
 
-        {/* Saved Oil Name Buttons */}
         {state.savedOilNames.length === 0 ? (
-          <p className="text-xs text-[#64748B] bg-[#F1F5F9] rounded-[12px] p-3 text-center">
+          <p className="text-xs text-[#7A6B6B] bg-[#F4F1EC] rounded-[12px] p-3 text-center">
             No saved oil names. Add one in the &ldquo;ADD CUSTOM OIL NAME&rdquo; card below.
           </p>
         ) : (
@@ -192,8 +189,8 @@ export const OilTab: React.FC = () => {
                   key={preset}
                   className={`flex items-center justify-between rounded-[12px] border transition-all ${
                     active && !isManageMode
-                      ? 'bg-[#093E78] border-[#B8F200] text-white shadow-2xs'
-                      : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#0B0B0C]'
+                      ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-2xs'
+                      : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E]'
                   }`}
                 >
                   <button
@@ -202,7 +199,7 @@ export const OilTab: React.FC = () => {
                     className="flex-1 px-3 py-2.5 text-xs font-extrabold flex items-center gap-1.5 text-left min-w-0 cursor-pointer"
                   >
                     {active && !isManageMode && (
-                      <Check className="w-3.5 h-3.5 text-[#B8F200] shrink-0 stroke-[3]" />
+                      <Check className="w-3.5 h-3.5 text-[#EAD2AC] shrink-0 stroke-[3]" />
                     )}
                     <span className="truncate">{preset}</span>
                   </button>
@@ -226,7 +223,7 @@ export const OilTab: React.FC = () => {
           <div>
             <label
               htmlFor="oil-name-input"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               OIL NAME
             </label>
@@ -236,7 +233,7 @@ export const OilTab: React.FC = () => {
               placeholder="Select or type oil name"
               value={oilName}
               onChange={(e) => setOilName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-extrabold text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
 
@@ -244,7 +241,7 @@ export const OilTab: React.FC = () => {
             <div>
               <label
                 htmlFor="oil-bottles-input"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
                 BOTTLES SOLD
               </label>
@@ -257,14 +254,14 @@ export const OilTab: React.FC = () => {
                 placeholder="0"
                 value={oilBottles}
                 onChange={(e) => setOilBottles(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
               />
             </div>
 
             <div>
               <label
                 htmlFor="oil-price-input"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
                 PRICE / BOTTLE
               </label>
@@ -277,24 +274,24 @@ export const OilTab: React.FC = () => {
                 placeholder="0.00"
                 value={oilPrice}
                 onChange={(e) => setOilPrice(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 items-stretch pt-0.5">
-            <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+            <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
                 AMOUNT
               </span>
-              <span className="text-sm sm:text-base font-black text-[#0B0B0C] tabular-nums">
+              <span className="text-sm sm:text-base font-black text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(oilPreviewTotal)}
               </span>
             </div>
 
             <button
               type="submit"
-              className="py-3 px-4 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 text-white font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
+              className="py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
             >
               {editingOilId ? 'Update Sale' : 'Add Sale'}
             </button>
@@ -303,13 +300,13 @@ export const OilTab: React.FC = () => {
       </section>
 
       {/* Duty Oil (Loose / Meter) Card */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3.5">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
               DUTY OIL (LOOSE / METER)
             </h2>
-            <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+            <p className="text-[11px] font-medium text-[#7A6B6B] mt-0.5">
               Opening stays saved until shift ends
             </p>
           </div>
@@ -321,7 +318,7 @@ export const OilTab: React.FC = () => {
                 Closing &lt; Open
               </span>
             )}
-            <span className="text-base font-black text-[#093E78] tabular-nums">
+            <span className="text-base font-black text-[#560B0B] tabular-nums">
               {formatCurrency2(dutyOilCalc.totalAmount)}
             </span>
           </div>
@@ -331,7 +328,7 @@ export const OilTab: React.FC = () => {
           <div>
             <label
               htmlFor="duty-oil-open"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               OPENING READING
             </label>
@@ -343,14 +340,14 @@ export const OilTab: React.FC = () => {
               placeholder="0.00"
               value={state.dutyOil.openingReading}
               onChange={(e) => updateDutyOil('openingReading', e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
 
           <div>
             <label
               htmlFor="duty-oil-close"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               CLOSING READING
             </label>
@@ -362,10 +359,10 @@ export const OilTab: React.FC = () => {
               placeholder="0.00"
               value={state.dutyOil.closingReading}
               onChange={(e) => updateDutyOil('closingReading', e.target.value)}
-              className={`w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white ${
+              className={`w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white ${
                 dutyOilCalc.hasInvalidMeter
                   ? 'border-[#DC2626] focus:border-[#DC2626]'
-                  : 'border-transparent focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50'
+                  : 'border-transparent focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70'
               }`}
             />
           </div>
@@ -373,7 +370,7 @@ export const OilTab: React.FC = () => {
           <div>
             <label
               htmlFor="duty-oil-price"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               PRICE / L
             </label>
@@ -385,19 +382,19 @@ export const OilTab: React.FC = () => {
               placeholder="0.00"
               value={state.dutyOil.pricePerLitre}
               onChange={(e) => updateDutyOil('pricePerLitre', e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
 
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               LITRES SOLD
             </span>
-            <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#093E78]/[0.06] border border-[#093E78]/20 flex flex-col justify-center">
-              <span className="text-sm font-black text-[#093E78] tabular-nums leading-tight">
+            <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
+              <span className="text-sm font-black text-[#560B0B] tabular-nums leading-tight">
                 {formatLitres2(dutyOilCalc.litresSold)}
               </span>
-              <span className="text-[11px] font-bold text-[#093E78]/75 tabular-nums leading-tight mt-0.5">
+              <span className="text-[11px] font-bold text-[#560B0B]/80 tabular-nums leading-tight mt-0.5">
                 @ {formatCurrency2(Math.max(0, toNum(state.dutyOil.pricePerLitre)))} / L
               </span>
             </div>
@@ -407,26 +404,26 @@ export const OilTab: React.FC = () => {
 
       {/* Middle Summary Cards */}
       <section className="grid grid-cols-2 gap-3">
-        <div className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)]">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] block">
+        <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
             BOTTLES / ENTRIES
           </span>
-          <div className="text-2xl font-black text-[#0B0B0C] tabular-nums mt-1">
+          <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {totalBottles}
           </div>
-          <div className="text-[11px] font-bold text-[#64748B] tabular-nums mt-0.5">
+          <div className="text-[11px] font-bold text-[#7A6B6B] tabular-nums mt-0.5">
             Duty Oil: {formatLitres2(dutyOilCalc.litresSold)}
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-[#093E78] to-[#062952] rounded-[16px] p-4 border border-[#B8F200]/35 shadow-md shadow-[#093E78]/25 text-white">
+        <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
             TOTAL OIL SALES
           </span>
-          <div className="text-2xl font-black text-[#B8F200] tabular-nums mt-1">
+          <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(combinedOilTotal)}
           </div>
-          <div className="text-[11px] font-bold text-white/85 tabular-nums mt-0.5">
+          <div className="text-[11px] font-bold text-[#A3A8A2] tabular-nums mt-0.5">
             Bottles: {formatCurrency2(summary.totalOilSales)}
           </div>
         </div>
@@ -434,25 +431,25 @@ export const OilTab: React.FC = () => {
 
       {/* ITEM TOTALS Card */}
       {(state.oilSales.length > 0 || dutyOilCalc.totalAmount > 0) && (
-        <section className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#E2E8F0]">
-            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+        <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E6E0D6]">
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
               ITEM TOTALS
             </h2>
           </div>
-          <div className="divide-y divide-[#E2E8F0]/70">
+          <div className="divide-y divide-[#E6E0D6]/70">
             {state.oilSales.map((item) => (
               <div
                 key={`tot-${item.id}`}
                 className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
               >
                 <div>
-                  <span className="font-bold text-[#0B0B0C]">{item.oilName}</span>
-                  <span className="text-xs font-semibold text-[#64748B] ml-2">
+                  <span className="font-bold text-[#2A0E0E]">{item.oilName}</span>
+                  <span className="text-xs font-semibold text-[#7A6B6B] ml-2">
                     ({item.bottles} bottle{item.bottles === 1 ? '' : 's'})
                   </span>
                 </div>
-                <span className="font-black text-[#093E78] tabular-nums">
+                <span className="font-black text-[#560B0B] tabular-nums">
                   {formatCurrency2(item.totalAmount)}
                 </span>
               </div>
@@ -460,12 +457,12 @@ export const OilTab: React.FC = () => {
             {dutyOilCalc.litresSold > 0 && (
               <div className="px-4 py-3 flex items-center justify-between gap-2 text-sm">
                 <div>
-                  <span className="font-bold text-[#0B0B0C]">Duty Oil (Loose)</span>
-                  <span className="text-xs font-semibold text-[#64748B] ml-2 tabular-nums">
+                  <span className="font-bold text-[#2A0E0E]">Duty Oil (Loose)</span>
+                  <span className="text-xs font-semibold text-[#7A6B6B] ml-2 tabular-nums">
                     ({formatLitres2(dutyOilCalc.litresSold)})
                   </span>
                 </div>
-                <span className="font-black text-[#093E78] tabular-nums">
+                <span className="font-black text-[#560B0B] tabular-nums">
                   {formatCurrency2(dutyOilCalc.totalAmount)}
                 </span>
               </div>
@@ -475,45 +472,45 @@ export const OilTab: React.FC = () => {
       )}
 
       {/* SHIFT ENTRIES Card */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             SHIFT ENTRIES
           </h2>
-          <span className="text-[11px] font-bold text-[#64748B]">
+          <span className="text-[11px] font-bold text-[#7A6B6B]">
             {state.oilSales.length} item{state.oilSales.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {state.oilSales.length === 0 ? (
-          <div className="p-6 text-center text-sm text-[#64748B]">
+          <div className="p-6 text-center text-sm text-[#7A6B6B]">
             No packaged oil sales recorded in this shift yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#E2E8F0]/70">
+          <div className="divide-y divide-[#E6E0D6]/70">
             {state.oilSales.map((item) => (
               <div
                 key={item.id}
                 className="px-4 py-3 flex items-center justify-between gap-2"
               >
                 <div>
-                  <div className="text-sm font-extrabold text-[#0B0B0C]">
+                  <div className="text-sm font-extrabold text-[#2A0E0E]">
                     {item.oilName}
                   </div>
-                  <div className="text-xs text-[#64748B] font-semibold tabular-nums">
+                  <div className="text-xs text-[#7A6B6B] font-semibold tabular-nums">
                     {item.bottles} Bottle{item.bottles === 1 ? '' : 's'} @{' '}
                     {formatCurrency2(item.pricePerBottle)}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-[#093E78] tabular-nums mr-1">
+                  <span className="text-sm font-black text-[#560B0B] tabular-nums mr-1">
                     {formatCurrency2(item.totalAmount)}
                   </span>
                   <button
                     type="button"
                     onClick={() => startEditOil(item)}
                     aria-label="Edit oil sale"
-                    className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 text-[#334155] hover:text-[#093E78] cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -524,7 +521,7 @@ export const OilTab: React.FC = () => {
                       deleteOilSale(item.id);
                     }}
                     aria-label="Delete oil sale"
-                    className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-red-100 text-[#334155] hover:text-[#DC2626] cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -536,8 +533,8 @@ export const OilTab: React.FC = () => {
       </section>
 
       {/* Bottom Card: ADD CUSTOM OIL NAME */}
-      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3">
-        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
+        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
           ADD CUSTOM OIL NAME
         </h2>
         <form onSubmit={handleAddOilPreset} className="flex gap-2">
@@ -546,13 +543,13 @@ export const OilTab: React.FC = () => {
             value={newOilNameInput}
             onChange={(e) => setNewOilNameInput(e.target.value)}
             placeholder="e.g. HP Racer"
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-bold text-[#0B0B0C] placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
+            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
           />
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-4 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#B8F200]" />
+            <Plus className="w-4 h-4" />
             Add Oil Name
           </button>
         </form>

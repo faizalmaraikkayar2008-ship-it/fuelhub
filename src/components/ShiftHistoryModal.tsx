@@ -59,17 +59,17 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
           aria-hidden="true"
         />
 
-        <div className="relative z-10 w-full sm:max-w-3xl max-h-[92dvh] bg-[#F1F5F9] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E2E8F0]">
-          <div className="px-5 py-4 bg-white border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+        <div className="relative z-10 w-full sm:max-w-3xl max-h-[92dvh] bg-[#F9F7F4] rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E6E0D6]">
+          <div className="px-5 py-4 bg-white border-b border-[#E6E0D6] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#093E78] text-[#B8F200] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center">
                 <History className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-black text-[#0B0B0C]">
+                <h2 className="text-base font-black text-[#2A0E0E]">
                   Shift History
                 </h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#7A6B6B]">
                   {state.shiftHistory.length} completed shift
                   {state.shiftHistory.length === 1 ? '' : 's'}
                 </p>
@@ -80,7 +80,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close history"
-              className="p-2 rounded-xl text-[#64748B] hover:text-[#0B0B0C] hover:bg-[#F1F5F9] cursor-pointer"
+              className="p-2 rounded-xl text-[#7A6B6B] hover:text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -108,9 +108,9 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                 return (
                   <div
                     key={record.id}
-                    className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden"
+                    className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden"
                   >
-                    <div className="p-4 flex items-center justify-between gap-2 hover:bg-[#F8FAFC] transition-colors">
+                    <div className="p-4 flex items-center justify-between gap-2 hover:bg-[#F9F7F4] transition-colors">
                       <button
                         type="button"
                         onClick={() =>
@@ -118,7 +118,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                         }
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
-                        <div className="text-sm font-extrabold text-[#0B0B0C]">
+                        <div className="text-sm font-extrabold text-[#2A0E0E]">
                           {new Date(record.completedAt).toLocaleDateString(undefined, {
                             day: '2-digit',
                             month: 'short',
@@ -131,15 +131,15 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           })}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="text-xs font-semibold text-[#64748B] tabular-nums">
+                          <span className="text-xs font-semibold text-[#7A6B6B] tabular-nums">
                             Cash: {formatCurrency(summary.totalCashInHand)}
                           </span>
                           <span
                             className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
                               isExact
-                                ? 'bg-[#093E78]/10 text-[#093E78]'
+                                ? 'bg-[#EAD2AC]/45 text-[#560B0B]'
                                 : isExcess
-                                ? 'bg-[#0B0B0C] text-[#B8F200]'
+                                ? 'bg-[#3B0606] text-[#EAD2AC]'
                                 : 'bg-red-50 text-[#DC2626]'
                             }`}
                           >
@@ -160,10 +160,10 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           }
                           className="text-right cursor-pointer"
                         >
-                          <span className="text-[10px] font-bold uppercase text-[#64748B] block">
+                          <span className="text-[10px] font-bold uppercase text-[#7A6B6B] block">
                             Final Net
                           </span>
-                          <span className="text-base font-black text-[#093E78] tabular-nums">
+                          <span className="text-base font-black text-[#560B0B] tabular-nums">
                             {formatCurrency(summary.finalNetSales)}
                           </span>
                         </button>
@@ -228,7 +228,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                     )}
 
                     {isExpanded && (
-                      <div className="p-4 bg-[#F1F5F9] border-t border-[#E2E8F0] space-y-4">
+                      <div className="p-4 bg-[#F9F7F4] border-t border-[#E6E0D6] space-y-4">
                         {/* Cards 1-5 */}
                         <ShiftReportBreakdown
                           data={{
@@ -255,7 +255,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B0B0C] hover:brightness-110 border border-[#B8F200]/60 text-[#B8F200] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAD2AC] hover:brightness-95 text-[#560B0B] text-xs font-bold cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             Edit
@@ -271,9 +271,9 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handlePrintRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/50 text-white text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-bold cursor-pointer"
                           >
-                            <Printer className="w-3.5 h-3.5 text-[#B8F200]" />
+                            <Printer className="w-3.5 h-3.5" />
                             Print / Save as PDF
                           </button>
                         </div>

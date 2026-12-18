@@ -2,16 +2,16 @@
 
 @layer base {
   :root {
-    --fh-midnight: #0B0B0C;
-    --fh-primary: #093E78;
-    --fh-primary-dark: #072F5C;
-    --fh-accent: #B8F200;
+    --fh-maroon: #560B0B;
+    --fh-maroon-dark: #3B0606;
+    --fh-cream: #EAD2AC;
+    --fh-silver: #A3A8A2;
     --fh-danger: #DC2626;
-    --fh-bg: #F1F5F9;
+    --fh-bg: #F9F7F4;
     --fh-card: #FFFFFF;
-    --fh-input: #F1F5F9;
-    --fh-border: #E2E8F0;
-    --fh-text: #0B0B0C;
+    --fh-input: #F4F1EC;
+    --fh-border: #E6E0D6;
+    --fh-text: #2A0E0E;
   }
 
   html {

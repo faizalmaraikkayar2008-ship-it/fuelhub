@@ -9,9 +9,9 @@ interface PumpSettingsModalProps {
 }
 
 const FUEL_ROWS: { key: keyof PumpCounts; label: string; badgeClass: string }[] = [
-  { key: 'petrol', label: 'Petrol Pumps', badgeClass: 'bg-[#093E78] text-[#B8F200]' },
-  { key: 'diesel', label: 'Diesel Pumps', badgeClass: 'bg-[#0B0B0C] text-[#B8F200]' },
-  { key: 'powerPetrol', label: 'Power Petrol Pumps', badgeClass: 'bg-[#093E78]/15 text-[#093E78]' },
+  { key: 'petrol', label: 'Petrol Pumps', badgeClass: 'bg-[#560B0B] text-[#EAD2AC]' },
+  { key: 'diesel', label: 'Diesel Pumps', badgeClass: 'bg-[#EAD2AC] text-[#560B0B]' },
+  { key: 'powerPetrol', label: 'Power Petrol Pumps', badgeClass: 'bg-[#A3A8A2]/25 text-[#2A0E0E]' },
 ];
 
 export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
@@ -48,17 +48,17 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl overflow-hidden border border-[#E2E8F0]">
-        <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+      <div className="relative z-10 w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl overflow-hidden border border-[#E6E0D6]">
+        <div className="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#093E78] text-[#B8F200] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-[#0B0B0C]">
+              <h3 className="text-base font-extrabold text-[#2A0E0E]">
                 Pump Count Settings
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#7A6B6B]">
                 Customize active nozzles (default 4 each)
               </p>
             </div>
@@ -67,7 +67,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-2 rounded-xl text-[#64748B] hover:text-[#0B0B0C] hover:bg-[#F1F5F9] cursor-pointer"
+            className="p-2 rounded-xl text-[#7A6B6B] hover:text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -77,7 +77,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
           {FUEL_ROWS.map(({ key, label, badgeClass }) => (
             <div
               key={key}
-              className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0]"
+              className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]"
             >
               <div>
                 <span
@@ -85,7 +85,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                 >
                   {label.replace(' Pumps', '')}
                 </span>
-                <div className="font-bold text-[#0B0B0C] text-sm">{label}</div>
+                <div className="font-bold text-[#2A0E0E] text-sm">{label}</div>
               </div>
 
               <div className="flex items-center gap-2.5">
@@ -93,18 +93,18 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                   type="button"
                   onClick={() => adjust(key, -1)}
                   aria-label={`Decrease ${label}`}
-                  className="w-10 h-10 rounded-xl bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center text-[#0B0B0C] hover:bg-[#F1F5F9] active:scale-95 cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D6] shadow-xs flex items-center justify-center text-[#2A0E0E] hover:bg-[#F9F7F4] active:scale-95 cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="w-8 text-center text-lg font-extrabold text-[#0B0B0C] tabular-nums">
+                <span className="w-8 text-center text-lg font-extrabold text-[#2A0E0E] tabular-nums">
                   {counts[key]}
                 </span>
                 <button
                   type="button"
                   onClick={() => adjust(key, 1)}
                   aria-label={`Increase ${label}`}
-                  className="w-10 h-10 rounded-xl bg-[#093E78] text-[#B8F200] border border-[#B8F200]/40 shadow-xs flex items-center justify-center hover:bg-[#072F5C] active:scale-95 cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-[#560B0B] text-[#EAD2AC] shadow-xs flex items-center justify-center hover:bg-[#3B0606] active:scale-95 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -113,18 +113,18 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
           ))}
         </div>
 
-        <div className="px-5 py-4 bg-[#F1F5F9] border-t border-[#E2E8F0] flex gap-3">
+        <div className="px-5 py-4 bg-[#F9F7F4] border-t border-[#E6E0D6] flex gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 px-4 rounded-xl border border-[#E2E8F0] bg-white font-bold text-sm text-[#0B0B0C] hover:bg-[#F8FAFC] cursor-pointer"
+            className="flex-1 py-3 px-4 rounded-xl border border-[#E6E0D6] bg-white font-bold text-sm text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-3 px-4 rounded-xl bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/40 font-bold text-sm text-white shadow-md shadow-[#093E78]/20 cursor-pointer"
+            className="flex-1 py-3 px-4 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] font-bold text-sm text-[#EAD2AC] shadow-md shadow-[#560B0B]/20 cursor-pointer"
           >
             Save Counts
           </button>

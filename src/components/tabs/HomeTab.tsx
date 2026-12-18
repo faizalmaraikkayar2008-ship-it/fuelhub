@@ -25,25 +25,25 @@ const FUEL_META: Record<
   petrol: {
     sectionTitle: 'PETROL',
     cardTitle: 'Petrol',
-    dotColor: 'bg-[#093E78]',
-    badgeBg: 'bg-[#093E78]',
-    badgeText: 'text-[#B8F200]',
+    dotColor: 'bg-[#560B0B]',
+    badgeBg: 'bg-[#560B0B]',
+    badgeText: 'text-[#EAD2AC]',
     icon: Fuel,
   },
   diesel: {
     sectionTitle: 'DIESEL',
     cardTitle: 'Diesel',
-    dotColor: 'bg-[#B8F200] ring-1 ring-[#0B0B0C]/20',
-    badgeBg: 'bg-[#0B0B0C]',
-    badgeText: 'text-[#B8F200]',
+    dotColor: 'bg-[#EAD2AC] ring-1 ring-[#560B0B]/30',
+    badgeBg: 'bg-[#EAD2AC]',
+    badgeText: 'text-[#560B0B]',
     icon: Droplets,
   },
   powerPetrol: {
     sectionTitle: 'POWER PETROL',
     cardTitle: 'Power Petrol',
-    dotColor: 'bg-[#0B0B0C]',
-    badgeBg: 'bg-[#093E78]/10',
-    badgeText: 'text-[#093E78]',
+    dotColor: 'bg-[#A3A8A2]',
+    badgeBg: 'bg-[#A3A8A2]/25',
+    badgeText: 'text-[#2A0E0E]',
     icon: Zap,
   },
 };
@@ -85,13 +85,13 @@ export const HomeTab: React.FC = () => {
     return (
       <div
         key={pump.id}
-        className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] p-4 space-y-3.5"
+        className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] p-4 space-y-3.5"
       >
         {/* Header row */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${meta.dotColor}`} />
-            <h3 className="text-[15px] font-extrabold text-[#0B0B0C] truncate">
+            <h3 className="text-[15px] font-extrabold text-[#2A0E0E] truncate">
               {meta.cardTitle} Pump {pump.pumpNumber}
             </h3>
           </div>
@@ -103,7 +103,7 @@ export const HomeTab: React.FC = () => {
                 Closing &lt; Open
               </span>
             )}
-            <span className="text-base font-black text-[#093E78] tabular-nums">
+            <span className="text-base font-black text-[#560B0B] tabular-nums">
               {formatCurrency2(calc.totalAmount)}
             </span>
           </div>
@@ -114,7 +114,7 @@ export const HomeTab: React.FC = () => {
           <div>
             <label
               htmlFor={`${pump.id}-open`}
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               OPENING METER
             </label>
@@ -128,14 +128,14 @@ export const HomeTab: React.FC = () => {
               onChange={(e) =>
                 updatePumpReading(pump.id, 'openingMeter', e.target.value)
               }
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-[#0B0B0C] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50 transition-all"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-[#2A0E0E] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 transition-all"
             />
           </div>
 
           <div>
             <label
               htmlFor={`${pump.id}-close`}
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               CLOSING METER
             </label>
@@ -149,10 +149,10 @@ export const HomeTab: React.FC = () => {
               onChange={(e) =>
                 updatePumpReading(pump.id, 'closingMeter', e.target.value)
               }
-              className={`w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border text-[#0B0B0C] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white transition-all ${
+              className={`w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border text-[#2A0E0E] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white transition-all ${
                 calc.hasInvalidMeter
                   ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-2 focus:ring-red-200'
-                  : 'border-transparent focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50'
+                  : 'border-transparent focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70'
               }`}
             />
           </div>
@@ -160,7 +160,7 @@ export const HomeTab: React.FC = () => {
           <div>
             <label
               htmlFor={`${pump.id}-price`}
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               PRICE / L
             </label>
@@ -174,19 +174,19 @@ export const HomeTab: React.FC = () => {
               onChange={(e) =>
                 updatePumpReading(pump.id, 'pricePerLitre', e.target.value)
               }
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-[#0B0B0C] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50 transition-all"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-[#2A0E0E] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 transition-all"
             />
           </div>
 
           <div>
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               LITRES SOLD
             </span>
-            <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#093E78]/[0.06] border border-[#093E78]/20 flex flex-col justify-center">
-              <span className="text-sm font-black text-[#093E78] tabular-nums leading-tight">
+            <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
+              <span className="text-sm font-black text-[#560B0B] tabular-nums leading-tight">
                 {formatLitres2(calc.litresSold)}
               </span>
-              <span className="text-[11px] font-bold text-[#093E78]/75 tabular-nums leading-tight mt-0.5">
+              <span className="text-[11px] font-bold text-[#560B0B]/80 tabular-nums leading-tight mt-0.5">
                 @ {formatCurrency2(unitPrice)} / L
               </span>
             </div>
@@ -198,8 +198,8 @@ export const HomeTab: React.FC = () => {
           htmlFor={`${pump.id}-testing`}
           className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] border text-xs font-extrabold select-none transition-colors cursor-pointer ${
             isTesting
-              ? 'bg-[#093E78] border-[#B8F200] text-white'
-              : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#334155] hover:border-[#093E78]/35'
+              ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC]'
+              : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/40'
           }`}
         >
           <span className="flex items-center gap-2.5">
@@ -209,13 +209,13 @@ export const HomeTab: React.FC = () => {
               checked={isTesting}
               onChange={() => togglePumpTesting(pump.id)}
               className={`w-4 h-4 rounded cursor-pointer ${
-                isTesting ? 'accent-[#B8F200]' : 'accent-[#093E78]'
+                isTesting ? 'accent-[#EAD2AC]' : 'accent-[#560B0B]'
               }`}
             />
             <span>Testing (-5 L)</span>
           </span>
           {isTesting && (
-            <span className="text-[11px] font-extrabold text-[#B8F200] tabular-nums">
+            <span className="text-[11px] font-extrabold text-[#EAD2AC] tabular-nums">
               {calc.isComplete ? `Raw ${formatLitres2(calc.rawLitres)} − 5 L` : '5 L deducted'}
             </span>
           )}
@@ -231,62 +231,62 @@ export const HomeTab: React.FC = () => {
     <div className="space-y-5">
       {/* Top 4 Summary Cards (2x2 Grid) */}
       <section aria-label="Fuel Sales Summary" className="grid grid-cols-2 gap-3">
-        <div className="bg-white rounded-[16px] p-4 border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)]">
+        <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
               PETROL TOTAL
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#093E78] shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#560B0B] shrink-0" />
           </div>
-          <div className="text-lg sm:text-xl font-black text-[#0B0B0C] tabular-nums truncate">
+          <div className="text-lg sm:text-xl font-black text-[#2A0E0E] tabular-nums truncate">
             {formatCurrency2(summary.petrolAmount)}
           </div>
-          <div className="text-xs font-bold text-[#64748B] mt-0.5 tabular-nums">
+          <div className="text-xs font-bold text-[#7A6B6B] mt-0.5 tabular-nums">
             {formatLitres2(summary.petrolLitres)}
           </div>
         </div>
 
-        <div className="bg-white rounded-[16px] p-4 border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)]">
+        <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
               DIESEL TOTAL
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#B8F200] ring-1 ring-[#0B0B0C]/20 shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#EAD2AC] ring-1 ring-[#560B0B]/30 shrink-0" />
           </div>
-          <div className="text-lg sm:text-xl font-black text-[#0B0B0C] tabular-nums truncate">
+          <div className="text-lg sm:text-xl font-black text-[#2A0E0E] tabular-nums truncate">
             {formatCurrency2(summary.dieselAmount)}
           </div>
-          <div className="text-xs font-bold text-[#64748B] mt-0.5 tabular-nums">
+          <div className="text-xs font-bold text-[#7A6B6B] mt-0.5 tabular-nums">
             {formatLitres2(summary.dieselLitres)}
           </div>
         </div>
 
-        <div className="bg-white rounded-[16px] p-4 border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)]">
+        <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
               POWER PETROL TOTAL
             </span>
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0B0B0C] shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#A3A8A2] shrink-0" />
           </div>
-          <div className="text-lg sm:text-xl font-black text-[#0B0B0C] tabular-nums truncate">
+          <div className="text-lg sm:text-xl font-black text-[#2A0E0E] tabular-nums truncate">
             {formatCurrency2(summary.powerPetrolAmount)}
           </div>
-          <div className="text-xs font-bold text-[#64748B] mt-0.5 tabular-nums">
+          <div className="text-xs font-bold text-[#7A6B6B] mt-0.5 tabular-nums">
             {formatLitres2(summary.powerPetrolLitres)}
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-[#093E78] to-[#062952] rounded-[16px] p-4 border border-[#B8F200]/35 shadow-md shadow-[#093E78]/25 text-white">
+        <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <div className="flex items-center justify-between gap-1 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/85">
               TOTAL FUEL SALES
             </span>
-            <Flame className="w-4 h-4 text-[#B8F200] shrink-0" />
+            <Flame className="w-4 h-4 text-[#EAD2AC] shrink-0" />
           </div>
-          <div className="text-lg sm:text-xl font-black text-[#B8F200] tabular-nums truncate">
+          <div className="text-lg sm:text-xl font-black text-[#EAD2AC] tabular-nums truncate">
             {formatCurrency2(summary.totalFuelSales)}
           </div>
-          <div className="text-xs font-bold text-white/90 mt-0.5 tabular-nums">
+          <div className="text-xs font-bold text-[#A3A8A2] mt-0.5 tabular-nums">
             {formatLitres2(totalFuelLitres)}
           </div>
         </div>
@@ -310,8 +310,8 @@ export const HomeTab: React.FC = () => {
               onClick={() => setFilter(item.id)}
               className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
                 active
-                  ? 'bg-[#093E78] text-[#B8F200] border border-[#B8F200]/50 shadow-xs'
-                  : 'bg-white text-[#334155] border border-[#E2E8F0] hover:border-[#093E78]/40'
+                  ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
+                  : 'bg-white text-[#2A0E0E] border border-[#E6E0D6] hover:border-[#560B0B]/40'
               }`}
             >
               {item.label}
@@ -343,10 +343,10 @@ export const HomeTab: React.FC = () => {
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-black tracking-wider uppercase text-[#0B0B0C]">
+                    <h2 className="text-sm font-black tracking-wider uppercase text-[#2A0E0E]">
                       {meta.sectionTitle}
                     </h2>
-                    <p className="text-[11px] font-bold text-[#64748B] tabular-nums">
+                    <p className="text-[11px] font-bold text-[#7A6B6B] tabular-nums">
                       {pumps.length} pump{pumps.length === 1 ? '' : 's'} •{' '}
                       {formatLitres2(totals.litres)}
                     </p>
@@ -358,19 +358,19 @@ export const HomeTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => applyPriceToFuelType(fuelType, firstPrice)}
-                      className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-[#093E78] text-[#B8F200] border border-[#B8F200]/50 hover:brightness-110 transition-all cursor-pointer"
+                      className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] hover:bg-[#3B0606] transition-all cursor-pointer"
                     >
                       Apply ₹{firstPrice} to all
                     </button>
                   )}
-                  <span className="text-sm font-black text-[#093E78] tabular-nums bg-white px-3 py-1.5 rounded-xl border border-[#E2E8F0]">
+                  <span className="text-sm font-black text-[#560B0B] tabular-nums bg-white px-3 py-1.5 rounded-xl border border-[#E6E0D6]">
                     {formatCurrency2(totals.amount)}
                   </span>
                 </div>
               </div>
 
               {pumps.length === 0 ? (
-                <div className="bg-white rounded-[16px] border border-dashed border-[#E2E8F0] p-6 text-center text-sm text-[#64748B]">
+                <div className="bg-white rounded-[16px] border border-dashed border-[#E6E0D6] p-6 text-center text-sm text-[#7A6B6B]">
                   No {meta.cardTitle} pumps configured. Adjust pump count from the menu.
                 </div>
               ) : (

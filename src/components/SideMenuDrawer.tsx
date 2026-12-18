@@ -60,18 +60,18 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
 
       {/* Drawer panel */}
       <aside className="relative z-10 w-80 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col">
-        <div className="p-5 bg-[#0B0B0C] text-white flex items-center justify-between shrink-0 border-b border-white/10">
+        <div className="p-5 bg-[#560B0B] text-[#EAD2AC] flex items-center justify-between shrink-0 border-b border-[#3B0606]">
           <div className="flex items-center gap-3">
             <img
-              src="/logo.png"
+              src="/fuelhub-logo.png"
               alt="Fuel Hub"
-              className="w-10 h-10 rounded-xl bg-[#0B0B0C] object-cover ring-1 ring-[#B8F200]/50 shrink-0"
+              className="w-10 h-10 rounded-xl bg-[#560B0B] object-cover ring-1 ring-[#EAD2AC]/50 shrink-0"
             />
             <div>
               <h2 className="text-lg font-black tracking-tight leading-none uppercase">
                 FUEL HUB
               </h2>
-              <p className="text-xs text-[#B8F200] mt-1 font-bold">
+              <p className="text-xs text-[#A3A8A2] mt-1 font-bold">
                 All Features
               </p>
             </div>
@@ -80,7 +80,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="p-2 rounded-xl text-[#B8F200] hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-[#EAD2AC] hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -102,14 +102,14 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                 }}
                 className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#093E78] text-white border border-[#B8F200]/50 shadow-xs'
-                    : 'text-[#0B0B0C] hover:bg-[#F1F5F9] hover:text-[#093E78]'
+                    ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
+                    : 'text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
                     className={`w-4.5 h-4.5 shrink-0 ${
-                      isActive ? 'text-[#B8F200]' : 'text-[#64748B]'
+                      isActive ? 'text-[#EAD2AC]' : 'text-[#7A6B6B]'
                     }`}
                   />
                   <span
@@ -121,14 +121,14 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
                   </span>
                 </div>
                 {isActive && (
-                  <Check className="w-4 h-4 text-[#B8F200] shrink-0" />
+                  <Check className="w-4 h-4 text-[#EAD2AC] shrink-0" />
                 )}
               </button>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#E2E8F0] text-center text-xs text-[#64748B] font-medium shrink-0">
+        <div className="p-4 border-t border-[#E6E0D6] text-center text-xs text-[#7A6B6B] font-medium shrink-0">
           Auto-saved locally on this device
         </div>
       </aside>

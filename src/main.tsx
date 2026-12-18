@@ -20,16 +20,16 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-[#F1F5F9] flex items-center justify-center p-6 text-center">
-          <div className="max-w-sm bg-white rounded-[16px] border border-[#E2E8F0] p-6 shadow-sm space-y-4">
-            <h1 className="text-lg font-black text-[#0B0B0C]">FUEL HUB</h1>
-            <p className="text-sm text-[#64748B]">
+        <div className="min-h-dvh bg-[#F9F7F4] flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm bg-white rounded-[16px] border border-[#E6E0D6] p-6 shadow-sm space-y-4">
+            <h1 className="text-lg font-black text-[#560B0B]">FUEL HUB</h1>
+            <p className="text-sm text-[#6B5B5B]">
               Something went wrong loading the display. Tap below to reload.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="w-full py-3 px-4 rounded-[12px] bg-[#093E78] border border-[#B8F200]/40 text-white font-bold text-sm cursor-pointer"
+              className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-bold text-sm cursor-pointer"
             >
               Reload App
             </button>
@@ -43,7 +43,9 @@ class AppErrorBoundary extends React.Component<
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .catch(() => {});
   });
 }
 

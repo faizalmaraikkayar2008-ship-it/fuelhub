@@ -73,16 +73,16 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
 
   return (
     <div className="print-only hidden text-slate-900 space-y-4 text-xs">
-      <div className="flex items-center justify-between border-b-2 border-[#093E78] pb-3">
+      <div className="flex items-center justify-between border-b-2 border-[#560B0B] pb-3">
         <div>
-          <h1 className="text-xl font-extrabold text-[#093E78]">Fuel Hub — {data.title}</h1>
+          <h1 className="text-xl font-extrabold text-[#560B0B]">Fuel Hub — {data.title}</h1>
           <p className="text-slate-600 mt-0.5">{data.timestamp}</p>
         </div>
         <div className="text-right">
           <div className="text-[11px] font-bold uppercase text-slate-500">
             Final Net Sales
           </div>
-          <div className="text-xl font-extrabold text-[#093E78] tabular-nums">
+          <div className="text-xl font-extrabold text-[#560B0B] tabular-nums">
             {formatCurrency(summary.finalNetSales)}
           </div>
         </div>
@@ -91,7 +91,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
       {/* Pump Readings */}
       {activePumps.length > 0 && (
         <div className="border border-slate-300 rounded-xl p-3.5 print-break-inside-avoid">
-          <h2 className="font-extrabold text-sm text-[#093E78] mb-2">Pump Readings</h2>
+          <h2 className="font-extrabold text-sm text-[#560B0B] mb-2">Pump Readings</h2>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
@@ -152,7 +152,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
       {/* Oil, Water, Duty Payments, Paytm, Accounts, Expenses */}
       <div className="grid grid-cols-2 gap-3 print-break-inside-avoid">
         <div className="border border-slate-300 rounded-xl p-3.5 space-y-2">
-          <h2 className="font-extrabold text-sm text-[#093E78]">
+          <h2 className="font-extrabold text-sm text-[#560B0B]">
             Oil, Water &amp; Deductions
           </h2>
           <div>
@@ -204,7 +204,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
         </div>
 
         <div className="border border-slate-300 rounded-xl p-3.5 space-y-2">
-          <h2 className="font-extrabold text-sm text-[#093E78]">
+          <h2 className="font-extrabold text-sm text-[#560B0B]">
             Accounts &amp; Expenses
           </h2>
           <div>
@@ -244,7 +244,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
 
       {/* Sales Calculation Card */}
       <div className="border border-slate-300 rounded-xl p-3.5 print-break-inside-avoid">
-        <h2 className="font-extrabold text-sm text-[#093E78] mb-2">
+        <h2 className="font-extrabold text-sm text-[#560B0B] mb-2">
           Shift Sales Calculation
         </h2>
         <div className="space-y-1.5">
@@ -296,7 +296,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
             <span>Less: Total Outstanding</span>
             <span className="tabular-nums">-{formatCurrency(summary.totalOutstanding)}</span>
           </div>
-          <div className="flex justify-between font-extrabold text-sm bg-[#093E78]/10 p-2 rounded-lg border border-[#093E78]/30">
+          <div className="flex justify-between font-extrabold text-sm bg-[#EAD2AC]/25 p-2 rounded-lg border border-[#560B0B]/25">
             <span>= FINAL NET SALES (Expected Cash)</span>
             <span className="tabular-nums">{formatCurrency(summary.finalNetSales)}</span>
           </div>
@@ -305,7 +305,7 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
 
       {/* Cash Denominations at Bottom */}
       <div className="border border-slate-300 rounded-xl p-3.5 print-break-inside-avoid">
-        <h2 className="font-extrabold text-sm text-[#093E78] mb-2">
+        <h2 className="font-extrabold text-sm text-[#560B0B] mb-2">
           Cash Denomination Breakdown
         </h2>
         <div className="space-y-1 tabular-nums">
