@@ -65,10 +65,10 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Center: /logo.png + bold FUEL HUB title */}
+        {/* Center: /fuelhub-logo.png + bold FUEL HUB title */}
         <div className="flex items-center justify-center gap-2.5 min-w-0">
           <img
-            src="/logo.png"
+            src="/fuelhub-logo.png"
             alt="Fuel Hub"
             className="w-9 h-9 rounded-xl bg-[#0B0B0C] object-cover ring-1 ring-[#B8F200]/50 shadow-xs shrink-0"
           />

@@ -433,14 +433,14 @@ export const StartShiftScreen: React.FC = () => {
       />
 
       <div className="w-full max-w-md flex flex-col items-center text-center relative z-10">
-        {/* Seamless Blended Custom /logo.png on Midnight Black (#0B0B0C) */}
+        {/* Seamless Blended Custom /fuelhub-logo.png on Midnight Black (#0B0B0C) */}
         <div className="relative flex items-center justify-center mb-5">
           <div
             aria-hidden="true"
             className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#093E78]/45 via-[#B8F200]/20 to-transparent blur-2xl"
           />
           <img
-            src="/logo.png"
+            src="/fuelhub-logo.png"
             alt="Fuel Hub Logo"
             className="relative w-64 h-64 sm:w-72 sm:h-72 object-contain mix-blend-lighten [mask-image:radial-gradient(closest-side,black_76%,transparent_100%)]"
           />
