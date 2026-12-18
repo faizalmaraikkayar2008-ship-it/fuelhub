@@ -15,6 +15,7 @@ import {
   round2,
   toNum,
 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 const FUEL_TYPE_LABELS: Record<FuelType | 'other', string> = {
   petrol: 'Petrol',
@@ -34,6 +35,13 @@ export const AccountsTab: React.FC = () => {
     updateAccountEntry,
     deleteAccountEntry,
   } = useFuelHub();
+  const t = getStrings(state.language);
+  const fuelTypeLabels: Record<FuelType | 'other', string> = {
+    petrol: t.petrol,
+    diesel: t.diesel,
+    powerPetrol: t.powerPetrol,
+    other: FUEL_TYPE_LABELS.other,
+  };
 
   const resolveFuelRate = (targetFuel: FuelType | 'other', targetPump: string): string => {
     if (targetFuel === 'other') return '';
@@ -302,10 +310,10 @@ export const AccountsTab: React.FC = () => {
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-            Accounts
+            {t.navAccounts}
           </h1>
           <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-            Credit lorry &amp; fleet fuel entries
+            {t.accountsSubtitle}
           </p>
         </div>
 
@@ -320,7 +328,7 @@ export const AccountsTab: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            Manage
+            {t.manage}
           </button>
         )}
       </div>
@@ -329,7 +337,7 @@ export const AccountsTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingId ? 'EDIT ACCOUNT ENTRY' : 'QUICK ACCOUNT ENTRY'}
+            {editingId ? t.editAccountEntry : t.quickAccountEntry}
           </h2>
           {editingId && (
             <button
@@ -337,7 +345,7 @@ export const AccountsTab: React.FC = () => {
               onClick={resetForm}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
             >
-              Cancel Edit
+              {t.cancelEdit}
             </button>
           )}
         </div>
@@ -376,9 +384,9 @@ export const AccountsTab: React.FC = () => {
 
         {/* Selected Account: [Name] text line */}
         <div className="text-xs font-bold text-[#7A6B6B] px-0.5">
-          Selected Account:{' '}
+          {t.selectedAccount}{' '}
           <span className="font-black text-[#560B0B]">
-            {selectedLorry?.name || 'None'}
+            {selectedLorry?.name || t.noneSelected}
           </span>
         </div>
 
@@ -390,14 +398,14 @@ export const AccountsTab: React.FC = () => {
               htmlFor="account-vehicle-number"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              VEHICLE NUMBER
+              {t.vehicleNumber}
             </label>
             <input
               id="account-vehicle-number"
               type="text"
               value={vehicleNumber}
               onChange={(e) => setVehicleNumber(e.target.value)}
-              placeholder="Optional"
+              placeholder={t.optional}
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
@@ -408,7 +416,7 @@ export const AccountsTab: React.FC = () => {
               htmlFor="account-litres"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              LITRES
+              {t.litres}
             </label>
             <input
               id="account-litres"
@@ -429,7 +437,7 @@ export const AccountsTab: React.FC = () => {
               htmlFor="account-fuel-type"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              FUEL TYPE
+              {t.fuelType}
             </label>
             <select
               id="account-fuel-type"
@@ -439,10 +447,10 @@ export const AccountsTab: React.FC = () => {
               }
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             >
-              <option value="petrol">Petrol</option>
-              <option value="diesel">Diesel</option>
-              <option value="powerPetrol">Power Petrol</option>
-              {fuelType === 'other' && <option value="other">Other</option>}
+              <option value="petrol">{t.petrol}</option>
+              <option value="diesel">{t.diesel}</option>
+              <option value="powerPetrol">{t.powerPetrol}</option>
+              {fuelType === 'other' && <option value="other">{fuelTypeLabels.other}</option>}
             </select>
           </div>
 
@@ -452,7 +460,7 @@ export const AccountsTab: React.FC = () => {
               htmlFor="account-pump"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              PUMP
+              {t.pump}
             </label>
             <select
               id="account-pump"
@@ -474,7 +482,7 @@ export const AccountsTab: React.FC = () => {
               htmlFor="account-price"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              PRICE / LITRE
+              {t.pricePerLitre}
             </label>
             <input
               id="account-price"
@@ -488,7 +496,7 @@ export const AccountsTab: React.FC = () => {
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
             <span className="block text-[11px] font-medium text-[#7A6B6B] mt-1">
-              Auto-filled, override allowed
+              {t.autoFilledOverride}
             </span>
           </div>
 
@@ -501,7 +509,7 @@ export const AccountsTab: React.FC = () => {
           {/* 6. Light-gray rounded pill showing AMOUNT ₹0.00 */}
           <div className="px-4 py-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              AMOUNT
+              {t.amount}
             </span>
             <span className="text-base font-black text-[#2A0E0E] tabular-nums">
               {formatCurrency2(calculatedAmount)}
@@ -513,7 +521,7 @@ export const AccountsTab: React.FC = () => {
             type="submit"
             className="w-full py-3.5 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.99] text-[#EAD2AC] font-extrabold text-sm tracking-wide uppercase shadow-sm transition-all cursor-pointer"
           >
-            {editingId ? 'UPDATE ENTRY' : 'ADD ENTRY'}
+            {editingId ? t.updateEntry : t.addEntry}
           </button>
         </form>
       </section>
@@ -536,14 +544,14 @@ export const AccountsTab: React.FC = () => {
                   {card.lorryName}
                 </h3>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F1EC] text-[#7A6B6B]">
-                  {card.entries.length} entr{card.entries.length === 1 ? 'y' : 'ies'}
+                  {card.entries.length} {t.entries}
                 </span>
               </div>
 
               {/* Empty state OR shift entries list */}
               {card.entries.length === 0 ? (
                 <div className="rounded-[12px] border border-dashed border-[#A3A8A2] bg-[#F9F7F4] p-4 text-center text-xs font-medium text-[#7A6B6B]">
-                  No transactions for this account in the current shift.
+                  {t.noTransactionsAccount}
                 </div>
               ) : (
                 <div className="divide-y divide-[#E6E0D6]/70 border border-[#E6E0D6] rounded-[12px] overflow-hidden">
@@ -555,7 +563,7 @@ export const AccountsTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
-                            {FUEL_TYPE_LABELS[entry.fuelType]}
+                            {fuelTypeLabels[entry.fuelType]}
                           </span>
                           <span className="text-xs font-bold text-[#7A6B6B]">
                             {entry.pumpLabel}
@@ -614,7 +622,7 @@ export const AccountsTab: React.FC = () => {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="px-3 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]">
                   <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                    TOTAL LITRES
+                    {t.totalLitres}
                   </span>
                   <span className="text-sm font-black text-[#2A0E0E] tabular-nums">
                     {formatLitres2(card.totalLitres)}
@@ -622,7 +630,7 @@ export const AccountsTab: React.FC = () => {
                 </div>
                 <div className="px-3 py-2.5 rounded-[12px] bg-[#560B0B] border border-[#3B0606]">
                   <span className="block text-[10px] font-extrabold uppercase tracking-wider text-white/80">
-                    TOTAL AMOUNT
+                    {t.totalAmount}
                   </span>
                   <span className="text-sm font-black text-[#EAD2AC] tabular-nums">
                     {formatCurrency2(card.totalAmount)}
@@ -638,7 +646,7 @@ export const AccountsTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-[#EAD2AC] rounded-[16px] p-4 border border-[#560B0B]/20 shadow-sm text-[#560B0B]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]/80 block">
-            TOTAL ACCOUNT LITRES
+            {t.totalAccountLitres}
           </span>
           <div className="text-xl font-black tabular-nums mt-1">
             {formatLitres2(totalAccountLitres)}
@@ -647,7 +655,7 @@ export const AccountsTab: React.FC = () => {
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
-            TOTAL ACCOUNT CREDIT
+            {t.totalAccountCredit}
           </span>
           <div className="text-xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(summary.totalAccountCredit)}
@@ -658,14 +666,14 @@ export const AccountsTab: React.FC = () => {
       {/* Bottom Card: ADD ACCOUNT VEHICLE */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          ADD ACCOUNT VEHICLE
+          {t.addAccountVehicle}
         </h2>
         <form onSubmit={handleAddLorry} className="flex gap-2">
           <input
             type="text"
             value={newLorryName}
             onChange={(e) => setNewLorryName(e.target.value)}
-            placeholder="New account vehicle name"
+            placeholder={t.newAccountPlaceholder}
             className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
           />
           <button
@@ -673,7 +681,7 @@ export const AccountsTab: React.FC = () => {
             className="px-4 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add Account
+            {t.addAccount}
           </button>
         </form>
       </section>
@@ -690,7 +698,7 @@ export const AccountsTab: React.FC = () => {
             <div className="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-[#2A0E0E]">
-                  Manage Accounts
+                  {t.manageAccounts}
                 </h3>
                 <p className="text-xs text-[#7A6B6B]">
                   Rename or safely remove saved account vehicles
@@ -767,14 +775,14 @@ export const AccountsTab: React.FC = () => {
                           type="submit"
                           className="px-3 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] text-xs font-bold cursor-pointer"
                         >
-                          Save
+                          {t.save}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingId(null)}
                           className="px-2.5 py-1.5 rounded-xl bg-[#E6E0D6] text-[#2A0E0E] text-xs font-bold cursor-pointer"
                         >
-                          Cancel
+                          {t.cancel}
                         </button>
                       </form>
                     ) : (

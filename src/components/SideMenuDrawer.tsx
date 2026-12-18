@@ -8,13 +8,16 @@ import {
   Fuel,
   GlassWater,
   Receipt,
+  Settings,
   Smartphone,
   Tag,
   Truck,
   Wallet,
   X,
 } from 'lucide-react';
+import { useFuelHub } from '../context/FuelHubContext';
 import type { ActiveTab } from '../types/fuelHub';
+import { getStrings } from '../utils/i18n';
 
 interface SideMenuDrawerProps {
   isOpen: boolean;
@@ -23,31 +26,35 @@ interface SideMenuDrawerProps {
   onSelectTab: (tab: ActiveTab) => void;
 }
 
-const ALL_FEATURES: {
-  id: ActiveTab;
-  label: string;
-  icon: React.FC<{ className?: string }>;
-}[] = [
-  { id: 'home', label: 'Pump Reading', icon: Fuel },
-  { id: 'accounts', label: 'Accounts', icon: Truck },
-  { id: 'oil', label: 'Oil & Duty Oil', icon: Droplet },
-  { id: 'water', label: 'Distilled Water', icon: GlassWater },
-  { id: 'dutyPayment', label: 'Duty Payment', icon: Wallet },
-  { id: 'paytm', label: 'Paytm', icon: Smartphone },
-  { id: 'outstanding', label: 'Outstanding', icon: Clock },
-  { id: 'expenses', label: 'Expenses', icon: Receipt },
-  { id: 'denomination', label: 'Denomination', icon: Banknote },
-  { id: 'fuelPrice', label: 'Fuel Price', icon: Tag },
-  { id: 'settle', label: 'Settle & Shift History', icon: CheckCircle2 },
-];
-
 export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   isOpen,
   activeTab,
   onClose,
   onSelectTab,
 }) => {
+  const { state } = useFuelHub();
+  const t = getStrings(state.language);
+
   if (!isOpen) return null;
+
+  const allFeatures: {
+    id: ActiveTab;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }[] = [
+    { id: 'home', label: t.navHomeFull, icon: Fuel },
+    { id: 'accounts', label: t.navAccounts, icon: Truck },
+    { id: 'oil', label: t.navOilFull, icon: Droplet },
+    { id: 'water', label: t.navWater, icon: GlassWater },
+    { id: 'dutyPayment', label: t.navDutyPayment, icon: Wallet },
+    { id: 'paytm', label: t.navPaytm, icon: Smartphone },
+    { id: 'outstanding', label: t.navOutstanding, icon: Clock },
+    { id: 'expenses', label: t.navExpenses, icon: Receipt },
+    { id: 'denomination', label: t.navDenomination, icon: Banknote },
+    { id: 'fuelPrice', label: t.navFuelPrice, icon: Tag },
+    { id: 'settle', label: t.navSettleFull, icon: CheckCircle2 },
+    { id: 'settings', label: t.navSettings, icon: Settings },
+  ];
 
   return (
     <div className="no-print fixed inset-0 z-50 flex">
@@ -69,10 +76,10 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
             />
             <div>
               <h2 className="text-lg font-black tracking-tight leading-none uppercase">
-                FUEL HUB
+                {t.appTitle}
               </h2>
               <p className="text-xs text-[#A3A8A2] mt-1 font-bold">
-                All Features
+                {t.allFeatures}
               </p>
             </div>
           </div>
@@ -90,7 +97,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           aria-label="All Features Navigation"
           className="p-3 space-y-1 flex-1 overflow-y-auto"
         >
-          {ALL_FEATURES.map(({ id, label, icon: Icon }) => {
+          {allFeatures.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
               <button
@@ -129,7 +136,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
         </nav>
 
         <div className="p-4 border-t border-[#E6E0D6] text-center text-xs text-[#7A6B6B] font-medium shrink-0">
-          Auto-saved locally on this device
+          {t.autoSaved}
         </div>
       </aside>
     </div>

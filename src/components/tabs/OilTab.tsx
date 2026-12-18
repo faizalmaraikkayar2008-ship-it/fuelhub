@@ -16,6 +16,7 @@ import {
   round2,
   toNum,
 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const OilTab: React.FC = () => {
   const {
@@ -28,6 +29,7 @@ export const OilTab: React.FC = () => {
     deleteOilSale,
     updateDutyOil,
   } = useFuelHub();
+  const t = getStrings(state.language);
 
   const [newOilNameInput, setNewOilNameInput] = useState('');
   const [oilName, setOilName] = useState(state.savedOilNames[0] || '');
@@ -92,10 +94,10 @@ export const OilTab: React.FC = () => {
     <div className="space-y-4">
       <div className="px-0.5">
         <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          Oil &amp; Duty Oil
+          {t.navOilFull}
         </h1>
         <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          Packaged oil bottles (auto-merges duplicates) &amp; Duty Oil meter
+          {t.oilSubtitle}
         </p>
       </div>
 
@@ -103,7 +105,7 @@ export const OilTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingOilId ? 'EDIT OIL SALE' : 'ADD OIL SALE'}
+            {editingOilId ? t.editOilSale : t.addOilSale}
           </h2>
           <div className="flex items-center gap-2">
             {editingOilId && (
@@ -117,7 +119,7 @@ export const OilTab: React.FC = () => {
                 }}
                 className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
               >
-                Cancel Edit
+                {t.cancelEdit}
               </button>
             )}
             {state.savedOilNames.length > 0 && (
@@ -134,7 +136,7 @@ export const OilTab: React.FC = () => {
                 }`}
               >
                 <Settings2 className="w-3.5 h-3.5" />
-                {isManageMode ? 'Done' : 'Manage'}
+                {isManageMode ? t.done : t.manage}
               </button>
             )}
           </div>
@@ -225,7 +227,7 @@ export const OilTab: React.FC = () => {
               htmlFor="oil-name-input"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              OIL NAME
+              {t.oilName}
             </label>
             <input
               id="oil-name-input"
@@ -243,7 +245,7 @@ export const OilTab: React.FC = () => {
                 htmlFor="oil-bottles-input"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                BOTTLES SOLD
+                {t.bottlesSold}
               </label>
               <input
                 id="oil-bottles-input"
@@ -263,7 +265,7 @@ export const OilTab: React.FC = () => {
                 htmlFor="oil-price-input"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                PRICE / BOTTLE
+                {t.pricePerBottle}
               </label>
               <input
                 id="oil-price-input"
@@ -282,7 +284,7 @@ export const OilTab: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 items-stretch pt-0.5">
             <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                AMOUNT
+                {t.amount}
               </span>
               <span className="text-sm sm:text-base font-black text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(oilPreviewTotal)}
@@ -293,7 +295,7 @@ export const OilTab: React.FC = () => {
               type="submit"
               className="py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
             >
-              {editingOilId ? 'Update Sale' : 'Add Sale'}
+              {editingOilId ? t.updateSale : t.addSale}
             </button>
           </div>
         </form>
@@ -304,10 +306,10 @@ export const OilTab: React.FC = () => {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              DUTY OIL (LOOSE / METER)
+              {t.dutyOilTitle}
             </h2>
             <p className="text-[11px] font-medium text-[#7A6B6B] mt-0.5">
-              Opening stays saved until shift ends
+              {t.dutyOilSubtitle}
             </p>
           </div>
 
@@ -315,7 +317,7 @@ export const OilTab: React.FC = () => {
             {dutyOilCalc.hasInvalidMeter && (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626] border border-red-200">
                 <AlertTriangle className="w-3 h-3" />
-                Closing &lt; Open
+                {t.closingLessOpen}
               </span>
             )}
             <span className="text-base font-black text-[#560B0B] tabular-nums">
@@ -330,7 +332,7 @@ export const OilTab: React.FC = () => {
               htmlFor="duty-oil-open"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              OPENING READING
+              {t.openingReading}
             </label>
             <input
               id="duty-oil-open"
@@ -349,7 +351,7 @@ export const OilTab: React.FC = () => {
               htmlFor="duty-oil-close"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              CLOSING READING
+              {t.closingReading}
             </label>
             <input
               id="duty-oil-close"
@@ -372,7 +374,7 @@ export const OilTab: React.FC = () => {
               htmlFor="duty-oil-price"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              PRICE / L
+              {t.pricePerL}
             </label>
             <input
               id="duty-oil-price"
@@ -388,7 +390,7 @@ export const OilTab: React.FC = () => {
 
           <div>
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
-              LITRES SOLD
+              {t.litresSold}
             </span>
             <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
               <span className="text-sm font-black text-[#560B0B] tabular-nums leading-tight">
@@ -406,19 +408,19 @@ export const OilTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
-            BOTTLES / ENTRIES
+            {t.bottlesEntries}
           </span>
           <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {totalBottles}
           </div>
           <div className="text-[11px] font-bold text-[#7A6B6B] tabular-nums mt-0.5">
-            Duty Oil: {formatLitres2(dutyOilCalc.litresSold)}
+            {t.dutyOilSalesLine}: {formatLitres2(dutyOilCalc.litresSold)}
           </div>
         </div>
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
-            TOTAL OIL SALES
+            {t.totalOilSales}
           </span>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(combinedOilTotal)}
@@ -434,7 +436,7 @@ export const OilTab: React.FC = () => {
         <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E6E0D6]">
             <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              ITEM TOTALS
+              {t.itemTotals}
             </h2>
           </div>
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -475,16 +477,16 @@ export const OilTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SHIFT ENTRIES
+            {t.shiftEntries}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {state.oilSales.length} item{state.oilSales.length === 1 ? '' : 's'}
+            {state.oilSales.length} {t.entries}
           </span>
         </div>
 
         {state.oilSales.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#7A6B6B]">
-            No packaged oil sales recorded in this shift yet.
+            {t.noOilSalesYet}
           </div>
         ) : (
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -535,7 +537,7 @@ export const OilTab: React.FC = () => {
       {/* Bottom Card: ADD CUSTOM OIL NAME */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          ADD CUSTOM OIL NAME
+          {t.addCustomOilName}
         </h2>
         <form onSubmit={handleAddOilPreset} className="flex gap-2">
           <input

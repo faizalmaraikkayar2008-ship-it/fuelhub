@@ -8,6 +8,7 @@ import {
   Truck,
   Zap,
 } from 'lucide-react';
+import { useFuelHub } from '../context/FuelHubContext';
 import type {
   AccountEntry,
   DistilledWaterEntry,
@@ -30,6 +31,7 @@ import {
   round2,
   toNum,
 } from '../utils/calculations';
+import { getStrings } from '../utils/i18n';
 
 export interface ShiftReportData {
   pumps: PumpReading[];
@@ -77,9 +79,29 @@ const FUEL_SECTIONS: {
 export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
   data,
 }) => {
+  const { state } = useFuelHub();
+  const t = getStrings(state.language);
   const { summary } = data;
   const dutyOilCalc = calculateDutyOil(data.dutyOil);
   const paytmCalc = calculatePaytm(data.paytm);
+
+  const fuelSections = [
+    {
+      ...FUEL_SECTIONS[0],
+      title: t.petrol,
+      totalLabel: t.petrolTotal,
+    },
+    {
+      ...FUEL_SECTIONS[1],
+      title: t.diesel,
+      totalLabel: t.dieselTotal,
+    },
+    {
+      ...FUEL_SECTIONS[2],
+      title: t.powerPetrol,
+      totalLabel: t.powerPetrolTotal,
+    },
+  ];
 
   const combinedOilSales = round2(summary.totalOilSales + summary.dutyOilSales);
   const totalFuelLitres = round2(
@@ -147,61 +169,55 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
     tone: 'maroon' | 'cream' | 'red' | 'white';
   }[] = [
     {
-      label: 'TOTAL FUEL SALES',
+      label: t.totalFuelSales,
       value: formatCurrency2(summary.totalFuelSales),
       sub: formatLitres2(totalFuelLitres),
       tone: 'maroon',
     },
     {
-      label: 'ACCOUNT CREDIT',
+      label: t.accountCreditLine,
       value: formatCurrency2(summary.totalAccountCredit),
-      sub: `${groupedAccounts.length} vehicle${
-        groupedAccounts.length === 1 ? '' : 's'
-      }`,
+      sub: `${groupedAccounts.length}`,
       tone: 'maroon',
     },
     {
-      label: 'OIL & DUTY OIL',
+      label: t.navOilFull,
       value: formatCurrency2(combinedOilSales),
-      sub: `Bottle ${formatCurrency2(summary.totalOilSales)} • Loose ${formatCurrency2(
+      sub: `${formatCurrency2(summary.totalOilSales)} + ${formatCurrency2(
         summary.dutyOilSales
       )}`,
       tone: 'white',
     },
     {
-      label: 'DISTILLED WATER',
+      label: t.navWater,
       value: formatCurrency2(summary.totalWaterSales),
-      sub: `${totalWaterBottles} bottle${totalWaterBottles === 1 ? '' : 's'}`,
+      sub: `${totalWaterBottles}`,
       tone: 'white',
     },
     {
-      label: 'TOTAL EXPENSES',
+      label: t.totalExpenses,
       value: formatCurrency2(summary.totalExpenses),
-      sub: `${data.expenses.length} item${data.expenses.length === 1 ? '' : 's'}`,
+      sub: `${data.expenses.length} ${t.entries}`,
       tone: 'red',
     },
     {
-      label: 'DUTY PAYMENTS',
+      label: t.totalDutyPayments,
       value: formatCurrency2(summary.totalDutyPayments),
-      sub: `${data.dutyPayments.length} transfer${
-        data.dutyPayments.length === 1 ? '' : 's'
-      }`,
+      sub: `${data.dutyPayments.length} ${t.entries}`,
       tone: 'white',
     },
     {
-      label: 'TODAY PAYTM',
+      label: t.todayPaytm,
       value: formatCurrency2(summary.todayPaytm),
-      sub: `Normal ${formatCurrency2(paytmCalc.normalPaytm)} + Extra ${formatCurrency2(
+      sub: `${formatCurrency2(paytmCalc.normalPaytm)} + ${formatCurrency2(
         paytmCalc.extraPaytm
       )}`,
       tone: 'white',
     },
     {
-      label: 'OUTSTANDING',
+      label: t.outstandingLine,
       value: formatCurrency2(summary.totalOutstanding),
-      sub: `${data.outstandingEntries.length} entr${
-        data.outstandingEntries.length === 1 ? 'y' : 'ies'
-      }`,
+      sub: `${data.outstandingEntries.length} ${t.entries}`,
       tone: 'white',
     },
   ];
@@ -272,7 +288,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               <Fuel className="w-4 h-4" />
             </div>
             <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-              Fuel Sales Breakdown
+              {t.fuelSalesBreakdown}
             </h3>
           </div>
           <span className="text-xs font-extrabold text-[#7A6B6B] tabular-nums">
@@ -281,7 +297,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
         </div>
 
         <div className="divide-y divide-[#E6E0D6]">
-          {FUEL_SECTIONS.map((sec) => {
+          {fuelSections.map((sec) => {
             const pumps = data.pumps.filter((p) => p.fuelType === sec.type);
             if (pumps.length === 0) return null;
             const Icon = sec.icon;
@@ -339,7 +355,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="font-extrabold text-[#2A0E0E]">
-                              {sec.title} Pump {p.pumpNumber}
+                              {sec.title} {t.pumpWord} {p.pumpNumber}
                             </span>
                             {isTesting && (
                               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
@@ -377,7 +393,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
         <div className="px-4 py-3.5 bg-gradient-to-br from-[#560B0B] to-[#3B0606] text-white flex items-center justify-between gap-2">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-white/85">
-              Total Fuel Sales
+              {t.totalFuelSales}
             </span>
             <span className="ml-2 text-xs font-bold text-[#A3A8A2] tabular-nums">
               ({formatLitres2(totalFuelLitres)})
@@ -397,11 +413,11 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               <Truck className="w-4 h-4" />
             </div>
             <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-              Account Vehicles Breakdown
+              {t.accountVehiclesBreakdown}
             </h3>
           </div>
           <span className="text-xs font-bold text-[#7A6B6B]">
-            {groupedAccounts.length} vehicle{groupedAccounts.length === 1 ? '' : 's'}
+            {groupedAccounts.length} {t.entries}
           </span>
         </div>
 
@@ -432,7 +448,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
 
         <div className="px-4 py-3 bg-gradient-to-br from-[#560B0B] to-[#3B0606] text-white flex items-center justify-between">
           <span className="text-xs font-extrabold uppercase tracking-wider text-white/85">
-            Total Account Credit
+            {t.totalAccountCredit}
           </span>
           <span className="text-base font-black text-[#EAD2AC] tabular-nums">
             {formatCurrency2(summary.totalAccountCredit)}
@@ -448,7 +464,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               <Package className="w-4 h-4" />
             </div>
             <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-              Oil, Duty Oil &amp; Distilled Water
+              {t.oilDutyWaterCard}
             </h3>
           </div>
         </div>
@@ -484,7 +500,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <div>
                     <span className="font-extrabold text-[#2A0E0E]">
-                      Duty Oil (Loose)
+                      {t.dutyOilSalesLine}
                     </span>
                     <span className="block text-[11px] font-semibold text-[#7A6B6B] tabular-nums">
                       {formatLitres2(dutyOilCalc.litresSold)}
@@ -506,7 +522,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
                 >
                   <div>
                     <span className="font-extrabold text-[#2A0E0E]">
-                      Distilled Water
+                      {t.navWater}
                     </span>
                     <span className="block text-[11px] font-semibold text-[#7A6B6B] tabular-nums">
                       {w.bottles} Bottle{w.bottles === 1 ? '' : 's'} ×{' '}
@@ -540,7 +556,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               <Receipt className="w-4 h-4" />
             </div>
             <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-              Expenses &amp; Duty Payments
+              {t.expensesDutyCard}
             </h3>
           </div>
         </div>
@@ -549,7 +565,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                Expenses
+                {t.navExpenses}
               </span>
               <span className="text-xs font-black text-[#DC2626] tabular-nums">
                 {formatCurrency2(summary.totalExpenses)}
@@ -580,7 +596,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                Duty Payments
+                {t.navDutyPayment}
               </span>
               <span className="text-xs font-black text-[#560B0B] tabular-nums">
                 {formatCurrency2(summary.totalDutyPayments)}
@@ -617,14 +633,14 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <Calculator className="w-4 h-4" />
           </div>
           <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-            Final Sales Calculation
+            {t.finalSalesCalculation}
           </h3>
         </div>
 
         <div className="p-4 space-y-3">
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#2A0E0E]">Fuel Sales</span>
+              <span className="font-semibold text-[#2A0E0E]">{t.fuelSalesLine}</span>
               <span className="font-extrabold text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(summary.totalFuelSales)}
               </span>
@@ -633,7 +649,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#560B0B] font-black mr-1.5">(+)</span>
-                Oil Sales
+                {t.oilSalesLine}
               </span>
               <span className="font-extrabold text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(summary.totalOilSales)}
@@ -643,7 +659,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#560B0B] font-black mr-1.5">(+)</span>
-                Duty Oil Sales
+                {t.dutyOilSalesLine}
               </span>
               <span className="font-extrabold text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(summary.dutyOilSales)}
@@ -653,7 +669,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#560B0B] font-black mr-1.5">(+)</span>
-                Distilled Water Sales
+                {t.waterSalesLine}
               </span>
               <span className="font-extrabold text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(summary.totalWaterSales)}
@@ -663,7 +679,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
 
           <div className="px-3.5 py-3 rounded-[12px] bg-[#EAD2AC]/30 border border-[#560B0B]/20 flex items-center justify-between">
             <span className="text-sm font-black text-[#560B0B]">
-              = Total Gross Sales
+              = {t.totalGrossSales}
             </span>
             <span className="text-base font-black text-[#560B0B] tabular-nums">
               {formatCurrency2(summary.totalGrossSales)}
@@ -674,7 +690,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
-                Account Credit
+                {t.accountCreditLine}
               </span>
               <span className="font-extrabold text-[#DC2626] tabular-nums">
                 {formatCurrency2(summary.totalAccountCredit)}
@@ -685,10 +701,10 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
               <div>
                 <span className="font-semibold text-[#2A0E0E]">
                   <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
-                  Today Paytm
+                  {t.todayPaytmLine}
                 </span>
                 <span className="block text-[11px] text-[#7A6B6B] pl-5 tabular-nums">
-                  Normal {formatCurrency2(paytmCalc.normalPaytm)} + Extra{' '}
+                  {t.normalPaytm} {formatCurrency2(paytmCalc.normalPaytm)} + {t.extraPaytm}{' '}
                   {formatCurrency2(paytmCalc.extraPaytm)}
                 </span>
               </div>
@@ -700,7 +716,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
-                Total Expenses
+                {t.totalExpensesLine}
               </span>
               <span className="font-extrabold text-[#DC2626] tabular-nums">
                 {formatCurrency2(summary.totalExpenses)}
@@ -710,7 +726,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[#2A0E0E]">
                 <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
-                Duty Payments
+                {t.dutyPaymentsLine}
               </span>
               <span className="font-extrabold text-[#DC2626] tabular-nums">
                 {formatCurrency2(summary.totalDutyPayments)}
@@ -720,7 +736,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
 
           <div className="px-3.5 py-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between">
             <span className="text-sm font-black text-[#2A0E0E]">
-              = Net Sales
+              = {t.netSales}
             </span>
             <span className="text-base font-black text-[#2A0E0E] tabular-nums">
               {formatCurrency2(summary.netSales)}
@@ -730,7 +746,7 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           <div className="flex items-center justify-between text-sm px-1">
             <span className="font-semibold text-[#2A0E0E]">
               <span className="text-[#DC2626] font-black mr-1.5">(-)</span>
-              Outstanding
+              {t.outstandingLine}
             </span>
             <span className="font-extrabold text-[#DC2626] tabular-nums">
               {formatCurrency2(summary.totalOutstanding)}
@@ -740,10 +756,10 @@ export const ShiftReportBreakdown: React.FC<{ data: ShiftReportData }> = ({
           <div className="rounded-[16px] bg-gradient-to-br from-[#560B0B] to-[#3B0606] border border-[#EAD2AC]/40 text-white p-4 shadow-md shadow-[#560B0B]/25 flex items-center justify-between gap-2">
             <div>
               <div className="text-sm font-black tracking-wide text-[#EAD2AC]">
-                = FINAL NET SALES
+                = {t.finalNetSales}
               </div>
               <div className="text-xs text-[#A3A8A2] font-medium mt-0.5">
-                Expected Cash in Hand
+                {t.expectedCashInHand}
               </div>
             </div>
             <div className="text-2xl font-black text-[#EAD2AC] tabular-nums">

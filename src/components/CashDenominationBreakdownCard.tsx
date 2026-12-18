@@ -6,8 +6,10 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { useFuelHub } from '../context/FuelHubContext';
 import type { Denominations, ShiftSummarySnapshot } from '../types/fuelHub';
 import { formatCurrency2, toNonNegInt, toNum } from '../utils/calculations';
+import { getStrings } from '../utils/i18n';
 
 const DENOM_ROWS: {
   key: keyof Denominations;
@@ -39,6 +41,8 @@ export const CashDenominationBreakdownCard: React.FC<
   hasSavedDenomination = true,
   onEditDenomination,
 }) => {
+  const { state } = useFuelHub();
+  const t = getStrings(state.language);
   const isExact = Math.abs(summary.difference) < 0.01;
   const isExcess = summary.difference > 0.01;
 
@@ -50,7 +54,7 @@ export const CashDenominationBreakdownCard: React.FC<
             <Banknote className="w-4 h-4" />
           </div>
           <h3 className="text-sm sm:text-base font-black text-[#2A0E0E]">
-            Saved Cash Denomination
+            {t.savedCashDenomination}
           </h3>
         </div>
 
@@ -61,7 +65,7 @@ export const CashDenominationBreakdownCard: React.FC<
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#560B0B] cursor-pointer shrink-0"
           >
             <Pencil className="w-3.5 h-3.5" />
-            {hasSavedDenomination ? 'Edit Cash' : 'Enter Cash'}
+            {t.edit}
           </button>
         )}
       </div>
@@ -102,10 +106,10 @@ export const CashDenominationBreakdownCard: React.FC<
                     <span
                       className={`text-xs font-extrabold px-2.5 py-1 rounded-lg ${row.badgeColor}`}
                     >
-                      {row.label}
+                      {row.key === 'coins' ? t.coins : row.label}
                     </span>
                     <span className="font-bold text-[#2A0E0E]">
-                      {row.multiplier !== null ? `× ${count}` : 'Total'}
+                      {row.multiplier !== null ? `× ${count}` : t.total}
                     </span>
                   </div>
                   <span className="font-black text-[#2A0E0E]">
@@ -120,7 +124,7 @@ export const CashDenominationBreakdownCard: React.FC<
         {/* Total Cash in Hand */}
         <div className="flex items-center justify-between px-4 py-3 rounded-[12px] bg-gradient-to-br from-[#560B0B] to-[#3B0606] border border-[#EAD2AC]/30 text-white">
           <span className="text-xs font-extrabold uppercase tracking-wider text-white/85">
-            Total Cash in Hand
+            {t.totalCashInHand}
           </span>
           <span className="text-xl font-black text-[#EAD2AC] tabular-nums">
             {formatCurrency2(summary.totalCashInHand)}
@@ -147,7 +151,7 @@ export const CashDenominationBreakdownCard: React.FC<
             )}
             <div>
               <div className="text-xs font-black uppercase tracking-wider">
-                {isExact ? 'Cash Tally Exact' : isExcess ? 'Excess' : 'Shortage'}
+                {isExact ? t.cashTallyExact : isExcess ? t.excess : t.shortage}
               </div>
               <div className="text-xs opacity-85 tabular-nums">
                 Cash ({formatCurrency2(summary.totalCashInHand)}) − Final Net (

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
+import { getStrings } from '../utils/i18n';
 
 interface FuelBubble {
   x: number;
@@ -26,7 +27,8 @@ interface NozzleSpark {
 }
 
 export const StartShiftScreen: React.FC = () => {
-  const { startShift } = useFuelHub();
+  const { state, startShift } = useFuelHub();
+  const t = getStrings(state.language);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -441,7 +443,7 @@ export const StartShiftScreen: React.FC = () => {
           onClick={startShift}
           className="mt-3 w-full max-w-xs py-4 px-6 rounded-2xl bg-gradient-to-r from-[#EAD2AC] via-[#F2DFBE] to-[#EAD2AC] hover:brightness-105 active:scale-[0.985] text-[#560B0B] font-black text-lg tracking-wide border border-white/40 shadow-[0_12px_32px_rgba(0,0,0,0.35),0_0_24px_rgba(234,210,172,0.3)] transition-all flex items-center justify-center gap-3 cursor-pointer"
         >
-          <span>Start Shift</span>
+          <span>{t.startShift}</span>
           <span className="w-7 h-7 rounded-full bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shadow-sm">
             <ArrowRight className="w-4 h-4 stroke-[2.8]" />
           </span>

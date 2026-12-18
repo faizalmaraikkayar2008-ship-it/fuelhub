@@ -1,26 +1,28 @@
 import React from 'react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import { calculatePaytm, formatCurrency2 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const PaytmTab: React.FC = () => {
   const { state, updatePaytm } = useFuelHub();
+  const t = getStrings(state.language);
   const paytmCalc = calculatePaytm(state.paytm);
 
   return (
     <div className="space-y-4">
       <div className="px-0.5">
         <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          Paytm
+          {t.navPaytm}
         </h1>
         <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          Night Paytm − Yesterday Paytm = Normal + Extra = Today Paytm
+          {t.paytmSubtitle}
         </p>
       </div>
 
       {/* Top Card: PAYTM CALCULATOR */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          PAYTM CALCULATOR
+          {t.paytmCalculator}
         </h2>
 
         <div className="space-y-3">
@@ -29,7 +31,7 @@ export const PaytmTab: React.FC = () => {
               htmlFor="paytm-night"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              1. NIGHT PAYTM (₹)
+              1. {t.nightPaytm} (₹)
             </label>
             <input
               id="paytm-night"
@@ -48,7 +50,7 @@ export const PaytmTab: React.FC = () => {
               htmlFor="paytm-yesterday"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              2. YESTERDAY PAYTM (₹)
+              2. {t.yesterdayPaytm} (₹)
             </label>
             <input
               id="paytm-yesterday"
@@ -64,7 +66,7 @@ export const PaytmTab: React.FC = () => {
 
           <div className="flex items-center justify-between px-3.5 py-2.5 rounded-[12px] bg-[#EAD2AC]/30 border border-[#560B0B]/20">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]">
-              3. NORMAL PAYTM (NIGHT − YESTERDAY)
+              3. {t.normalPaytmFormula}
             </span>
             <span className="text-base font-black text-[#560B0B] tabular-nums">
               {formatCurrency2(paytmCalc.normalPaytm)}
@@ -76,7 +78,7 @@ export const PaytmTab: React.FC = () => {
               htmlFor="paytm-extra"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              4. + ADD EXTRA PAYTM (₹)
+              4. (+) {t.extraPaytm} (₹)
             </label>
             <input
               id="paytm-extra"
@@ -96,7 +98,7 @@ export const PaytmTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-[#EAD2AC] rounded-[16px] p-4 border border-[#560B0B]/20 shadow-sm text-[#560B0B]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]/80 block">
-            NORMAL PAYTM
+            {t.normalPaytm}
           </span>
           <div className="text-2xl font-black tabular-nums mt-1">
             {formatCurrency2(paytmCalc.normalPaytm)}
@@ -105,7 +107,7 @@ export const PaytmTab: React.FC = () => {
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
-            TODAY PAYTM
+            {t.todayPaytm}
           </span>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(paytmCalc.todayPaytm)}
@@ -117,36 +119,36 @@ export const PaytmTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6]">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            CALCULATION BREAKDOWN
+            {t.calculationBreakdown}
           </h2>
         </div>
         <div className="divide-y divide-[#E6E0D6]/70 text-sm">
           <div className="px-4 py-2.5 flex items-center justify-between">
-            <span className="font-semibold text-[#2A0E0E]">Night Paytm</span>
+            <span className="font-semibold text-[#2A0E0E]">{t.nightPaytm}</span>
             <span className="font-extrabold text-[#2A0E0E] tabular-nums">
               {formatCurrency2(paytmCalc.nightPaytm)}
             </span>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between">
-            <span className="font-semibold text-[#2A0E0E]">(−) Yesterday Paytm</span>
+            <span className="font-semibold text-[#2A0E0E]">(−) {t.yesterdayPaytm}</span>
             <span className="font-extrabold text-[#DC2626] tabular-nums">
               {formatCurrency2(paytmCalc.yesterdayPaytm)}
             </span>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between bg-[#F4F1EC]/70">
-            <span className="font-extrabold text-[#2A0E0E]">= Normal Paytm</span>
+            <span className="font-extrabold text-[#2A0E0E]">= {t.normalPaytm}</span>
             <span className="font-black text-[#2A0E0E] tabular-nums">
               {formatCurrency2(paytmCalc.normalPaytm)}
             </span>
           </div>
           <div className="px-4 py-2.5 flex items-center justify-between">
-            <span className="font-semibold text-[#2A0E0E]">(+) Extra Paytm</span>
+            <span className="font-semibold text-[#2A0E0E]">(+) {t.extraPaytm}</span>
             <span className="font-extrabold text-[#560B0B] tabular-nums">
               {formatCurrency2(paytmCalc.extraPaytm)}
             </span>
           </div>
           <div className="px-4 py-3 flex items-center justify-between bg-[#560B0B] text-[#EAD2AC]">
-            <span className="font-black">= Today Paytm</span>
+            <span className="font-black">= {t.todayPaytm}</span>
             <span className="text-base font-black tabular-nums">
               {formatCurrency2(paytmCalc.todayPaytm)}
             </span>

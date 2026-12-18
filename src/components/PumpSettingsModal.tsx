@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Minus, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 import type { PumpCounts } from '../types/fuelHub';
+import { getStrings } from '../utils/i18n';
 
 interface PumpSettingsModalProps {
   isOpen: boolean;
@@ -19,7 +20,34 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
   onClose,
 }) => {
   const { state, updatePumpCounts } = useFuelHub();
+  const t = getStrings(state.language);
   const [counts, setCounts] = useState<PumpCounts>(state.pumpCounts);
+
+  const fuelRows: {
+    key: keyof PumpCounts;
+    shortLabel: string;
+    label: string;
+    badgeClass: string;
+  }[] = [
+    {
+      key: 'petrol',
+      shortLabel: t.petrol,
+      label: `${t.petrol} ${t.pumpWord}`,
+      badgeClass: 'bg-[#560B0B] text-[#EAD2AC]',
+    },
+    {
+      key: 'diesel',
+      shortLabel: t.diesel,
+      label: `${t.diesel} ${t.pumpWord}`,
+      badgeClass: 'bg-[#EAD2AC] text-[#560B0B]',
+    },
+    {
+      key: 'powerPetrol',
+      shortLabel: t.powerPetrol,
+      label: `${t.powerPetrol} ${t.pumpWord}`,
+      badgeClass: 'bg-[#A3A8A2]/25 text-[#2A0E0E]',
+    },
+  ];
 
   useEffect(() => {
     if (isOpen) {
@@ -56,7 +84,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-[#2A0E0E]">
-                Pump Count Settings
+                {t.pumpCountSettings}
               </h3>
               <p className="text-xs text-[#7A6B6B]">
                 Customize active nozzles (default 4 each)
@@ -74,7 +102,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
         </div>
 
         <div className="p-5 space-y-3.5">
-          {FUEL_ROWS.map(({ key, label, badgeClass }) => (
+          {fuelRows.map(({ key, shortLabel, label, badgeClass }) => (
             <div
               key={key}
               className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]"
@@ -83,7 +111,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                 <span
                   className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1 ${badgeClass}`}
                 >
-                  {label.replace(' Pumps', '')}
+                  {shortLabel}
                 </span>
                 <div className="font-bold text-[#2A0E0E] text-sm">{label}</div>
               </div>
@@ -119,14 +147,14 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
             onClick={onClose}
             className="flex-1 py-3 px-4 rounded-xl border border-[#E6E0D6] bg-white font-bold text-sm text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="button"
             onClick={handleSave}
             className="flex-1 py-3 px-4 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] font-bold text-sm text-[#EAD2AC] shadow-md shadow-[#560B0B]/20 cursor-pointer"
           >
-            Save Counts
+            {t.save}
           </button>
         </div>
       </div>

@@ -1,7 +1,9 @@
 import type {
+  AppLanguage,
   AppState,
   CompletedShiftRecord,
   Denominations,
+  DisplayMode,
   DutyOilReading,
   DutyPaymentRecipient,
   FuelPrices,
@@ -110,6 +112,8 @@ export function createInitialState(): AppState {
   return {
     isShiftActive: false,
     shiftStartedAt: null,
+    language: 'en',
+    displayMode: 'auto',
     pumpCounts: { ...DEFAULT_PUMP_COUNTS },
     fuelPrices: { ...DEFAULT_FUEL_PRICES },
     pumps: reconcilePumpsWithCounts([], DEFAULT_PUMP_COUNTS, DEFAULT_FUEL_PRICES),
@@ -190,9 +194,17 @@ export function loadAppState(): AppState {
       ? parsed.savedOilNames
       : [...DEFAULT_OIL_NAMES];
 
+    const language: AppLanguage = parsed.language === 'ta' ? 'ta' : 'en';
+    const displayMode: DisplayMode =
+      parsed.displayMode === 'day' || parsed.displayMode === 'night'
+        ? parsed.displayMode
+        : 'auto';
+
     return {
       isShiftActive: Boolean(parsed.isShiftActive),
       shiftStartedAt: parsed.shiftStartedAt ?? null,
+      language,
+      displayMode,
       pumpCounts,
       fuelPrices,
       pumps: reconcilePumpsWithCounts(rawPumps, pumpCounts, fuelPrices),

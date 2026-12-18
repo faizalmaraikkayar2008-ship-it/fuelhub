@@ -4,16 +4,19 @@ import {
   History,
   Menu,
   MoreVertical,
+  Settings,
   SlidersHorizontal,
   Tag,
 } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
+import { getStrings } from '../utils/i18n';
 
 interface HeaderProps {
   onOpenMenu: () => void;
   onOpenHistory: () => void;
   onOpenFuelPrice: () => void;
   onOpenPumpSettings: () => void;
+  onOpenSettings: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,8 +24,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenHistory,
   onOpenFuelPrice,
   onOpenPumpSettings,
+  onOpenSettings,
 }) => {
-  const { state } = useFuelHub();
+  const { state, resolvedTheme } = useFuelHub();
+  const t = getStrings(state.language);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -100,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="absolute right-0 top-full mt-2 w-72 bg-white text-[#2A0E0E] rounded-[16px] border border-[#E6E0D6] shadow-xl shadow-black/20 p-2 z-50 space-y-1.5"
             >
               <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B] border-b border-[#E6E0D6]">
-                Quick Actions &amp; Settings
+                {t.quickActions}
               </div>
 
               <button
@@ -118,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
-                      Fuel Price
+                      {t.fuelPrice}
                     </div>
                     <div className="text-[11px] text-[#7A6B6B] tabular-nums">
                       P: {state.fuelPrices.petrol || '—'} • D:{' '}
@@ -145,14 +150,12 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
-                      Shift History
+                      {t.shiftHistory}
                     </div>
                     <div className="text-[11px] text-[#7A6B6B]">
                       {state.shiftHistory.length === 0
-                        ? 'No completed shifts yet'
-                        : `${state.shiftHistory.length} completed shift${
-                            state.shiftHistory.length === 1 ? '' : 's'
-                          }`}
+                        ? t.noCompletedShifts
+                        : t.completedShiftsCount(state.shiftHistory.length)}
                     </div>
                   </div>
                 </div>
@@ -174,12 +177,38 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
-                      Pump Count Settings
+                      {t.pumpCountSettings}
                     </div>
                     <div className="text-[11px] text-[#7A6B6B] tabular-nums">
                       P: {state.pumpCounts.petrol} • D:{' '}
                       {state.pumpCounts.diesel} • PP:{' '}
                       {state.pumpCounts.powerPetrol}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A3A8A2] group-hover:text-[#560B0B]" />
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsDropdownOpen(false);
+                  onOpenSettings();
+                }}
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
+                    <Settings className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-[#2A0E0E] text-sm">
+                      {t.settings}
+                    </div>
+                    <div className="text-[11px] text-[#7A6B6B]">
+                      {state.language === 'ta' ? 'தமிழ்' : 'English'} •{' '}
+                      {resolvedTheme === 'day' ? t.dayModeLabel : t.nightModeLabel}
                     </div>
                   </div>
                 </div>

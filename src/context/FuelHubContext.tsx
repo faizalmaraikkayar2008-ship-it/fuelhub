@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   AccountEntry,
+  AppLanguage,
   AppState,
   CompletedShiftRecord,
   Denominations,
+  DisplayMode,
   DistilledWaterEntry,
   DutyOilReading,
   DutyPaymentEntry,
@@ -32,6 +34,9 @@ import {
 interface FuelHubContextValue {
   state: AppState;
   summary: ShiftSummarySnapshot;
+  resolvedTheme: 'day' | 'night';
+  setLanguage: (language: AppLanguage) => void;
+  setDisplayMode: (mode: DisplayMode) => void;
   startShift: () => void;
   updatePumpReading: (
     id: string,
@@ -83,12 +88,47 @@ interface FuelHubContextValue {
 
 const FuelHubContext = createContext<FuelHubContextValue | null>(null);
 
+export function resolveDisplayTheme(mode: DisplayMode, now = new Date()): 'day' | 'night' {
+  if (mode === 'day') return 'day';
+  if (mode === 'night') return 'night';
+  const hour = now.getHours();
+  return hour >= 6 && hour < 18 ? 'day' : 'night';
+}
+
 export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => loadAppState());
+  const [clockTick, setClockTick] = useState(() => Date.now());
 
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  useEffect(() => {
+    if (state.displayMode !== 'auto') return;
+    const timer = window.setInterval(() => {
+      setClockTick(Date.now());
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [state.displayMode]);
+
+  const resolvedTheme = useMemo(
+    () => resolveDisplayTheme(state.displayMode, new Date(clockTick)),
+    [state.displayMode, clockTick]
+  );
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', resolvedTheme);
+    }
+  }, [resolvedTheme]);
+
+  const setLanguage = useCallback((language: AppLanguage) => {
+    setState((prev) => ({ ...prev, language }));
+  }, []);
+
+  const setDisplayMode = useCallback((displayMode: DisplayMode) => {
+    setState((prev) => ({ ...prev, displayMode }));
+  }, []);
 
   const summary = useMemo(() => calculateShiftSummary(state), [state]);
 
@@ -603,6 +643,9 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const value: FuelHubContextValue = {
     state,
     summary,
+    resolvedTheme,
+    setLanguage,
+    setDisplayMode,
     startShift,
     updatePumpReading,
     togglePumpTesting,

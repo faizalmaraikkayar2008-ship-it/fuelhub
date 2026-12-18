@@ -1,33 +1,38 @@
 import React from 'react';
 import { CheckCircle2, Droplet, Fuel, Smartphone, Truck } from 'lucide-react';
+import { useFuelHub } from '../context/FuelHubContext';
 import type { ActiveTab } from '../types/fuelHub';
+import { getStrings } from '../utils/i18n';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
 }
 
-const NAV_ITEMS: {
-  id: ActiveTab;
-  label: string;
-  ariaLabel: string;
-  icon: React.FC<{ className?: string }>;
-}[] = [
-  { id: 'home', label: 'Home', ariaLabel: 'Home (Pump Reading)', icon: Fuel },
-  { id: 'accounts', label: 'Accounts', ariaLabel: 'Accounts', icon: Truck },
-  { id: 'oil', label: 'Oil', ariaLabel: 'Oil', icon: Droplet },
-  { id: 'paytm', label: 'Paytm', ariaLabel: 'Paytm', icon: Smartphone },
-  { id: 'settle', label: 'Settle', ariaLabel: 'Settle', icon: CheckCircle2 },
-];
-
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
+  const { state } = useFuelHub();
+  const t = getStrings(state.language);
+
+  const navItems: {
+    id: ActiveTab;
+    label: string;
+    ariaLabel: string;
+    icon: React.FC<{ className?: string }>;
+  }[] = [
+    { id: 'home', label: t.navHome, ariaLabel: t.navHomeFull, icon: Fuel },
+    { id: 'accounts', label: t.navAccounts, ariaLabel: t.navAccounts, icon: Truck },
+    { id: 'oil', label: t.navOil, ariaLabel: t.navOil, icon: Droplet },
+    { id: 'paytm', label: t.navPaytm, ariaLabel: t.navPaytm, icon: Smartphone },
+    { id: 'settle', label: t.navSettle, ariaLabel: t.navSettle, icon: CheckCircle2 },
+  ];
+
   return (
     <nav
       aria-label="Primary Navigation"
       className="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E0D6] shadow-[0_-4px_20px_rgba(86,11,11,0.08)] safe-pb"
     >
       <div className="max-w-3xl mx-auto grid grid-cols-5">
-        {NAV_ITEMS.map(({ id, label, ariaLabel, icon: Icon }) => {
+        {navItems.map(({ id, label, ariaLabel, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
             <button
@@ -54,7 +59,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
               </div>
               <span
-                className={`text-[11px] mt-0.5 leading-tight text-center tracking-tight ${
+                className={`text-[10px] sm:text-[11px] mt-0.5 leading-tight text-center tracking-tight ${
                   isActive ? 'font-black text-[#560B0B]' : 'font-semibold'
                 }`}
               >

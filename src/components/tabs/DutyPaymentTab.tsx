@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { DutyPaymentEntry, DutyPaymentRecipient } from '../../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const DutyPaymentTab: React.FC = () => {
   const {
@@ -15,6 +16,7 @@ export const DutyPaymentTab: React.FC = () => {
     updateDutyPayment,
     deleteDutyPayment,
   } = useFuelHub();
+  const t = getStrings(state.language);
 
   const [newRecipient, setNewRecipient] = useState('');
   const [selectedRecipientId, setSelectedRecipientId] = useState(
@@ -120,10 +122,10 @@ export const DutyPaymentTab: React.FC = () => {
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-            Duty Payment
+            {t.navDutyPayment}
           </h1>
           <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-            Cash &amp; UPI handovers during shift
+            {t.dutyPaymentSubtitle}
           </p>
         </div>
 
@@ -138,7 +140,7 @@ export const DutyPaymentTab: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            Manage
+            {t.manage}
           </button>
         )}
       </div>
@@ -147,7 +149,7 @@ export const DutyPaymentTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingPaymentId ? 'EDIT DUTY PAYMENT' : 'ADD DUTY PAYMENT'}
+            {editingPaymentId ? t.editDutyPayment : t.addDutyPayment}
           </h2>
           {editingPaymentId && (
             <button
@@ -158,7 +160,7 @@ export const DutyPaymentTab: React.FC = () => {
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
             >
-              Cancel Edit
+              {t.cancelEdit}
             </button>
           )}
         </div>
@@ -205,8 +207,8 @@ export const DutyPaymentTab: React.FC = () => {
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
               {selectedRecipient
-                ? `AMOUNT FOR ${selectedRecipient.name.toUpperCase()} (₹)`
-                : 'AMOUNT (₹)'}
+                ? t.amountFor(selectedRecipient.name)
+                : `${t.amount} (₹)`}
             </label>
             <input
               id="duty-payment-amount"
@@ -228,7 +230,7 @@ export const DutyPaymentTab: React.FC = () => {
             disabled={!selectedRecipientId && !editingPaymentId}
             className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] disabled:opacity-45 text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
           >
-            {editingPaymentId ? 'Update Payment' : 'Add Payment'}
+            {editingPaymentId ? t.updatePayment : t.addPayment}
           </button>
         </form>
       </section>
@@ -237,7 +239,7 @@ export const DutyPaymentTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
-            ENTRIES
+            {t.entries}
           </span>
           <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {state.dutyPayments.length}
@@ -246,7 +248,7 @@ export const DutyPaymentTab: React.FC = () => {
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
-            TOTAL DUTY PAYMENTS
+            {t.totalDutyPayments}
           </span>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(summary.totalDutyPayments)}
@@ -259,7 +261,7 @@ export const DutyPaymentTab: React.FC = () => {
         <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E6E0D6]">
             <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              RECIPIENT TOTALS
+              {t.recipientTotals}
             </h2>
           </div>
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -282,16 +284,16 @@ export const DutyPaymentTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SHIFT ENTRIES
+            {t.shiftEntries}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {state.dutyPayments.length} transfer{state.dutyPayments.length === 1 ? '' : 's'}
+            {state.dutyPayments.length} {t.entries}
           </span>
         </div>
 
         {state.dutyPayments.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#7A6B6B]">
-            No duty payments recorded in this shift yet.
+            {t.noDutyPaymentsYet}
           </div>
         ) : (
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -345,12 +347,12 @@ export const DutyPaymentTab: React.FC = () => {
       {/* Bottom Card: ADD CUSTOM RECIPIENT */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          ADD CUSTOM RECIPIENT
+          {t.addCustomRecipient}
         </h2>
         <form onSubmit={handleAddRecipient} className="flex gap-2">
           <input
             type="text"
-            placeholder="New recipient name"
+            placeholder={t.newRecipientPlaceholder}
             value={newRecipient}
             onChange={(e) => setNewRecipient(e.target.value)}
             className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
@@ -360,7 +362,7 @@ export const DutyPaymentTab: React.FC = () => {
             className="px-4 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add Recipient
+            {t.addRecipient}
           </button>
         </form>
       </section>
@@ -377,7 +379,7 @@ export const DutyPaymentTab: React.FC = () => {
             <div className="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-[#2A0E0E]">
-                  Manage Recipients
+                  {t.manageRecipients}
                 </h3>
                 <p className="text-xs text-[#7A6B6B]">
                   Edit or safely remove saved payment names
@@ -451,14 +453,14 @@ export const DutyPaymentTab: React.FC = () => {
                           type="submit"
                           className="px-3 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] text-xs font-bold cursor-pointer"
                         >
-                          Save
+                          {t.save}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingId(null)}
                           className="px-2.5 py-1.5 rounded-xl bg-[#E6E0D6] text-[#2A0E0E] text-xs font-bold cursor-pointer"
                         >
-                          Cancel
+                          {t.cancel}
                         </button>
                       </form>
                     ) : (

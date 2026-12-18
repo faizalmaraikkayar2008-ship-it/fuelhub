@@ -15,6 +15,7 @@ import { OilTab } from './components/tabs/OilTab';
 import { OutstandingTab } from './components/tabs/OutstandingTab';
 import { PaytmTab } from './components/tabs/PaytmTab';
 import { SettleTab } from './components/tabs/SettleTab';
+import { SettingsTab } from './components/tabs/SettingsTab';
 import { WaterTab } from './components/tabs/WaterTab';
 import { FuelHubProvider, useFuelHub } from './context/FuelHubContext';
 import type { ActiveTab } from './types/fuelHub';
@@ -53,6 +54,7 @@ const FuelHubShell: React.FC = () => {
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenFuelPrice={() => setActiveTab('fuelPrice')}
         onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
+        onOpenSettings={() => setActiveTab('settings')}
       />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
@@ -66,6 +68,7 @@ const FuelHubShell: React.FC = () => {
         {activeTab === 'outstanding' && <OutstandingTab />}
         {activeTab === 'expenses' && <ExpensesTab />}
         {activeTab === 'denomination' && <DenominationTab />}
+        {activeTab === 'settings' && <SettingsTab />}
         {activeTab === 'settle' && (
           <SettleTab
             suppressPrint={isHistoryOpen}

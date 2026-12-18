@@ -8,6 +8,7 @@ import {
   formatLitres2,
   toNum,
 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 type FuelFilter = 'all' | FuelType;
 
@@ -56,7 +57,36 @@ export const HomeTab: React.FC = () => {
     togglePumpTesting,
     applyPriceToFuelType,
   } = useFuelHub();
+  const t = getStrings(state.language);
   const [filter, setFilter] = useState<FuelFilter>('all');
+
+  const fuelMeta: Record<
+    FuelType,
+    {
+      sectionTitle: string;
+      cardTitle: string;
+      dotColor: string;
+      badgeBg: string;
+      badgeText: string;
+      icon: React.FC<{ className?: string }>;
+    }
+  > = {
+    petrol: {
+      ...FUEL_META.petrol,
+      sectionTitle: t.petrol,
+      cardTitle: t.petrol,
+    },
+    diesel: {
+      ...FUEL_META.diesel,
+      sectionTitle: t.diesel,
+      cardTitle: t.diesel,
+    },
+    powerPetrol: {
+      ...FUEL_META.powerPetrol,
+      sectionTitle: t.powerPetrol,
+      cardTitle: t.powerPetrol,
+    },
+  };
 
   const fuelOrder: FuelType[] = ['petrol', 'diesel', 'powerPetrol'];
   const visibleFuels = filter === 'all' ? fuelOrder : [filter];
@@ -72,7 +102,7 @@ export const HomeTab: React.FC = () => {
   };
 
   const renderPumpCard = (pump: PumpReading) => {
-    const meta = FUEL_META[pump.fuelType];
+    const meta = fuelMeta[pump.fuelType];
     const isTesting = Boolean(pump.testingDeduction);
     const calc = calculateMeterSale(
       pump.openingMeter,
@@ -92,7 +122,7 @@ export const HomeTab: React.FC = () => {
           <div className="flex items-center gap-2 min-w-0">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${meta.dotColor}`} />
             <h3 className="text-[15px] font-extrabold text-[#2A0E0E] truncate">
-              {meta.cardTitle} Pump {pump.pumpNumber}
+              {meta.cardTitle} {t.pumpWord} {pump.pumpNumber}
             </h3>
           </div>
 
@@ -100,7 +130,7 @@ export const HomeTab: React.FC = () => {
             {calc.hasInvalidMeter && (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626] border border-red-200">
                 <AlertTriangle className="w-3 h-3" />
-                Closing &lt; Open
+                {t.closingLessOpen}
               </span>
             )}
             <span className="text-base font-black text-[#560B0B] tabular-nums">
@@ -116,7 +146,7 @@ export const HomeTab: React.FC = () => {
               htmlFor={`${pump.id}-open`}
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              OPENING METER
+              {t.openingMeter}
             </label>
             <input
               id={`${pump.id}-open`}
@@ -137,7 +167,7 @@ export const HomeTab: React.FC = () => {
               htmlFor={`${pump.id}-close`}
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              CLOSING METER
+              {t.closingMeter}
             </label>
             <input
               id={`${pump.id}-close`}
@@ -162,7 +192,7 @@ export const HomeTab: React.FC = () => {
               htmlFor={`${pump.id}-price`}
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              PRICE / L
+              {t.pricePerL}
             </label>
             <input
               id={`${pump.id}-price`}
@@ -180,7 +210,7 @@ export const HomeTab: React.FC = () => {
 
           <div>
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
-              LITRES SOLD
+              {t.litresSold}
             </span>
             <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
               <span className="text-sm font-black text-[#560B0B] tabular-nums leading-tight">
@@ -212,11 +242,13 @@ export const HomeTab: React.FC = () => {
                 isTesting ? 'accent-[#EAD2AC]' : 'accent-[#560B0B]'
               }`}
             />
-            <span>Testing (-5 L)</span>
+            <span>{t.testingMinus5}</span>
           </span>
           {isTesting && (
             <span className="text-[11px] font-extrabold text-[#EAD2AC] tabular-nums">
-              {calc.isComplete ? `Raw ${formatLitres2(calc.rawLitres)} − 5 L` : '5 L deducted'}
+              {calc.isComplete
+                ? `${formatLitres2(calc.rawLitres)} − 5 L`
+                : '− 5 L'}
             </span>
           )}
         </label>
@@ -234,7 +266,7 @@ export const HomeTab: React.FC = () => {
         <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
-              PETROL TOTAL
+              {t.petrolTotal}
             </span>
             <span className="w-2.5 h-2.5 rounded-full bg-[#560B0B] shrink-0" />
           </div>
@@ -249,7 +281,7 @@ export const HomeTab: React.FC = () => {
         <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
-              DIESEL TOTAL
+              {t.dieselTotal}
             </span>
             <span className="w-2.5 h-2.5 rounded-full bg-[#EAD2AC] ring-1 ring-[#560B0B]/30 shrink-0" />
           </div>
@@ -264,7 +296,7 @@ export const HomeTab: React.FC = () => {
         <div className="bg-white rounded-[16px] p-4 border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="flex items-center justify-between gap-1 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
-              POWER PETROL TOTAL
+              {t.powerPetrolTotal}
             </span>
             <span className="w-2.5 h-2.5 rounded-full bg-[#A3A8A2] shrink-0" />
           </div>
@@ -279,7 +311,7 @@ export const HomeTab: React.FC = () => {
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <div className="flex items-center justify-between gap-1 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/85">
-              TOTAL FUEL SALES
+              {t.totalFuelSales}
             </span>
             <Flame className="w-4 h-4 text-[#EAD2AC] shrink-0" />
           </div>
@@ -296,10 +328,10 @@ export const HomeTab: React.FC = () => {
       <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
         {(
           [
-            { id: 'all', label: 'All Pumps' },
-            { id: 'petrol', label: `Petrol (${state.pumpCounts.petrol})` },
-            { id: 'diesel', label: `Diesel (${state.pumpCounts.diesel})` },
-            { id: 'powerPetrol', label: `Power (${state.pumpCounts.powerPetrol})` },
+            { id: 'all', label: t.allPumps },
+            { id: 'petrol', label: `${t.petrol} (${state.pumpCounts.petrol})` },
+            { id: 'diesel', label: `${t.diesel} (${state.pumpCounts.diesel})` },
+            { id: 'powerPetrol', label: `${t.powerPetrol} (${state.pumpCounts.powerPetrol})` },
           ] as { id: FuelFilter; label: string }[]
         ).map((item) => {
           const active = filter === item.id;
@@ -324,7 +356,7 @@ export const HomeTab: React.FC = () => {
       <div className="space-y-6">
         {visibleFuels.map((fuelType) => {
           const pumps = state.pumps.filter((p) => p.fuelType === fuelType);
-          const meta = FUEL_META[fuelType];
+          const meta = fuelMeta[fuelType];
           const Icon = meta.icon;
           const totals = getSectionTotals(fuelType);
           const firstPrice = pumps.find((p) => p.pricePerLitre.trim() !== '')?.pricePerLitre;
@@ -347,8 +379,7 @@ export const HomeTab: React.FC = () => {
                       {meta.sectionTitle}
                     </h2>
                     <p className="text-[11px] font-bold text-[#7A6B6B] tabular-nums">
-                      {pumps.length} pump{pumps.length === 1 ? '' : 's'} •{' '}
-                      {formatLitres2(totals.litres)}
+                      {pumps.length} {t.pumpWord} • {formatLitres2(totals.litres)}
                     </p>
                   </div>
                 </div>
@@ -360,7 +391,7 @@ export const HomeTab: React.FC = () => {
                       onClick={() => applyPriceToFuelType(fuelType, firstPrice)}
                       className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] hover:bg-[#3B0606] transition-all cursor-pointer"
                     >
-                      Apply ₹{firstPrice} to all
+                      {t.applyToAll(firstPrice)}
                     </button>
                   )}
                   <span className="text-sm font-black text-[#560B0B] tabular-nums bg-white px-3 py-1.5 rounded-xl border border-[#E6E0D6]">
@@ -371,7 +402,7 @@ export const HomeTab: React.FC = () => {
 
               {pumps.length === 0 ? (
                 <div className="bg-white rounded-[16px] border border-dashed border-[#E6E0D6] p-6 text-center text-sm text-[#7A6B6B]">
-                  No {meta.cardTitle} pumps configured. Adjust pump count from the menu.
+                  {t.noPumpsConfigured(meta.cardTitle)}
                 </div>
               ) : (
                 <div className="space-y-3">{pumps.map(renderPumpCard)}</div>

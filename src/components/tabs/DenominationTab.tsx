@@ -8,6 +8,7 @@ import {
   toNonNegInt,
   toNum,
 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 const DENOM_ROWS: {
   key: keyof Denominations;
@@ -36,6 +37,7 @@ const EMPTY_DRAFT: Denominations = {
 
 export const DenominationTab: React.FC = () => {
   const { state, summary, saveDenominations, deleteDenominations } = useFuelHub();
+  const t = getStrings(state.language);
 
   const hasSavedDenomination =
     Boolean(state.denominationsSavedAt) ||
@@ -75,19 +77,19 @@ export const DenominationTab: React.FC = () => {
       <div className="flex items-center justify-between px-0.5">
         <div>
           <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-            Denomination
+            {t.navDenomination}
           </h1>
           <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
             {hasSavedDenomination && !isEditing
-              ? 'Saved for current shift'
-              : 'Enter note counts and coins'}
+              ? t.denominationSubtitleSaved
+              : t.denominationSubtitleEnter}
           </p>
         </div>
 
         {hasSavedDenomination && !isEditing && (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] text-[#EAD2AC] text-xs font-extrabold">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Saved
+            {t.savedBadge}
           </span>
         )}
       </div>
@@ -98,9 +100,9 @@ export const DenominationTab: React.FC = () => {
         className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden"
       >
         <div className="grid grid-cols-[84px_1fr_112px] sm:grid-cols-[100px_1fr_132px] items-center gap-2 px-4 py-2.5 bg-[#F4F1EC] border-b border-[#E6E0D6] text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          <span>NOTE</span>
-          <span className="text-center">COUNT</span>
-          <span className="text-right">TOTAL</span>
+          <span>{t.note}</span>
+          <span className="text-center">{t.count}</span>
+          <span className="text-right">{t.total}</span>
         </div>
 
         <div className="divide-y divide-[#E6E0D6]/70">
@@ -121,7 +123,7 @@ export const DenominationTab: React.FC = () => {
                 <span
                   className={`inline-flex items-center justify-center py-2 px-2.5 rounded-xl text-xs font-extrabold tracking-tight ${row.badgeStyle}`}
                 >
-                  {row.label}
+                  {row.key === 'coins' ? t.coins : row.label}
                 </span>
 
                 <div className="flex items-center justify-center gap-2">
@@ -167,7 +169,7 @@ export const DenominationTab: React.FC = () => {
             </div>
             <div>
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                TOTAL CASH IN HAND
+                {t.totalCashInHand}
               </div>
               <div className="text-[11px] text-[#A3A8A2] font-medium">
                 {isEditing ? 'Live counted total' : 'Saved for settlement'}
@@ -189,13 +191,13 @@ export const DenominationTab: React.FC = () => {
                 className="px-4 py-3 rounded-[12px] bg-white border border-[#E6E0D6] hover:bg-[#F9F7F4] text-[#2A0E0E] font-bold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                Clear
+                {t.clear}
               </button>
               <button
                 type="submit"
                 className="flex-1 py-3 px-5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm cursor-pointer"
               >
-                Save
+                {t.save}
               </button>
             </>
           ) : (
@@ -206,7 +208,7 @@ export const DenominationTab: React.FC = () => {
                 className="px-4 py-3 rounded-[12px] bg-white border border-[#E6E0D6] hover:bg-red-50 hover:border-red-200 hover:text-[#DC2626] text-[#2A0E0E] font-bold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                Clear
+                {t.clear}
               </button>
               <button
                 type="button"
@@ -217,7 +219,7 @@ export const DenominationTab: React.FC = () => {
                 className="flex-1 py-3 px-5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Pencil className="w-4 h-4 text-[#EAD2AC]" />
-                Edit
+                {t.edit}
               </button>
             </>
           )}
@@ -228,7 +230,7 @@ export const DenominationTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
-            EXPECTED CASH
+            {t.expectedCash}
           </span>
           <div className="text-xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {formatCurrency2(summary.finalNetSales)}
@@ -237,7 +239,7 @@ export const DenominationTab: React.FC = () => {
 
         <div className="bg-[#EAD2AC] rounded-[16px] p-4 border border-[#560B0B]/20 shadow-sm text-[#560B0B]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]/80 block">
-            DIFFERENCE
+            {t.difference}
           </span>
           <div className="text-xl font-black tabular-nums mt-1">
             {formatCurrency2(activeTotal - summary.finalNetSales)}

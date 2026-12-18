@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { DistilledWaterEntry } from '../../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const WaterTab: React.FC = () => {
   const {
@@ -12,6 +13,7 @@ export const WaterTab: React.FC = () => {
     updateWaterSale,
     deleteWaterSale,
   } = useFuelHub();
+  const t = getStrings(state.language);
 
   const [waterBottles, setWaterBottles] = useState('');
   const [waterPrice, setWaterPrice] = useState('');
@@ -53,10 +55,10 @@ export const WaterTab: React.FC = () => {
     <div className="space-y-4">
       <div className="px-0.5">
         <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          Distilled Water
+          {t.navWater}
         </h1>
         <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          Separate product sales
+          {t.waterSubtitle}
         </p>
       </div>
 
@@ -64,7 +66,7 @@ export const WaterTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingWaterId ? 'EDIT SALE' : 'ADD SALE'}
+            {editingWaterId ? t.updateSale : t.addSale}
           </h2>
           {editingWaterId && (
             <button
@@ -76,7 +78,7 @@ export const WaterTab: React.FC = () => {
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
             >
-              Cancel Edit
+              {t.cancelEdit}
             </button>
           )}
         </div>
@@ -88,7 +90,7 @@ export const WaterTab: React.FC = () => {
                 htmlFor="water-qty"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                QUANTITY
+                {t.quantity}
               </label>
               <input
                 id="water-qty"
@@ -108,7 +110,7 @@ export const WaterTab: React.FC = () => {
                 htmlFor="water-price"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                PRICE PER BOTTLE
+                {t.pricePerBottle}
               </label>
               <input
                 id="water-price"
@@ -127,7 +129,7 @@ export const WaterTab: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 items-stretch pt-0.5">
             <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                AMOUNT
+                {t.amount}
               </span>
               <span className="text-sm sm:text-base font-black text-[#2A0E0E] tabular-nums">
                 {formatCurrency2(waterPreviewTotal)}
@@ -138,7 +140,7 @@ export const WaterTab: React.FC = () => {
               type="submit"
               className="py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.99] text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-all cursor-pointer"
             >
-              {editingWaterId ? 'Update Sale' : 'Add Sale'}
+              {editingWaterId ? t.updateSale : t.addSale}
             </button>
           </div>
         </form>
@@ -148,19 +150,19 @@ export const WaterTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            TOTAL QUANTITY
+            {t.totalQuantity}
           </div>
           <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {totalBottles}
           </div>
           <div className="text-[11px] font-bold text-[#7A6B6B] mt-0.5">
-            {state.waterSales.length} entr{state.waterSales.length === 1 ? 'y' : 'ies'}
+            {state.waterSales.length} {t.entries}
           </div>
         </div>
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-            TOTAL WATER SALES
+            {t.totalWaterSales}
           </div>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(summary.totalWaterSales)}
@@ -172,16 +174,16 @@ export const WaterTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SHIFT ENTRIES
+            {t.shiftEntries}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {state.waterSales.length} item{state.waterSales.length === 1 ? '' : 's'}
+            {state.waterSales.length} {t.entries}
           </span>
         </div>
 
         {state.waterSales.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#7A6B6B]">
-            No distilled water sales recorded in this shift yet.
+            {t.noWaterSalesYet}
           </div>
         ) : (
           <div className="divide-y divide-[#E6E0D6]/70">

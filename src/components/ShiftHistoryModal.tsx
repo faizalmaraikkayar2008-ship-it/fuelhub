@@ -14,6 +14,7 @@ import {
 import { useFuelHub } from '../context/FuelHubContext';
 import type { CompletedShiftRecord } from '../types/fuelHub';
 import { formatCurrency } from '../utils/calculations';
+import { getStrings } from '../utils/i18n';
 import {
   copyShiftSummaryToClipboard,
   shareReportOnWhatsApp,
@@ -33,6 +34,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
   onClose,
 }) => {
   const { state, updateHistoryRecord, deleteHistoryRecord } = useFuelHub();
+  const t = getStrings(state.language);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<CompletedShiftRecord | null>(
@@ -99,11 +101,10 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
               </div>
               <div>
                 <h2 className="text-base font-black text-[#2A0E0E]">
-                  Shift History
+                  {t.shiftHistory}
                 </h2>
                 <p className="text-xs text-[#7A6B6B]">
-                  {state.shiftHistory.length} completed shift
-                  {state.shiftHistory.length === 1 ? '' : 's'}
+                  {t.completedShiftsCount(state.shiftHistory.length)}
                 </p>
               </div>
             </div>
@@ -123,7 +124,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
               <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
                 <History className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <div className="text-sm font-bold text-slate-700">
-                  No completed shifts yet
+                  {t.noCompletedShifts}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
                   Complete a shift from the Settle tab to save its report here.
@@ -176,10 +177,10 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             }`}
                           >
                             {isExact
-                              ? 'Exact'
+                              ? t.cashTallyExact
                               : isExcess
-                              ? `Excess +${formatCurrency(summary.difference)}`
-                              : `Short ${formatCurrency(summary.difference)}`}
+                              ? `${t.excess} +${formatCurrency(summary.difference)}`
+                              : `${t.shortage} ${formatCurrency(summary.difference)}`}
                           </span>
                         </div>
                       </button>
@@ -193,7 +194,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           className="text-right cursor-pointer"
                         >
                           <span className="text-[10px] font-bold uppercase text-[#7A6B6B] block">
-                            Final Net
+                            {t.finalNetSales}
                           </span>
                           <span className="text-base font-black text-[#560B0B] tabular-nums">
                             {formatCurrency(summary.finalNetSales)}
@@ -242,7 +243,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             onClick={() => setConfirmDeleteId(null)}
                             className="px-3.5 py-1.5 rounded-xl bg-white border border-red-200 text-xs font-bold text-slate-700 cursor-pointer"
                           >
-                            Cancel
+                            {t.cancel}
                           </button>
                           <button
                             type="button"
@@ -253,7 +254,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             }}
                             className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
                           >
-                            Delete Permanently
+                            {t.confirmDelete}
                           </button>
                         </div>
                       </div>
@@ -290,7 +291,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] text-xs font-bold cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5 text-[#560B0B]" />
-                            Edit
+                            {t.edit}
                           </button>
                           <button
                             type="button"
@@ -298,7 +299,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-bold cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            Delete
+                            {t.delete}
                           </button>
                           <button
                             type="button"
@@ -306,7 +307,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-bold cursor-pointer"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
-                            Share on WhatsApp
+                            {t.shareOnWhatsApp}
                           </button>
                           <button
                             type="button"
@@ -316,12 +317,12 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             {copiedRecordId === record.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                                Copied!
+                                {t.copied}
                               </>
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                Copy Summary
+                                {t.copySummary}
                               </>
                             )}
                           </button>
@@ -331,7 +332,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border-2 border-[#560B0B] hover:bg-[#EAD2AC]/20 text-[#560B0B] text-xs font-bold cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
-                            Print / Save as PDF
+                            {t.printSavePdf}
                           </button>
                         </div>
                       </div>

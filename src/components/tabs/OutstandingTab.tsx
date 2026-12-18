@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { OutstandingEntry } from '../../types/fuelHub';
 import { formatCurrency2, toNum } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const OutstandingTab: React.FC = () => {
   const {
@@ -12,6 +13,7 @@ export const OutstandingTab: React.FC = () => {
     updateOutstanding,
     deleteOutstanding,
   } = useFuelHub();
+  const t = getStrings(state.language);
 
   const [outstandingAmount, setOutstandingAmount] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -40,10 +42,10 @@ export const OutstandingTab: React.FC = () => {
     <div className="space-y-4">
       <div className="px-0.5">
         <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          Outstanding
+          {t.navOutstanding}
         </h1>
         <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          Pending shift balance deducted from Net Sales
+          {t.outstandingSubtitle}
         </p>
       </div>
 
@@ -51,7 +53,7 @@ export const OutstandingTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingId ? 'EDIT OUTSTANDING' : 'ADD OUTSTANDING'}
+            {editingId ? t.editOutstanding : t.addOutstanding}
           </h2>
           {editingId && (
             <button
@@ -62,7 +64,7 @@ export const OutstandingTab: React.FC = () => {
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
             >
-              Cancel Edit
+              {t.cancelEdit}
             </button>
           )}
         </div>
@@ -73,7 +75,7 @@ export const OutstandingTab: React.FC = () => {
               htmlFor="outstanding-amount"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              AMOUNT (₹)
+              {t.amount} (₹)
             </label>
             <div className="flex gap-2">
               <input
@@ -91,7 +93,7 @@ export const OutstandingTab: React.FC = () => {
                 type="submit"
                 className="px-6 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shrink-0 cursor-pointer"
               >
-                {editingId ? 'Update' : 'Save'}
+                {editingId ? t.update : t.save}
               </button>
             </div>
           </div>
@@ -102,7 +104,7 @@ export const OutstandingTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
-            ENTRIES
+            {t.entries}
           </span>
           <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {state.outstandingEntries.length}
@@ -111,7 +113,7 @@ export const OutstandingTab: React.FC = () => {
 
         <div className="bg-gradient-to-br from-[#560B0B] to-[#3B0606] rounded-[16px] p-4 border border-[#EAD2AC]/30 shadow-md shadow-[#560B0B]/25 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
-            TOTAL OUTSTANDING
+            {t.totalOutstanding}
           </span>
           <div className="text-2xl font-black text-[#EAD2AC] tabular-nums mt-1">
             {formatCurrency2(summary.totalOutstanding)}
@@ -123,17 +125,16 @@ export const OutstandingTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SHIFT ENTRIES
+            {t.shiftEntries}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {state.outstandingEntries.length} entr
-            {state.outstandingEntries.length === 1 ? 'y' : 'ies'}
+            {state.outstandingEntries.length} {t.entries}
           </span>
         </div>
 
         {state.outstandingEntries.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#7A6B6B]">
-            No outstanding entries recorded in this shift yet.
+            {t.noOutstandingYet}
           </div>
         ) : (
           <div className="divide-y divide-[#E6E0D6]/70">

@@ -14,6 +14,7 @@ import {
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { ActiveTab } from '../../types/fuelHub';
 import { formatCurrency2 } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 import {
   copyShiftSummaryToClipboard,
   shareReportOnWhatsApp,
@@ -41,6 +42,20 @@ export const SettleTab: React.FC<{
   onNavigateTab: (tab: ActiveTab) => void;
 }> = ({ suppressPrint = false, onOpenHistory, onNavigateTab }) => {
   const { state, summary, completeShift } = useFuelHub();
+  const t = getStrings(state.language);
+
+  const quickEditLinks: { tab: ActiveTab; label: string; desc: string }[] = [
+    { tab: 'home', label: t.navHomeFull, desc: QUICK_EDIT_LINKS[0].desc },
+    { tab: 'fuelPrice', label: t.navFuelPrice, desc: QUICK_EDIT_LINKS[1].desc },
+    { tab: 'accounts', label: t.navAccounts, desc: QUICK_EDIT_LINKS[2].desc },
+    { tab: 'oil', label: t.navOilFull, desc: QUICK_EDIT_LINKS[3].desc },
+    { tab: 'water', label: t.navWater, desc: QUICK_EDIT_LINKS[4].desc },
+    { tab: 'dutyPayment', label: t.navDutyPayment, desc: QUICK_EDIT_LINKS[5].desc },
+    { tab: 'paytm', label: t.navPaytm, desc: QUICK_EDIT_LINKS[6].desc },
+    { tab: 'outstanding', label: t.navOutstanding, desc: QUICK_EDIT_LINKS[7].desc },
+    { tab: 'expenses', label: t.navExpenses, desc: QUICK_EDIT_LINKS[8].desc },
+    { tab: 'denomination', label: t.navDenomination, desc: QUICK_EDIT_LINKS[9].desc },
+  ];
 
   const [showConfirmComplete, setShowConfirmComplete] = useState(false);
   const [showQuickEdit, setShowQuickEdit] = useState(false);
@@ -96,10 +111,10 @@ export const SettleTab: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-              Shift Settlement
+              {t.shiftSettlement}
             </h1>
             <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-              Line-by-line summary, cash tally &amp; shift completion
+              {t.settlementSubtitle}
             </p>
           </div>
           <button
@@ -108,7 +123,7 @@ export const SettleTab: React.FC<{
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-extrabold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
           >
             <History className="w-4 h-4 text-[#560B0B]" />
-            <span>History ({state.shiftHistory.length})</span>
+            <span>{t.historyBtn(state.shiftHistory.length)}</span>
           </button>
         </div>
 
@@ -145,7 +160,7 @@ export const SettleTab: React.FC<{
               className="py-3.5 px-4 rounded-[16px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" />
-              Share on WhatsApp
+              {t.shareOnWhatsApp}
             </button>
 
             <button
@@ -156,12 +171,12 @@ export const SettleTab: React.FC<{
               {copiedSummary ? (
                 <>
                   <Check className="w-4 h-4 stroke-[2.8]" />
-                  Copied!
+                  {t.copied}
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4" />
-                  Copy Summary
+                  {t.copySummary}
                 </>
               )}
             </button>
@@ -172,7 +187,7 @@ export const SettleTab: React.FC<{
               className="py-3.5 px-4 rounded-[16px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              Print / Save as PDF
+              {t.printSavePdf}
             </button>
           </div>
 
@@ -183,7 +198,7 @@ export const SettleTab: React.FC<{
               className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Pencil className="w-4 h-4 text-[#560B0B]" />
-              Edit
+              {t.edit}
             </button>
 
             <button
@@ -192,7 +207,7 @@ export const SettleTab: React.FC<{
               className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
-              Complete Shift
+              {t.completeShift}
             </button>
           </div>
         </div>
@@ -247,7 +262,7 @@ export const SettleTab: React.FC<{
               </button>
             </div>
             <div className="p-4 space-y-2 overflow-y-auto">
-              {QUICK_EDIT_LINKS.map((item) => (
+              {quickEditLinks.map((item) => (
                 <button
                   key={item.tab}
                   type="button"
@@ -286,31 +301,29 @@ export const SettleTab: React.FC<{
               </div>
               <div>
                 <h3 className="text-lg font-black text-[#2A0E0E]">
-                  Complete Current Shift?
+                  {t.completeShiftTitle}
                 </h3>
                 <p className="text-xs text-[#7A6B6B] mt-1 leading-relaxed">
-                  Saves the full shift report to Shift History and completely resets
-                  all active shift data (including Opening &amp; Closing Meters) so
-                  the next shift starts clean from scratch.
+                  {t.completeShiftDesc}
                 </p>
               </div>
             </div>
 
             <div className="rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] p-3.5 space-y-1.5 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#2A0E0E] font-semibold">Final Net Sales</span>
+                <span className="text-[#2A0E0E] font-semibold">{t.finalNetSales}</span>
                 <span className="font-black text-[#560B0B] tabular-nums">
                   {formatCurrency2(summary.finalNetSales)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#2A0E0E] font-semibold">Cash in Hand</span>
+                <span className="text-[#2A0E0E] font-semibold">{t.totalCashInHand}</span>
                 <span className="font-black text-[#2A0E0E] tabular-nums">
                   {formatCurrency2(summary.totalCashInHand)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-[#E6E0D6] pt-1.5">
-                <span className="text-[#2A0E0E] font-semibold">Difference</span>
+                <span className="text-[#2A0E0E] font-semibold">{t.difference}</span>
                 <span
                   className={`font-black tabular-nums ${
                     isExact
@@ -321,10 +334,10 @@ export const SettleTab: React.FC<{
                   }`}
                 >
                   {isExact
-                    ? '₹0.00 (Exact)'
+                    ? `₹0.00 (${t.cashTallyExact})`
                     : isExcess
-                    ? `+${formatCurrency2(summary.difference)} (Excess)`
-                    : `${formatCurrency2(summary.difference)} (Shortage)`}
+                    ? `+${formatCurrency2(summary.difference)} (${t.excess})`
+                    : `${formatCurrency2(summary.difference)} (${t.shortage})`}
                 </span>
               </div>
             </div>
@@ -335,14 +348,14 @@ export const SettleTab: React.FC<{
                 onClick={() => setShowConfirmComplete(false)}
                 className="flex-1 py-3 px-4 rounded-[12px] border border-[#E6E0D6] bg-white font-bold text-sm text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmComplete}
                 className="flex-1 py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] font-extrabold text-sm text-[#EAD2AC] shadow-md shadow-[#560B0B]/20 cursor-pointer"
               >
-                Save &amp; Complete
+                {t.saveAndComplete}
               </button>
             </div>
           </div>

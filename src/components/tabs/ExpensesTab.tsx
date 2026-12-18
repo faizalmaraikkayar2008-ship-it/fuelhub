@@ -3,6 +3,7 @@ import { Check, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { ExpenseEntry } from '../../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../../utils/calculations';
+import { getStrings } from '../../utils/i18n';
 
 export const ExpensesTab: React.FC = () => {
   const {
@@ -14,6 +15,7 @@ export const ExpensesTab: React.FC = () => {
     updateExpense,
     deleteExpense,
   } = useFuelHub();
+  const t = getStrings(state.language);
 
   const [category, setCategory] = useState(
     state.savedExpenseCategories[0] || 'Tea / Food'
@@ -67,10 +69,10 @@ export const ExpensesTab: React.FC = () => {
     <div className="space-y-4">
       <div className="px-0.5">
         <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          Expenses
+          {t.navExpenses}
         </h1>
         <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          Shift petty cash &amp; station expenses
+          {t.expensesSubtitle}
         </p>
       </div>
 
@@ -78,7 +80,7 @@ export const ExpensesTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingId ? 'EDIT EXPENSE' : 'ADD EXPENSE'}
+            {editingId ? t.editExpense : t.addExpense}
           </h2>
           <div className="flex items-center gap-2">
             {editingId && (
@@ -91,7 +93,7 @@ export const ExpensesTab: React.FC = () => {
                 }}
                 className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
               >
-                Cancel Edit
+                {t.cancelEdit}
               </button>
             )}
             {state.savedExpenseCategories.length > 0 && (
@@ -105,7 +107,7 @@ export const ExpensesTab: React.FC = () => {
                 }`}
               >
                 <Settings2 className="w-3.5 h-3.5" />
-                {isManageMode ? 'Done' : 'Manage'}
+                {isManageMode ? t.done : t.manage}
               </button>
             )}
           </div>
@@ -164,7 +166,7 @@ export const ExpensesTab: React.FC = () => {
                 htmlFor="expense-category"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                CATEGORY
+                {t.category}
               </label>
               <input
                 id="expense-category"
@@ -181,7 +183,7 @@ export const ExpensesTab: React.FC = () => {
                 htmlFor="expense-amount"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
               >
-                AMOUNT (₹)
+                {t.amount} (₹)
               </label>
               <input
                 id="expense-amount"
@@ -201,7 +203,7 @@ export const ExpensesTab: React.FC = () => {
             type="submit"
             className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm transition-colors cursor-pointer"
           >
-            {editingId ? 'Update Expense' : 'Add Expense'}
+            {editingId ? t.editExpense : t.addExpense}
           </button>
         </form>
       </section>
@@ -210,7 +212,7 @@ export const ExpensesTab: React.FC = () => {
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B] block">
-            ENTRIES
+            {t.entries}
           </span>
           <div className="text-2xl font-black text-[#2A0E0E] tabular-nums mt-1">
             {state.expenses.length}
@@ -219,7 +221,7 @@ export const ExpensesTab: React.FC = () => {
 
         <div className="bg-[#DC2626] rounded-[16px] p-4 shadow-md shadow-[#DC2626]/20 text-white">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-100 block">
-            TOTAL EXPENSES
+            {t.totalExpenses}
           </span>
           <div className="text-2xl font-black text-white tabular-nums mt-1">
             {formatCurrency2(summary.totalExpenses)}
@@ -232,7 +234,7 @@ export const ExpensesTab: React.FC = () => {
         <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E6E0D6]">
             <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-              CATEGORY TOTALS
+              {t.categoryTotals}
             </h2>
           </div>
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -255,16 +257,16 @@ export const ExpensesTab: React.FC = () => {
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SHIFT ENTRIES
+            {t.shiftEntries}
           </h2>
           <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {state.expenses.length} item{state.expenses.length === 1 ? '' : 's'}
+            {state.expenses.length} {t.entries}
           </span>
         </div>
 
         {state.expenses.length === 0 ? (
           <div className="p-6 text-center text-sm text-[#7A6B6B]">
-            No expenses recorded in this shift yet.
+            {t.noExpensesYet}
           </div>
         ) : (
           <div className="divide-y divide-[#E6E0D6]/70">
@@ -318,7 +320,7 @@ export const ExpensesTab: React.FC = () => {
       {/* Bottom Card: ADD CUSTOM CATEGORY */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-          ADD CUSTOM CATEGORY
+          {t.addCustomCategory}
         </h2>
         <form onSubmit={handleAddCategory} className="flex gap-2">
           <input
@@ -333,7 +335,7 @@ export const ExpensesTab: React.FC = () => {
             className="px-4 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add Category
+            {t.addCategory}
           </button>
         </form>
       </section>
