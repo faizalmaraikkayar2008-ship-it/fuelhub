@@ -50,14 +50,23 @@ export const AccountsTab: React.FC = () => {
     return fallback;
   };
 
+  const getDefaultPumpLabel = (targetFuel: FuelType | 'other'): string => {
+    if (targetFuel === 'other') return 'General';
+    const matching = state.pumps.filter((p) => p.fuelType === targetFuel);
+    const firstNum = matching[0]?.pumpNumber ?? 1;
+    return `${FUEL_TYPE_LABELS[targetFuel]} Pump ${firstNum}`;
+  };
+
   const [newLorryName, setNewLorryName] = useState('');
-  const [selectedLorryId, setSelectedLorryId] = useState<string>('');
-  const [vehicleName, setVehicleName] = useState('');
-  const [fuelType, setFuelType] = useState<FuelType | 'other'>('diesel');
-  const [pumpLabel, setPumpLabel] = useState('Pump 1');
+  const [selectedLorryId, setSelectedLorryId] = useState<string>(
+    () => state.savedLorries[0]?.id || ''
+  );
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [fuelType, setFuelType] = useState<FuelType | 'other'>('petrol');
+  const [pumpLabel, setPumpLabel] = useState(() => getDefaultPumpLabel('petrol'));
   const [litres, setLitres] = useState('');
   const [pricePerLitre, setPricePerLitre] = useState(() =>
-    resolveFuelRate('diesel', 'Pump 1')
+    resolveFuelRate('petrol', getDefaultPumpLabel('petrol'))
   );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingFallbackAmount, setEditingFallbackAmount] = useState<number>(0);
@@ -80,20 +89,33 @@ export const AccountsTab: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.fuelPrices, state.pumps]);
 
+  // Ensure selectedLorryId stays valid if lorries are added/removed
+  useEffect(() => {
+    if (
+      state.savedLorries.length > 0 &&
+      !state.savedLorries.some((l) => l.id === selectedLorryId)
+    ) {
+      setSelectedLorryId(state.savedLorries[0].id);
+    }
+  }, [state.savedLorries, selectedLorryId]);
+
   const pumpOptions = useMemo(() => {
     if (fuelType === 'other') return ['General'];
     const matching = state.pumps.filter((p) => p.fuelType === fuelType);
-    if (matching.length === 0) return ['General'];
-    return matching.map((p) => `Pump ${p.pumpNumber}`);
-  }, [fuelType, state.pumps]);
+    const list =
+      matching.length === 0
+        ? [`${FUEL_TYPE_LABELS[fuelType]} Pump 1`]
+        : matching.map((p) => `${FUEL_TYPE_LABELS[fuelType]} Pump ${p.pumpNumber}`);
+    if (pumpLabel && !list.includes(pumpLabel)) {
+      return [pumpLabel, ...list];
+    }
+    return list;
+  }, [fuelType, state.pumps, pumpLabel]);
 
   const selectedLorry = useMemo(
     () => state.savedLorries.find((l) => l.id === selectedLorryId) || null,
     [state.savedLorries, selectedLorryId]
   );
-
-  const selectedDisplayName =
-    selectedLorry?.name || vehicleName.trim() || 'None selected';
 
   const numericLitres = Math.max(0, toNum(litres));
   const numericPrice = Math.max(0, toNum(pricePerLitre));
@@ -104,44 +126,59 @@ export const AccountsTab: React.FC = () => {
       ? editingFallbackAmount
       : 0;
 
-  const shiftTotalsByLorry = useMemo(() => {
-    const map = new Map<string, number>();
+  // Build dedicated account cards: one per saved lorry + any extra custom entries
+  const accountCards = useMemo(() => {
+    const entriesByLorry = new Map<string, AccountEntry[]>();
     for (const entry of state.accountEntries) {
-      map.set(entry.lorryId, round2((map.get(entry.lorryId) || 0) + entry.amount));
+      const list = entriesByLorry.get(entry.lorryId) || [];
+      list.push(entry);
+      entriesByLorry.set(entry.lorryId, list);
     }
-    return map;
-  }, [state.accountEntries]);
 
-  const groupedEntries = useMemo(() => {
-    const groups = new Map<
-      string,
-      {
-        lorryId: string;
-        lorryName: string;
-        totalLitres: number;
-        totalAmount: number;
-        entries: AccountEntry[];
-      }
-    >();
-    for (const entry of state.accountEntries) {
-      const entryLitres = Math.max(0, toNum(entry.litres));
-      const existing = groups.get(entry.lorryId);
-      if (existing) {
-        existing.totalLitres = round2(existing.totalLitres + entryLitres);
-        existing.totalAmount = round2(existing.totalAmount + entry.amount);
-        existing.entries.push(entry);
-      } else {
-        groups.set(entry.lorryId, {
-          lorryId: entry.lorryId,
-          lorryName: entry.lorryName,
-          totalLitres: round2(entryLitres),
-          totalAmount: round2(entry.amount),
-          entries: [entry],
-        });
-      }
+    const cards: {
+      lorryId: string;
+      lorryName: string;
+      entries: AccountEntry[];
+      totalLitres: number;
+      totalAmount: number;
+    }[] = [];
+
+    const seenIds = new Set<string>();
+
+    for (const lorry of state.savedLorries) {
+      seenIds.add(lorry.id);
+      const entries = entriesByLorry.get(lorry.id) || [];
+      const totalLitres = round2(
+        entries.reduce((sum, e) => sum + Math.max(0, toNum(e.litres)), 0)
+      );
+      const totalAmount = round2(entries.reduce((sum, e) => sum + e.amount, 0));
+      cards.push({
+        lorryId: lorry.id,
+        lorryName: lorry.name,
+        entries,
+        totalLitres,
+        totalAmount,
+      });
     }
-    return Array.from(groups.values());
-  }, [state.accountEntries]);
+
+    // Include any historical/custom entries whose lorryId isn't in savedLorries
+    for (const [lorryId, entries] of entriesByLorry.entries()) {
+      if (seenIds.has(lorryId)) continue;
+      const totalLitres = round2(
+        entries.reduce((sum, e) => sum + Math.max(0, toNum(e.litres)), 0)
+      );
+      const totalAmount = round2(entries.reduce((sum, e) => sum + e.amount, 0));
+      cards.push({
+        lorryId,
+        lorryName: entries[0]?.lorryName || 'Account',
+        entries,
+        totalLitres,
+        totalAmount,
+      });
+    }
+
+    return cards;
+  }, [state.savedLorries, state.accountEntries]);
 
   const totalAccountLitres = useMemo(
     () =>
@@ -153,7 +190,6 @@ export const AccountsTab: React.FC = () => {
 
   const selectLorryPill = (lorry: LorryAccountTemplate) => {
     setSelectedLorryId(lorry.id);
-    setVehicleName(lorry.name);
     setErrorMsg('');
   };
 
@@ -172,14 +208,13 @@ export const AccountsTab: React.FC = () => {
     const id = addLorry(trimmed);
     if (id) {
       setSelectedLorryId(id);
-      setVehicleName(trimmed);
     }
     setNewLorryName('');
   };
 
   const handleFuelTypeChange = (nextFuel: FuelType | 'other') => {
     setFuelType(nextFuel);
-    const nextPump = nextFuel === 'other' ? 'General' : 'Pump 1';
+    const nextPump = getDefaultPumpLabel(nextFuel);
     setPumpLabel(nextPump);
     setPricePerLitre(resolveFuelRate(nextFuel, nextPump));
   };
@@ -193,6 +228,7 @@ export const AccountsTab: React.FC = () => {
   };
 
   const resetForm = () => {
+    setVehicleNumber('');
     setLitres('');
     setPricePerLitre(resolveFuelRate(fuelType, pumpLabel));
     setEditingId(null);
@@ -204,9 +240,18 @@ export const AccountsTab: React.FC = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    const trimmedName = vehicleName.trim();
-    if (!trimmedName) {
-      setErrorMsg('Tap a saved account pill or enter a Vehicle Name.');
+    const editingEntry = editingId
+      ? state.accountEntries.find((item) => item.id === editingId)
+      : null;
+
+    const targetLorry =
+      selectedLorry ||
+      (editingEntry
+        ? { id: editingEntry.lorryId, name: editingEntry.lorryName }
+        : null);
+
+    if (!targetLorry) {
+      setErrorMsg('Please select or add an account vehicle first.');
       return;
     }
 
@@ -215,25 +260,10 @@ export const AccountsTab: React.FC = () => {
       return;
     }
 
-    const matchedLorry =
-      state.savedLorries.find(
-        (l) =>
-          l.id === selectedLorryId &&
-          l.name.toLowerCase() === trimmedName.toLowerCase()
-      ) ||
-      state.savedLorries.find(
-        (l) => l.name.toLowerCase() === trimmedName.toLowerCase()
-      );
-
-    const targetLorryId = matchedLorry
-      ? matchedLorry.id
-      : `custom_${trimmedName.toLowerCase().replace(/\s+/g, '_')}`;
-    const targetLorryName = matchedLorry ? matchedLorry.name : trimmedName;
-
     const payload = {
-      lorryId: targetLorryId,
-      lorryName: targetLorryName,
-      vehicleNumber: '',
+      lorryId: targetLorry.id,
+      lorryName: targetLorry.name,
+      vehicleNumber: vehicleNumber.trim(),
       fuelType,
       pumpLabel,
       litres: litres.trim(),
@@ -251,7 +281,7 @@ export const AccountsTab: React.FC = () => {
   const startEditEntry = (entry: AccountEntry) => {
     setEditingId(entry.id);
     setSelectedLorryId(entry.lorryId);
-    setVehicleName(entry.lorryName);
+    setVehicleNumber(entry.vehicleNumber || '');
     setFuelType(entry.fuelType);
     setPumpLabel(entry.pumpLabel);
     setLitres(entry.litres);
@@ -290,83 +320,16 @@ export const AccountsTab: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] shadow-2xs cursor-pointer shrink-0"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            Manage Accounts
+            Manage
           </button>
         )}
       </div>
 
-      {/* Top 2-Column Grid of Large Rounded Pill Buttons for Saved Accounts */}
-      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
+      {/* Card 1: QUICK ACCOUNT ENTRY */}
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            SAVED ACCOUNTS
-          </h2>
-          <span className="text-[11px] font-bold text-[#7A6B6B]">
-            Tap to select
-          </span>
-        </div>
-
-        {state.savedLorries.length === 0 ? (
-          <div className="rounded-[12px] bg-[#F4F1EC] border border-dashed border-[#A3A8A2] p-4 text-center text-xs font-semibold text-[#7A6B6B]">
-            No saved accounts yet. Add one in the &ldquo;ADD ACCOUNT VEHICLE&rdquo; card below.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2.5">
-            {state.savedLorries.map((lorry) => {
-              const isSelected = selectedLorryId === lorry.id;
-              const currentTotal = shiftTotalsByLorry.get(lorry.id) || 0;
-              return (
-                <button
-                  key={lorry.id}
-                  type="button"
-                  onClick={() => selectLorryPill(lorry)}
-                  className={`px-3.5 py-3 rounded-[14px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
-                      : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/50'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-black truncate uppercase">
-                      {lorry.name}
-                    </div>
-                    {currentTotal > 0 && (
-                      <div
-                        className={`text-[10px] font-extrabold tabular-nums mt-0.5 ${
-                          isSelected ? 'text-[#EAD2AC]/90' : 'text-[#560B0B]'
-                        }`}
-                      >
-                        {formatCurrency2(currentTotal)}
-                      </div>
-                    )}
-                  </div>
-                  {isSelected && (
-                    <span className="w-5 h-5 rounded-full bg-[#EAD2AC] text-[#560B0B] flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Selected Account Indicator */}
-        <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
-            Selected Account:
-          </span>
-          <span className="text-xs font-black text-[#560B0B] truncate">
-            {selectedDisplayName}
-          </span>
-        </div>
-      </section>
-
-      {/* Credit Entry Form Card */}
-      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {editingId ? 'EDIT ACCOUNT ENTRY' : 'ADD ACCOUNT ENTRY'}
+            {editingId ? 'EDIT ACCOUNT ENTRY' : 'QUICK ACCOUNT ENTRY'}
           </h2>
           {editingId && (
             <button
@@ -379,109 +342,154 @@ export const AccountsTab: React.FC = () => {
           )}
         </div>
 
+        {/* 2-Column Grid of Rounded Pill Buttons for Saved Accounts */}
+        {state.savedLorries.length === 0 ? (
+          <div className="rounded-[12px] bg-[#F4F1EC] border border-dashed border-[#A3A8A2] p-4 text-center text-xs font-semibold text-[#7A6B6B]">
+            No saved accounts yet. Add one in the &ldquo;ADD ACCOUNT VEHICLE&rdquo; card below.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">
+            {state.savedLorries.map((lorry) => {
+              const isSelected = selectedLorryId === lorry.id;
+              return (
+                <button
+                  key={lorry.id}
+                  type="button"
+                  onClick={() => selectLorryPill(lorry)}
+                  className={`px-3.5 py-3 rounded-[14px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#EAD2AC] border-[#560B0B]/35 text-[#560B0B] shadow-2xs'
+                      : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/40'
+                  }`}
+                >
+                  <span className="text-xs sm:text-sm font-black truncate">
+                    {lorry.name}
+                  </span>
+                  {isSelected && (
+                    <Check className="w-4 h-4 text-[#560B0B] shrink-0 stroke-[3]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Selected Account: [Name] text line */}
+        <div className="text-xs font-bold text-[#7A6B6B] px-0.5">
+          Selected Account:{' '}
+          <span className="font-black text-[#560B0B]">
+            {selectedLorry?.name || 'None'}
+          </span>
+        </div>
+
+        {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
+          {/* 1. VEHICLE NUMBER */}
           <div>
             <label
-              htmlFor="account-vehicle-name"
+              htmlFor="account-vehicle-number"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              VEHICLE NAME
+              VEHICLE NUMBER
             </label>
             <input
-              id="account-vehicle-name"
+              id="account-vehicle-number"
               type="text"
-              value={vehicleName}
-              onChange={(e) => setVehicleName(e.target.value)}
-              placeholder="Tap saved account or type name"
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+              value={vehicleNumber}
+              onChange={(e) => setVehicleNumber(e.target.value)}
+              placeholder="Optional"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="account-litres"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-              >
-                LITRES
-              </label>
-              <input
-                id="account-litres"
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                placeholder="0.00"
-                value={litres}
-                onChange={(e) => setLitres(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="account-price"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-              >
-                PRICE / LITRE
-              </label>
-              <input
-                id="account-price"
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                placeholder="0.00"
-                value={pricePerLitre}
-                onChange={(e) => setPricePerLitre(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-              />
-            </div>
+          {/* 2. LITRES */}
+          <div>
+            <label
+              htmlFor="account-litres"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              LITRES
+            </label>
+            <input
+              id="account-litres"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0"
+              placeholder="0.00"
+              value={litres}
+              onChange={(e) => setLitres(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="account-fuel-type"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-              >
-                FUEL TYPE
-              </label>
-              <select
-                id="account-fuel-type"
-                value={fuelType}
-                onChange={(e) =>
-                  handleFuelTypeChange(e.target.value as FuelType | 'other')
-                }
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-              >
-                <option value="petrol">Petrol</option>
-                <option value="diesel">Diesel</option>
-                <option value="powerPetrol">Power Petrol</option>
-                {fuelType === 'other' && <option value="other">Other</option>}
-              </select>
-            </div>
+          {/* 3. FUEL TYPE */}
+          <div>
+            <label
+              htmlFor="account-fuel-type"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              FUEL TYPE
+            </label>
+            <select
+              id="account-fuel-type"
+              value={fuelType}
+              onChange={(e) =>
+                handleFuelTypeChange(e.target.value as FuelType | 'other')
+              }
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            >
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="powerPetrol">Power Petrol</option>
+              {fuelType === 'other' && <option value="other">Other</option>}
+            </select>
+          </div>
 
-            <div>
-              <label
-                htmlFor="account-pump"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-              >
-                PUMP
-              </label>
-              <select
-                id="account-pump"
-                value={pumpLabel}
-                onChange={(e) => handlePumpChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-              >
-                {pumpOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* 4. PUMP */}
+          <div>
+            <label
+              htmlFor="account-pump"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              PUMP
+            </label>
+            <select
+              id="account-pump"
+              value={pumpLabel}
+              onChange={(e) => handlePumpChange(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            >
+              {pumpOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 5. PRICE / LITRE */}
+          <div>
+            <label
+              htmlFor="account-price"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
+            >
+              PRICE / LITRE
+            </label>
+            <input
+              id="account-price"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0"
+              placeholder="0.00"
+              value={pricePerLitre}
+              onChange={(e) => setPricePerLitre(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            />
+            <span className="block text-[11px] font-medium text-[#7A6B6B] mt-1">
+              Auto-filled, override allowed
+            </span>
           </div>
 
           {errorMsg && (
@@ -490,128 +498,134 @@ export const AccountsTab: React.FC = () => {
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-3 items-stretch pt-0.5">
-            <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-                AMOUNT
-              </span>
-              <span className="text-sm sm:text-base font-black text-[#2A0E0E] tabular-nums">
-                {formatCurrency2(calculatedAmount)}
-              </span>
-            </div>
-
-            <button
-              type="submit"
-              className="py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.99] text-[#EAD2AC] font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-sm transition-all cursor-pointer"
-            >
-              {editingId ? 'UPDATE ENTRY' : 'ADD ENTRY'}
-            </button>
+          {/* 6. Light-gray rounded pill showing AMOUNT ₹0.00 */}
+          <div className="px-4 py-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+              AMOUNT
+            </span>
+            <span className="text-base font-black text-[#2A0E0E] tabular-nums">
+              {formatCurrency2(calculatedAmount)}
+            </span>
           </div>
+
+          {/* 7. Full-width solid Deep Maroon button reading ADD ENTRY */}
+          <button
+            type="submit"
+            className="w-full py-3.5 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.99] text-[#EAD2AC] font-extrabold text-sm tracking-wide uppercase shadow-sm transition-all cursor-pointer"
+          >
+            {editingId ? 'UPDATE ENTRY' : 'ADD ENTRY'}
+          </button>
         </form>
       </section>
 
-      {/* Individual Account Cards */}
+      {/* Individual Account Cards Below (One dedicated white card per saved account) */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            ACCOUNT ENTRIES THIS SHIFT
-          </h2>
-          <span className="text-[11px] font-bold text-[#7A6B6B]">
-            {groupedEntries.length} account{groupedEntries.length === 1 ? '' : 's'}
-          </span>
-        </div>
-
-        {groupedEntries.length === 0 ? (
+        {accountCards.length === 0 ? (
           <div className="bg-white rounded-[16px] border border-dashed border-[#E6E0D6] p-6 text-center text-sm text-[#7A6B6B]">
-            No credit entries recorded in this shift yet.
+            Add an account vehicle below to view its shift card.
           </div>
         ) : (
-          groupedEntries.map((group) => (
+          accountCards.map((card) => (
             <div
-              key={group.lorryId}
-              className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden"
+              key={card.lorryId}
+              className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] p-4 space-y-3"
             >
-              <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between gap-2">
+              {/* Card Header */}
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm sm:text-base font-black text-[#2A0E0E] uppercase tracking-tight">
-                  {group.lorryName}
+                  {card.lorryName}
                 </h3>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F1EC] text-[#7A6B6B]">
-                  {group.entries.length} entr{group.entries.length === 1 ? 'y' : 'ies'}
+                  {card.entries.length} entr{card.entries.length === 1 ? 'y' : 'ies'}
                 </span>
               </div>
 
-              <div className="divide-y divide-[#E6E0D6]/70">
-                {group.entries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="px-4 py-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
-                          {FUEL_TYPE_LABELS[entry.fuelType]}
-                        </span>
-                        <span className="text-xs font-bold text-[#7A6B6B]">
-                          {entry.pumpLabel}
-                        </span>
-                        {entry.litres && (
-                          <span className="text-xs font-extrabold text-[#2A0E0E] tabular-nums">
-                            • {formatLitres2(toNum(entry.litres))}
+              {/* Empty state OR shift entries list */}
+              {card.entries.length === 0 ? (
+                <div className="rounded-[12px] border border-dashed border-[#A3A8A2] bg-[#F9F7F4] p-4 text-center text-xs font-medium text-[#7A6B6B]">
+                  No transactions for this account in the current shift.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E6E0D6]/70 border border-[#E6E0D6] rounded-[12px] overflow-hidden">
+                  {card.entries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="px-3.5 py-3 bg-[#F9F7F4]/60 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
+                            {FUEL_TYPE_LABELS[entry.fuelType]}
                           </span>
-                        )}
+                          <span className="text-xs font-bold text-[#7A6B6B]">
+                            {entry.pumpLabel}
+                          </span>
+                          {entry.litres && (
+                            <span className="text-xs font-extrabold text-[#2A0E0E] tabular-nums">
+                              • {formatLitres2(toNum(entry.litres))}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#7A6B6B] mt-0.5 flex flex-wrap items-center gap-2">
+                          {entry.vehicleNumber && (
+                            <span className="font-bold text-[#560B0B]">
+                              {entry.vehicleNumber}
+                            </span>
+                          )}
+                          <span>
+                            {new Date(entry.createdAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#7A6B6B] mt-0.5">
-                        {new Date(entry.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
+                          {formatCurrency2(entry.amount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startEditEntry(entry)}
+                          aria-label="Edit entry"
+                          className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingId === entry.id) resetForm();
+                            deleteAccountEntry(entry.id);
+                          }}
+                          aria-label="Delete entry"
+                          className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
+                  ))}
+                </div>
+              )}
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
-                        {formatCurrency2(entry.amount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => startEditEntry(entry)}
-                        aria-label="Edit entry"
-                        className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (editingId === entry.id) resetForm();
-                          deleteAccountEntry(entry.id);
-                        }}
-                        aria-label="Delete entry"
-                        className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Two Bottom Boxes: TOTAL LITRES & TOTAL AMOUNT */}
-              <div className="p-3 bg-[#F4F1EC] border-t border-[#E6E0D6] grid grid-cols-2 gap-2.5">
-                <div className="px-3 py-2 rounded-[12px] bg-white border border-[#E6E0D6]">
+              {/* Two Side-by-Side Bottom Boxes: TOTAL LITRES & TOTAL AMOUNT */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="px-3 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]">
                   <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
                     TOTAL LITRES
                   </span>
                   <span className="text-sm font-black text-[#2A0E0E] tabular-nums">
-                    {formatLitres2(group.totalLitres)}
+                    {formatLitres2(card.totalLitres)}
                   </span>
                 </div>
-                <div className="px-3 py-2 rounded-[12px] bg-[#560B0B] border border-[#3B0606]">
+                <div className="px-3 py-2.5 rounded-[12px] bg-[#560B0B] border border-[#3B0606]">
                   <span className="block text-[10px] font-extrabold uppercase tracking-wider text-white/80">
                     TOTAL AMOUNT
                   </span>
                   <span className="text-sm font-black text-[#EAD2AC] tabular-nums">
-                    {formatCurrency2(group.totalAmount)}
+                    {formatCurrency2(card.totalAmount)}
                   </span>
                 </div>
               </div>
@@ -620,7 +634,7 @@ export const AccountsTab: React.FC = () => {
         )}
       </section>
 
-      {/* Bottom Summary Cards */}
+      {/* Bottom Summary Row (2 side-by-side cards) */}
       <section className="grid grid-cols-2 gap-3">
         <div className="bg-[#EAD2AC] rounded-[16px] p-4 border border-[#560B0B]/20 shadow-sm text-[#560B0B]">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]/80 block">
@@ -641,7 +655,7 @@ export const AccountsTab: React.FC = () => {
         </div>
       </section>
 
-      {/* ADD ACCOUNT VEHICLE Card at Bottom */}
+      {/* Bottom Card: ADD ACCOUNT VEHICLE */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
           ADD ACCOUNT VEHICLE
@@ -651,7 +665,7 @@ export const AccountsTab: React.FC = () => {
             type="text"
             value={newLorryName}
             onChange={(e) => setNewLorryName(e.target.value)}
-            placeholder="e.g. IMAYAM BANANA or BLUE BIRD"
+            placeholder="New account vehicle name"
             className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
           />
           <button
@@ -738,9 +752,6 @@ export const AccountsTab: React.FC = () => {
                         onSubmit={(e) => {
                           e.preventDefault();
                           renameLorry(lorry.id, renameValue);
-                          if (selectedLorryId === lorry.id) {
-                            setVehicleName(renameValue.trim());
-                          }
                           setRenamingId(null);
                         }}
                         className="flex-1 flex gap-2"
