@@ -20,16 +20,16 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-[#F4F6F0] flex items-center justify-center p-6 text-center">
-          <div className="max-w-sm bg-white rounded-[16px] border border-[#E5E7EB] p-6 shadow-sm space-y-4">
-            <h1 className="text-lg font-black text-[#111827]">FUEL HUB</h1>
-            <p className="text-sm text-[#6B7280]">
+        <div className="min-h-dvh bg-[#F1F5F9] flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm bg-white rounded-[16px] border border-[#E2E8F0] p-6 shadow-sm space-y-4">
+            <h1 className="text-lg font-black text-[#0B0B0C]">FUEL HUB</h1>
+            <p className="text-sm text-[#64748B]">
               Something went wrong loading the display. Tap below to reload.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="w-full py-3 px-4 rounded-[12px] bg-[#0F5132] text-white font-bold text-sm cursor-pointer"
+              className="w-full py-3 px-4 rounded-[12px] bg-[#093E78] border border-[#B8F200]/40 text-white font-bold text-sm cursor-pointer"
             >
               Reload App
             </button>

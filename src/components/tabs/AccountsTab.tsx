@@ -70,7 +70,6 @@ export const AccountsTab: React.FC = () => {
   const [confirmDeleteLorry, setConfirmDeleteLorry] =
     useState<LorryAccountTemplate | null>(null);
 
-  // Sync saved fuel rate when fuel prices change and not currently editing an entry
   useEffect(() => {
     if (!editingId) {
       const rate = resolveFuelRate(fuelType, pumpLabel);
@@ -81,7 +80,6 @@ export const AccountsTab: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.fuelPrices, state.pumps]);
 
-  // Available pumps for selected fuel type
   const pumpOptions = useMemo(() => {
     if (fuelType === 'other') return ['General'];
     const matching = state.pumps.filter((p) => p.fuelType === fuelType);
@@ -97,7 +95,6 @@ export const AccountsTab: React.FC = () => {
   const selectedDisplayName =
     selectedLorry?.name || vehicleName.trim() || 'None selected';
 
-  // Auto-calculated Amount = Litres × Price / Litre
   const numericLitres = Math.max(0, toNum(litres));
   const numericPrice = Math.max(0, toNum(pricePerLitre));
   const calculatedAmount =
@@ -107,7 +104,6 @@ export const AccountsTab: React.FC = () => {
       ? editingFallbackAmount
       : 0;
 
-  // Shift totals per lorryId for pill badges
   const shiftTotalsByLorry = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of state.accountEntries) {
@@ -116,7 +112,6 @@ export const AccountsTab: React.FC = () => {
     return map;
   }, [state.accountEntries]);
 
-  // Grouped shift entries by lorry (accumulates entries & litres)
   const groupedEntries = useMemo(() => {
     const groups = new Map<
       string,
@@ -276,10 +271,10 @@ export const AccountsTab: React.FC = () => {
       {/* Page Title */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <h1 className="text-xl font-black text-[#111827] tracking-tight">
+          <h1 className="text-xl font-black text-[#0B0B0C] tracking-tight">
             Accounts
           </h1>
-          <p className="text-xs font-medium text-[#6B7280] mt-0.5">
+          <p className="text-xs font-medium text-[#64748B] mt-0.5">
             Credit lorry &amp; fleet fuel entries
           </p>
         </div>
@@ -292,7 +287,7 @@ export const AccountsTab: React.FC = () => {
               setRenamingId(null);
               setIsManageOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E5E7EB] hover:border-[#0F5132]/40 text-xs font-bold text-[#111827] hover:text-[#0F5132] shadow-2xs cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#093E78]/40 text-xs font-bold text-[#0B0B0C] hover:text-[#093E78] shadow-2xs cursor-pointer shrink-0"
           >
             <Settings2 className="w-3.5 h-3.5" />
             Manage Accounts
@@ -301,18 +296,18 @@ export const AccountsTab: React.FC = () => {
       </div>
 
       {/* Top 2-Column Grid of Large Rounded Pill Buttons for Saved Accounts */}
-      <section className="bg-white rounded-[16px] border border-[#E5E7EB] p-4 shadow-[0_2px_10px_rgba(17,24,39,0.04)] space-y-3">
+      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
             SAVED ACCOUNTS
           </h2>
-          <span className="text-[11px] font-bold text-[#6B7280]">
+          <span className="text-[11px] font-bold text-[#64748B]">
             Tap to select
           </span>
         </div>
 
         {state.savedLorries.length === 0 ? (
-          <div className="rounded-[12px] bg-[#F3F4F6] border border-dashed border-[#D1D5DB] p-4 text-center text-xs font-semibold text-[#6B7280]">
+          <div className="rounded-[12px] bg-[#F1F5F9] border border-dashed border-[#CBD5E1] p-4 text-center text-xs font-semibold text-[#64748B]">
             No saved accounts yet. Add one in the &ldquo;ADD ACCOUNT VEHICLE&rdquo; card below.
           </div>
         ) : (
@@ -327,8 +322,8 @@ export const AccountsTab: React.FC = () => {
                   onClick={() => selectLorryPill(lorry)}
                   className={`px-3.5 py-3 rounded-[14px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#F59E0B] border-[#F59E0B] text-[#111827] shadow-sm'
-                      : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#111827] hover:border-[#F59E0B]/60'
+                      ? 'bg-[#093E78] border-[#B8F200] text-white shadow-sm'
+                      : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#0B0B0C] hover:border-[#093E78]/50'
                   }`}
                 >
                   <div className="min-w-0">
@@ -338,7 +333,7 @@ export const AccountsTab: React.FC = () => {
                     {currentTotal > 0 && (
                       <div
                         className={`text-[10px] font-extrabold tabular-nums mt-0.5 ${
-                          isSelected ? 'text-[#111827]/80' : 'text-[#0F5132]'
+                          isSelected ? 'text-[#B8F200]' : 'text-[#093E78]'
                         }`}
                       >
                         {formatCurrency2(currentTotal)}
@@ -346,7 +341,7 @@ export const AccountsTab: React.FC = () => {
                     )}
                   </div>
                   {isSelected && (
-                    <span className="w-5 h-5 rounded-full bg-[#111827] text-[#F59E0B] flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-[#B8F200] text-[#0B0B0C] flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </span>
                   )}
@@ -357,27 +352,27 @@ export const AccountsTab: React.FC = () => {
         )}
 
         {/* Selected Account Indicator */}
-        <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F4F6F0] border border-[#E5E7EB] flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
+        <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
             Selected Account:
           </span>
-          <span className="text-xs font-black text-[#111827] truncate">
+          <span className="text-xs font-black text-[#093E78] truncate">
             {selectedDisplayName}
           </span>
         </div>
       </section>
 
-      {/* Credit Entry Form Card (NO Vehicle Number field) */}
-      <section className="bg-white rounded-[16px] border border-[#E5E7EB] p-4 shadow-[0_2px_10px_rgba(17,24,39,0.04)] space-y-3.5">
+      {/* Credit Entry Form Card */}
+      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
             {editingId ? 'EDIT ACCOUNT ENTRY' : 'ADD ACCOUNT ENTRY'}
           </h2>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-bold text-[#6B7280] hover:text-[#111827] px-2.5 py-1 rounded-lg bg-[#F3F4F6] cursor-pointer"
+              className="text-xs font-bold text-[#64748B] hover:text-[#0B0B0C] px-2.5 py-1 rounded-lg bg-[#F1F5F9] cursor-pointer"
             >
               Cancel Edit
             </button>
@@ -385,11 +380,10 @@ export const AccountsTab: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmitEntry} className="space-y-3">
-          {/* VEHICLE NAME */}
           <div>
             <label
               htmlFor="account-vehicle-name"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
             >
               VEHICLE NAME
             </label>
@@ -399,16 +393,15 @@ export const AccountsTab: React.FC = () => {
               value={vehicleName}
               onChange={(e) => setVehicleName(e.target.value)}
               placeholder="Tap saved account or type name"
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-sm font-extrabold text-[#111827] placeholder:font-normal placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-extrabold text-[#0B0B0C] placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
             />
           </div>
 
-          {/* LITRES & PRICE / LITRE */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label
                 htmlFor="account-litres"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
               >
                 LITRES
               </label>
@@ -421,14 +414,14 @@ export const AccountsTab: React.FC = () => {
                 placeholder="0.00"
                 value={litres}
                 onChange={(e) => setLitres(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-base font-extrabold tabular-nums text-[#111827] focus:outline-none focus:bg-white focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
               />
             </div>
 
             <div>
               <label
                 htmlFor="account-price"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
               >
                 PRICE / LITRE
               </label>
@@ -441,17 +434,16 @@ export const AccountsTab: React.FC = () => {
                 placeholder="0.00"
                 value={pricePerLitre}
                 onChange={(e) => setPricePerLitre(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-base font-extrabold tabular-nums text-[#111827] focus:outline-none focus:bg-white focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-base font-extrabold tabular-nums text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
               />
             </div>
           </div>
 
-          {/* FUEL TYPE & PUMP */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label
                 htmlFor="account-fuel-type"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
               >
                 FUEL TYPE
               </label>
@@ -461,7 +453,7 @@ export const AccountsTab: React.FC = () => {
                 onChange={(e) =>
                   handleFuelTypeChange(e.target.value as FuelType | 'other')
                 }
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-sm font-extrabold text-[#111827] focus:outline-none focus:bg-white focus:border-[#0F5132]"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-extrabold text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
               >
                 <option value="petrol">Petrol</option>
                 <option value="diesel">Diesel</option>
@@ -473,7 +465,7 @@ export const AccountsTab: React.FC = () => {
             <div>
               <label
                 htmlFor="account-pump"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1"
               >
                 PUMP
               </label>
@@ -481,7 +473,7 @@ export const AccountsTab: React.FC = () => {
                 id="account-pump"
                 value={pumpLabel}
                 onChange={(e) => handlePumpChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-sm font-extrabold text-[#111827] focus:outline-none focus:bg-white focus:border-[#0F5132]"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-extrabold text-[#0B0B0C] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
               >
                 {pumpOptions.map((opt) => (
                   <option key={opt} value={opt}>
@@ -498,20 +490,19 @@ export const AccountsTab: React.FC = () => {
             </p>
           )}
 
-          {/* Side-by-side row: Left gray pill AMOUNT ₹0.00 + Right solid Dark Green ADD ENTRY */}
           <div className="grid grid-cols-2 gap-3 items-stretch pt-0.5">
-            <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+            <div className="px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
                 AMOUNT
               </span>
-              <span className="text-sm sm:text-base font-black text-[#111827] tabular-nums">
+              <span className="text-sm sm:text-base font-black text-[#0B0B0C] tabular-nums">
                 {formatCurrency2(calculatedAmount)}
               </span>
             </div>
 
             <button
               type="submit"
-              className="py-3 px-4 rounded-[12px] bg-[#0F5132] hover:bg-[#0A3B24] active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-sm transition-all cursor-pointer"
+              className="py-3 px-4 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-sm transition-all cursor-pointer"
             >
               {editingId ? 'UPDATE ENTRY' : 'ADD ENTRY'}
             </button>
@@ -519,39 +510,37 @@ export const AccountsTab: React.FC = () => {
         </form>
       </section>
 
-      {/* Individual Account Cards (Auto-accumulating multiple entries) */}
+      {/* Individual Account Cards */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
             ACCOUNT ENTRIES THIS SHIFT
           </h2>
-          <span className="text-[11px] font-bold text-[#6B7280]">
+          <span className="text-[11px] font-bold text-[#64748B]">
             {groupedEntries.length} account{groupedEntries.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {groupedEntries.length === 0 ? (
-          <div className="bg-white rounded-[16px] border border-dashed border-[#E5E7EB] p-6 text-center text-sm text-[#6B7280]">
+          <div className="bg-white rounded-[16px] border border-dashed border-[#E2E8F0] p-6 text-center text-sm text-[#64748B]">
             No credit entries recorded in this shift yet.
           </div>
         ) : (
           groupedEntries.map((group) => (
             <div
               key={group.lorryId}
-              className="bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_2px_10px_rgba(17,24,39,0.04)] overflow-hidden"
+              className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_10px_rgba(11,11,12,0.04)] overflow-hidden"
             >
-              {/* Card Header */}
-              <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-                <h3 className="text-sm sm:text-base font-black text-[#111827] uppercase tracking-tight">
+              <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+                <h3 className="text-sm sm:text-base font-black text-[#0B0B0C] uppercase tracking-tight">
                   {group.lorryName}
                 </h3>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#6B7280]">
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#64748B]">
                   {group.entries.length} entr{group.entries.length === 1 ? 'y' : 'ies'}
                 </span>
               </div>
 
-              {/* Entries List */}
-              <div className="divide-y divide-[#E5E7EB]/70">
+              <div className="divide-y divide-[#E2E8F0]/70">
                 {group.entries.map((entry) => (
                   <div
                     key={entry.id}
@@ -559,19 +548,19 @@ export const AccountsTab: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#ECFDF5] text-[#0F5132]">
+                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#093E78] text-[#B8F200]">
                           {FUEL_TYPE_LABELS[entry.fuelType]}
                         </span>
-                        <span className="text-xs font-bold text-[#6B7280]">
+                        <span className="text-xs font-bold text-[#64748B]">
                           {entry.pumpLabel}
                         </span>
                         {entry.litres && (
-                          <span className="text-xs font-extrabold text-[#111827] tabular-nums">
+                          <span className="text-xs font-extrabold text-[#0B0B0C] tabular-nums">
                             • {formatLitres2(toNum(entry.litres))}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[#6B7280] mt-0.5">
+                      <div className="text-[11px] text-[#64748B] mt-0.5">
                         {new Date(entry.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -580,14 +569,14 @@ export const AccountsTab: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-sm font-black text-[#111827] tabular-nums mr-1">
+                      <span className="text-sm font-black text-[#0B0B0C] tabular-nums mr-1">
                         {formatCurrency2(entry.amount)}
                       </span>
                       <button
                         type="button"
                         onClick={() => startEditEntry(entry)}
                         aria-label="Edit entry"
-                        className="p-2 rounded-xl bg-[#F3F4F6] hover:bg-[#FEF3C7] text-[#374151] hover:text-[#92400E] transition-colors cursor-pointer"
+                        className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-[#093E78]/10 text-[#334155] hover:text-[#093E78] transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -598,7 +587,7 @@ export const AccountsTab: React.FC = () => {
                           deleteAccountEntry(entry.id);
                         }}
                         aria-label="Delete entry"
-                        className="p-2 rounded-xl bg-[#F3F4F6] hover:bg-red-100 text-[#374151] hover:text-[#DC2626] transition-colors cursor-pointer"
+                        className="p-2 rounded-xl bg-[#F1F5F9] hover:bg-red-100 text-[#334155] hover:text-[#DC2626] transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -608,20 +597,20 @@ export const AccountsTab: React.FC = () => {
               </div>
 
               {/* Two Bottom Boxes: TOTAL LITRES & TOTAL AMOUNT */}
-              <div className="p-3 bg-[#F4F6F0]/60 border-t border-[#E5E7EB] grid grid-cols-2 gap-2.5">
-                <div className="px-3 py-2 rounded-[12px] bg-white border border-[#E5E7EB]">
-                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+              <div className="p-3 bg-[#F1F5F9] border-t border-[#E2E8F0] grid grid-cols-2 gap-2.5">
+                <div className="px-3 py-2 rounded-[12px] bg-white border border-[#E2E8F0]">
+                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#64748B]">
                     TOTAL LITRES
                   </span>
-                  <span className="text-sm font-black text-[#111827] tabular-nums">
+                  <span className="text-sm font-black text-[#0B0B0C] tabular-nums">
                     {formatLitres2(group.totalLitres)}
                   </span>
                 </div>
-                <div className="px-3 py-2 rounded-[12px] bg-[#ECFDF5] border border-[#0F5132]/20">
-                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#0F5132]">
+                <div className="px-3 py-2 rounded-[12px] bg-[#093E78] border border-[#B8F200]/40">
+                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-white/80">
                     TOTAL AMOUNT
                   </span>
-                  <span className="text-sm font-black text-[#0F5132] tabular-nums">
+                  <span className="text-sm font-black text-[#B8F200] tabular-nums">
                     {formatCurrency2(group.totalAmount)}
                   </span>
                 </div>
@@ -631,30 +620,30 @@ export const AccountsTab: React.FC = () => {
         )}
       </section>
 
-      {/* Bottom Summary Cards: TOTAL ACCOUNT LITRES (Yellow) & TOTAL ACCOUNT CREDIT (Dark Green) */}
+      {/* Bottom Summary Cards */}
       <section className="grid grid-cols-2 gap-3">
-        <div className="bg-[#F59E0B] rounded-[16px] p-4 shadow-sm text-[#111827]">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#111827]/75 block">
+        <div className="bg-[#0B0B0C] rounded-[16px] p-4 border border-[#093E78]/60 shadow-sm text-white">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/75 block">
             TOTAL ACCOUNT LITRES
           </span>
-          <div className="text-xl font-black tabular-nums mt-1">
+          <div className="text-xl font-black text-[#B8F200] tabular-nums mt-1">
             {formatLitres2(totalAccountLitres)}
           </div>
         </div>
 
-        <div className="bg-[#0F5132] rounded-[16px] p-4 shadow-md shadow-[#0F5132]/20 text-white">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-100 block">
+        <div className="bg-gradient-to-br from-[#093E78] to-[#062952] rounded-[16px] p-4 border border-[#B8F200]/35 shadow-md shadow-[#093E78]/25 text-white">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/85 block">
             TOTAL ACCOUNT CREDIT
           </span>
-          <div className="text-xl font-black tabular-nums mt-1">
+          <div className="text-xl font-black text-[#B8F200] tabular-nums mt-1">
             {formatCurrency2(summary.totalAccountCredit)}
           </div>
         </div>
       </section>
 
       {/* ADD ACCOUNT VEHICLE Card at Bottom */}
-      <section className="bg-white rounded-[16px] border border-[#E5E7EB] p-4 shadow-[0_2px_10px_rgba(17,24,39,0.04)] space-y-3">
-        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+      <section className="bg-white rounded-[16px] border border-[#E2E8F0] p-4 shadow-[0_2px_10px_rgba(11,11,12,0.04)] space-y-3">
+        <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
           ADD ACCOUNT VEHICLE
         </h2>
         <form onSubmit={handleAddLorry} className="flex gap-2">
@@ -663,19 +652,19 @@ export const AccountsTab: React.FC = () => {
             value={newLorryName}
             onChange={(e) => setNewLorryName(e.target.value)}
             placeholder="e.g. IMAYAM BANANA or BLUE BIRD"
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F3F4F6] border border-transparent text-sm font-bold text-[#111827] placeholder:font-normal placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#0F5132] focus:ring-2 focus:ring-[#0F5132]/15"
+            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F1F5F9] border border-transparent text-sm font-bold text-[#0B0B0C] placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#093E78] focus:ring-2 focus:ring-[#B8F200]/50"
           />
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-[12px] bg-[#0F5132] hover:bg-[#0A3B24] text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-4 py-2.5 rounded-[12px] bg-[#093E78] hover:bg-[#072F5C] border border-[#B8F200]/45 text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#B8F200]" />
             Add Account
           </button>
         </form>
       </section>
 
-      {/* Manage Accounts Modal (Intentional Rename / Delete) */}
+      {/* Manage Accounts Modal */}
       {isManageOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
@@ -683,13 +672,13 @@ export const AccountsTab: React.FC = () => {
             onClick={() => setIsManageOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full sm:max-w-md max-h-[85dvh] bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E5E7EB]">
-            <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+          <div className="relative z-10 w-full sm:max-w-md max-h-[85dvh] bg-white rounded-t-3xl sm:rounded-[16px] shadow-2xl flex flex-col overflow-hidden border border-[#E2E8F0]">
+            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-[#111827]">
+                <h3 className="text-base font-extrabold text-[#0B0B0C]">
                   Manage Accounts
                 </h3>
-                <p className="text-xs text-[#6B7280]">
+                <p className="text-xs text-[#64748B]">
                   Rename or safely remove saved account vehicles
                 </p>
               </div>
@@ -697,7 +686,7 @@ export const AccountsTab: React.FC = () => {
                 type="button"
                 onClick={() => setIsManageOpen(false)}
                 aria-label="Close manage accounts"
-                className="p-2 rounded-xl text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
+                className="p-2 rounded-xl text-[#64748B] hover:text-[#0B0B0C] hover:bg-[#F1F5F9] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -716,7 +705,7 @@ export const AccountsTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteLorry(null)}
-                      className="flex-1 py-2 rounded-xl bg-white border border-red-200 text-xs font-bold text-[#111827] cursor-pointer"
+                      className="flex-1 py-2 rounded-xl bg-white border border-red-200 text-xs font-bold text-[#0B0B0C] cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -742,7 +731,7 @@ export const AccountsTab: React.FC = () => {
                 return (
                   <div
                     key={lorry.id}
-                    className="p-3 rounded-[12px] bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-between gap-2"
+                    className="p-3 rounded-[12px] bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-between gap-2"
                   >
                     {isRenaming ? (
                       <form
@@ -761,25 +750,25 @@ export const AccountsTab: React.FC = () => {
                           value={renameValue}
                           onChange={(e) => setRenameValue(e.target.value)}
                           autoFocus
-                          className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white border border-[#0F5132] text-sm font-bold text-[#111827] focus:outline-none"
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white border border-[#093E78] text-sm font-bold text-[#0B0B0C] focus:outline-none"
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 rounded-xl bg-[#0F5132] text-white text-xs font-bold cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-[#093E78] text-white text-xs font-bold cursor-pointer"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingId(null)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#E5E7EB] text-[#111827] text-xs font-bold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-[#E2E8F0] text-[#0B0B0C] text-xs font-bold cursor-pointer"
                         >
                           Cancel
                         </button>
                       </form>
                     ) : (
                       <>
-                        <span className="text-sm font-extrabold text-[#111827] truncate">
+                        <span className="text-sm font-extrabold text-[#0B0B0C] truncate">
                           {lorry.name}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -790,7 +779,7 @@ export const AccountsTab: React.FC = () => {
                               setRenameValue(lorry.name);
                             }}
                             aria-label={`Edit ${lorry.name}`}
-                            className="p-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#FEF3C7] text-[#374151] hover:text-[#92400E] cursor-pointer"
+                            className="p-2 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#093E78]/10 text-[#334155] hover:text-[#093E78] cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -798,7 +787,7 @@ export const AccountsTab: React.FC = () => {
                             type="button"
                             onClick={() => setConfirmDeleteLorry(lorry)}
                             aria-label={`Delete ${lorry.name}`}
-                            className="p-2 rounded-xl bg-white border border-[#E5E7EB] hover:bg-red-50 text-[#374151] hover:text-[#DC2626] cursor-pointer"
+                            className="p-2 rounded-xl bg-white border border-[#E2E8F0] hover:bg-red-50 text-[#334155] hover:text-[#DC2626] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

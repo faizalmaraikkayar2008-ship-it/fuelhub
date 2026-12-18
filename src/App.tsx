@@ -47,7 +47,7 @@ const FuelHubShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-[#F4F6F0] text-[#111827] flex flex-col">
+    <div className="min-h-dvh bg-[#F1F5F9] text-[#0B0B0C] flex flex-col">
       <Header
         onOpenMenu={() => setIsMenuOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}

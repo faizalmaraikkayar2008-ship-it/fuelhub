@@ -4,8 +4,8 @@
   "description": "Universal plug-and-play petrol pump shift management app",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090D0B",
-  "theme_color": "#0F5132",
+  "background_color": "#0B0B0C",
+  "theme_color": "#0B0B0C",
   "icons": [
     {
       "src": "/logo.png",
