@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fuel-hub-v4';
+const CACHE_NAME = 'fuel-hub-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -6,7 +6,9 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['/fuelhub-logo.png', '/manifest.webmanifest']).catch(() => {})
+        cache
+          .addAll(['/logo.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'])
+          .catch(() => {})
       )
   );
 });

@@ -63,7 +63,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
         <div className="p-5 bg-[#0B0B0C] text-white flex items-center justify-between shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3">
             <img
-              src="/fuelhub-logo.png"
+              src="/logo.png"
               alt="Fuel Hub"
               className="w-10 h-10 rounded-xl bg-[#0B0B0C] object-cover ring-1 ring-[#B8F200]/50 shrink-0"
             />
