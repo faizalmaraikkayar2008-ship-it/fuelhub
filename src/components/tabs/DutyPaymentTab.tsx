@@ -22,7 +22,6 @@ export const DutyPaymentTab: React.FC = () => {
   const [selectedRecipientId, setSelectedRecipientId] = useState(
     state.savedRecipients[0]?.id || ''
   );
-  const [description, setDescription] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
 
@@ -130,11 +129,9 @@ export const DutyPaymentTab: React.FC = () => {
 
     if (!targetRecipient) return;
 
-    const trimmedDesc = description.trim();
     const payload: Omit<DutyPaymentEntry, 'id' | 'createdAt'> = {
       recipientId: targetRecipient.id,
       recipientName: targetRecipient.name,
-      description: trimmedDesc || undefined,
       amount: amt,
     };
 
@@ -144,14 +141,12 @@ export const DutyPaymentTab: React.FC = () => {
     } else {
       addDutyPayment(payload);
     }
-    setDescription('');
     setPaymentAmount('');
   };
 
   const startEditPayment = (entry: DutyPaymentEntry) => {
     setEditingPaymentId(entry.id);
     setSelectedRecipientId(entry.recipientId);
-    setDescription(entry.description || '');
     setPaymentAmount(String(entry.amount));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -175,7 +170,6 @@ export const DutyPaymentTab: React.FC = () => {
               type="button"
               onClick={() => {
                 setEditingPaymentId(null);
-                setDescription('');
                 setPaymentAmount('');
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
@@ -205,23 +199,6 @@ export const DutyPaymentTab: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="duty-payment-description"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
-              {t.description}
-            </label>
-            <input
-              id="duty-payment-description"
-              type="text"
-              placeholder={t.optionalNote}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-            />
           </div>
 
           <div>
@@ -335,7 +312,6 @@ export const DutyPaymentTab: React.FC = () => {
                   <th className="py-2.5 px-2 whitespace-nowrap">
                     {t.recipientColumn}
                   </th>
-                  <th className="py-2.5 px-2">{t.description}</th>
                   <th className="py-2.5 px-2 text-right whitespace-nowrap">
                     {t.amount}
                   </th>
@@ -356,9 +332,6 @@ export const DutyPaymentTab: React.FC = () => {
                         {item.recipientName}
                       </span>
                     </td>
-                    <td className="py-3 px-2 text-xs font-semibold text-[#2A0E0E] max-w-[140px] truncate">
-                      {item.description?.trim() || '—'}
-                    </td>
                     <td className="py-3 px-2 text-right font-black text-[#2A0E0E] tabular-nums whitespace-nowrap">
                       {formatCurrency2(item.amount)}
                     </td>
@@ -377,7 +350,6 @@ export const DutyPaymentTab: React.FC = () => {
                           onClick={() => {
                             if (editingPaymentId === item.id) {
                               setEditingPaymentId(null);
-                              setDescription('');
                               setPaymentAmount('');
                             }
                             deleteDutyPayment(item.id);

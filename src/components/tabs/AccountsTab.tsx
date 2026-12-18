@@ -72,7 +72,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [selectedLorryId, setSelectedLorryId] = useState<string>(
     () => state.savedLorries[0]?.id || ''
   );
-  const [vehicleNumber, setVehicleNumber] = useState('');
   const [fuelType, setFuelType] = useState<FuelType | 'other'>('petrol');
   const [pumpLabel, setPumpLabel] = useState(() => getDefaultPumpLabel('petrol'));
   const [litres, setLitres] = useState('');
@@ -239,7 +238,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   };
 
   const resetForm = () => {
-    setVehicleNumber('');
     setLitres('');
     setPricePerLitre(resolveFuelRate(fuelType, pumpLabel));
     setEditingId(null);
@@ -274,7 +272,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     const payload = {
       lorryId: targetLorry.id,
       lorryName: targetLorry.name,
-      vehicleNumber: vehicleNumber.trim(),
+      vehicleNumber: '',
       fuelType,
       pumpLabel,
       litres: litres.trim(),
@@ -292,7 +290,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const startEditEntry = (entry: AccountEntry) => {
     setEditingId(entry.id);
     setSelectedLorryId(entry.lorryId);
-    setVehicleNumber(entry.vehicleNumber || '');
     setFuelType(entry.fuelType);
     setPumpLabel(entry.pumpLabel);
     setLitres(entry.litres);
@@ -409,25 +406,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
-          {/* 1. VEHICLE NUMBER */}
-          <div>
-            <label
-              htmlFor="account-vehicle-number"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
-              {t.vehicleNumber}
-            </label>
-            <input
-              id="account-vehicle-number"
-              type="text"
-              value={vehicleNumber}
-              onChange={(e) => setVehicleNumber(e.target.value)}
-              placeholder={t.optional}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-            />
-          </div>
-
-          {/* 2. LITRES */}
+          {/* 1. LITRES */}
           <div>
             <label
               htmlFor="account-litres"

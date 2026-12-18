@@ -22,7 +22,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [category, setCategory] = useState(
     state.savedExpenseCategories[0] || 'Tea / Food'
   );
-  const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -101,19 +100,17 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     if (numericAmount <= 0) return;
 
     if (editingId) {
-      updateExpense(editingId, trimmedCategory, numericAmount, description);
+      updateExpense(editingId, trimmedCategory, numericAmount);
       setEditingId(null);
     } else {
-      addExpense(trimmedCategory, numericAmount, description);
+      addExpense(trimmedCategory, numericAmount);
     }
-    setDescription('');
     setAmount('');
   };
 
   const startEdit = (item: ExpenseEntry) => {
     setEditingId(item.id);
     setCategory(item.category);
-    setDescription(item.description || '');
     setAmount(String(item.amount));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -151,7 +148,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
               onClick={() => {
                 setEditingId(null);
                 setCategory(state.savedExpenseCategories[0] || 'Tea / Food');
-                setDescription('');
                 setAmount('');
               }}
               className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
@@ -181,23 +177,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="expense-description"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
-              {t.description}
-            </label>
-            <input
-              id="expense-description"
-              type="text"
-              placeholder={t.optionalNote}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#A3A8A2] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-            />
           </div>
 
           <div>
@@ -306,7 +285,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                 <tr className="bg-[#F4F1EC] border-b border-[#E6E0D6] text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
                   <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">{t.time}</th>
                   <th className="py-2.5 px-2 whitespace-nowrap">{t.category}</th>
-                  <th className="py-2.5 px-2">{t.description}</th>
                   <th className="py-2.5 px-2 text-right whitespace-nowrap">
                     {t.amount}
                   </th>
@@ -327,9 +305,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                         {item.category}
                       </span>
                     </td>
-                    <td className="py-3 px-2 text-xs font-semibold text-[#2A0E0E] max-w-[140px] truncate">
-                      {item.description?.trim() || '—'}
-                    </td>
                     <td className="py-3 px-2 text-right font-black text-[#2A0E0E] tabular-nums whitespace-nowrap">
                       {formatCurrency2(item.amount)}
                     </td>
@@ -348,7 +323,6 @@ export const ExpensesTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                           onClick={() => {
                             if (editingId === item.id) {
                               setEditingId(null);
-                              setDescription('');
                               setAmount('');
                             }
                             deleteExpense(item.id);
