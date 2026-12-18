@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ChevronRight,
+  Copy,
   History,
+  MessageCircle,
   Pencil,
   Printer,
   X,
@@ -11,6 +14,10 @@ import {
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { ActiveTab } from '../../types/fuelHub';
 import { formatCurrency2 } from '../../utils/calculations';
+import {
+  copyShiftSummaryToClipboard,
+  shareReportOnWhatsApp,
+} from '../../utils/shareReport';
 import { CashDenominationBreakdownCard } from '../CashDenominationBreakdownCard';
 import { PrintableShiftReport } from '../PrintableShiftReport';
 import { ShiftReportBreakdown } from '../ShiftReportBreakdown';
@@ -37,6 +44,7 @@ export const SettleTab: React.FC<{
 
   const [showConfirmComplete, setShowConfirmComplete] = useState(false);
   const [showQuickEdit, setShowQuickEdit] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const isExact = Math.abs(summary.difference) < 0.01;
   const isExcess = summary.difference > 0.01;
@@ -46,8 +54,34 @@ export const SettleTab: React.FC<{
     Boolean(state.denominationsSavedAt) ||
     Object.values(state.denominations).some((v) => String(v).trim() !== '');
 
+  const currentShareData = {
+    timestamp: new Date().toLocaleString(),
+    pumps: state.pumps,
+    accountEntries: state.accountEntries,
+    oilSales: state.oilSales,
+    dutyOil: state.dutyOil,
+    waterSales: state.waterSales,
+    dutyPayments: state.dutyPayments,
+    paytm: state.paytm,
+    expenses: state.expenses,
+    denominations: state.denominations,
+    summary,
+  };
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCopySummary = async () => {
+    const ok = await copyShiftSummaryToClipboard(currentShareData);
+    if (ok) {
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
+    }
+  };
+
+  const handleShareWhatsApp = () => {
+    shareReportOnWhatsApp(currentShareData);
   };
 
   const handleConfirmComplete = () => {
@@ -102,34 +136,65 @@ export const SettleTab: React.FC<{
           onEditDenomination={() => onNavigateTab('denomination')}
         />
 
-        {/* Actions: Edit, Print / Save as PDF, Complete Shift */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-2">
-          <button
-            type="button"
-            onClick={() => setShowQuickEdit(true)}
-            className="py-3.5 px-4 rounded-[16px] bg-[#EAD2AC] border-2 border-[#560B0B]/25 text-[#560B0B] hover:brightness-95 font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <Pencil className="w-4 h-4" />
-            Edit
-          </button>
+        {/* Actions: Share on WhatsApp, Copy Summary, Print / Save as PDF, Edit, Complete Shift */}
+        <div className="space-y-2.5 pb-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="py-3.5 px-4 rounded-[16px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Share on WhatsApp
+            </button>
 
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="py-3.5 px-4 rounded-[16px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            Print / Save as PDF
-          </button>
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="py-3.5 px-4 rounded-[16px] bg-[#EAD2AC] hover:brightness-95 border-2 border-[#560B0B]/25 text-[#560B0B] font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[2.8]" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  Copy Summary
+                </>
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowConfirmComplete(true)}
-            className="py-3.5 px-4 rounded-[16px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
-            Complete Shift
-          </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="py-3.5 px-4 rounded-[16px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Print / Save as PDF
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowQuickEdit(true)}
+              className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Pencil className="w-4 h-4 text-[#560B0B]" />
+              Edit
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowConfirmComplete(true)}
+              className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
+              Complete Shift
+            </button>
+          </div>
         </div>
       </div>
 

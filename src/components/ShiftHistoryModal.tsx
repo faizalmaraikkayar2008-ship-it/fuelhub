@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   History,
+  MessageCircle,
   Pencil,
   Printer,
   Trash2,
@@ -11,6 +14,10 @@ import {
 import { useFuelHub } from '../context/FuelHubContext';
 import type { CompletedShiftRecord } from '../types/fuelHub';
 import { formatCurrency } from '../utils/calculations';
+import {
+  copyShiftSummaryToClipboard,
+  shareReportOnWhatsApp,
+} from '../utils/shareReport';
 import { CashDenominationBreakdownCard } from './CashDenominationBreakdownCard';
 import { EditArchivedShiftModal } from './EditArchivedShiftModal';
 import { PrintableShiftReport } from './PrintableShiftReport';
@@ -34,6 +41,7 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
   const [printingRecord, setPrintingRecord] = useState<CompletedShiftRecord | null>(
     null
   );
+  const [copiedRecordId, setCopiedRecordId] = useState<string | null>(null);
 
   useEffect(() => {
     const handleAfterPrint = () => setPrintingRecord(null);
@@ -43,11 +51,35 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
 
   if (!isOpen) return null;
 
+  const buildShareData = (record: CompletedShiftRecord) => ({
+    timestamp: new Date(record.completedAt).toLocaleString(),
+    pumps: record.pumps,
+    accountEntries: record.accountEntries,
+    oilSales: record.oilSales,
+    dutyOil: record.dutyOil,
+    waterSales: record.waterSales,
+    dutyPayments: record.dutyPayments,
+    paytm: record.paytm,
+    expenses: record.expenses,
+    denominations: record.denominations,
+    summary: record.summary,
+  });
+
   const handlePrintRecord = (record: CompletedShiftRecord) => {
     setPrintingRecord(record);
     setTimeout(() => {
       window.print();
     }, 60);
+  };
+
+  const handleCopyRecord = async (record: CompletedShiftRecord) => {
+    const ok = await copyShiftSummaryToClipboard(buildShareData(record));
+    if (ok) {
+      setCopiedRecordId(record.id);
+      setTimeout(() => {
+        setCopiedRecordId((curr) => (curr === record.id ? null : curr));
+      }, 2000);
+    }
   };
 
   return (
@@ -255,9 +287,9 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAD2AC] hover:brightness-95 text-[#560B0B] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] text-xs font-bold cursor-pointer"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5 text-[#560B0B]" />
                             Edit
                           </button>
                           <button
@@ -270,8 +302,33 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           </button>
                           <button
                             type="button"
+                            onClick={() => shareReportOnWhatsApp(buildShareData(record))}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-bold cursor-pointer"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            Share on WhatsApp
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRecord(record)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAD2AC] hover:brightness-95 text-[#560B0B] text-xs font-bold cursor-pointer"
+                          >
+                            {copiedRecordId === record.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                                Copied!
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                Copy Summary
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handlePrintRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border-2 border-[#560B0B] hover:bg-[#EAD2AC]/20 text-[#560B0B] text-xs font-bold cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             Print / Save as PDF

@@ -2,30 +2,19 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 
-interface FireflyEmber {
+interface FuelBubble {
   x: number;
   y: number;
-  vx: number;
   vy: number;
   radius: number;
-  phase: number;
-  speed: number;
+  wobblePhase: number;
+  wobbleSpeed: number;
+  wobbleAmp: number;
   alpha: number;
   isCream: boolean;
 }
 
-interface SilkRibbon {
-  yRatio: number;
-  amp: number;
-  freq: number;
-  speed: number;
-  phase: number;
-  width: number;
-  alpha: number;
-  isCream: boolean;
-}
-
-interface TrailingEmber {
+interface NozzleSpark {
   x: number;
   y: number;
   vx: number;
@@ -63,56 +52,53 @@ export const StartShiftScreen: React.FC = () => {
 
     resize();
 
-    const ribbons: SilkRibbon[] = [
-      { yRatio: 0.24, amp: 46, freq: 0.0055, speed: 0.85, phase: 0.0, width: 2.6, alpha: 0.22, isCream: true },
-      { yRatio: 0.34, amp: 58, freq: 0.0046, speed: -0.68, phase: 1.4, width: 1.9, alpha: 0.18, isCream: false },
-      { yRatio: 0.46, amp: 64, freq: 0.0052, speed: 0.92, phase: 2.6, width: 3.1, alpha: 0.24, isCream: true },
-      { yRatio: 0.58, amp: 52, freq: 0.0048, speed: -0.78, phase: 3.8, width: 2.1, alpha: 0.17, isCream: false },
-      { yRatio: 0.72, amp: 44, freq: 0.0061, speed: 0.72, phase: 5.0, width: 2.4, alpha: 0.2, isCream: true },
-    ];
-
-    const fireflyCount = Math.min(48, Math.max(24, Math.floor((width * height) / 26000)));
-    const fireflies: FireflyEmber[] = Array.from({ length: fireflyCount }, (_, i) => ({
+    // Ambient Rising Fuel Droplets / Micro-Bubbles inside gauge glass
+    const bubbleCount = Math.min(54, Math.max(26, Math.floor((width * height) / 22000)));
+    const bubbles: FuelBubble[] = Array.from({ length: bubbleCount }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.42,
-      vy: -0.15 - Math.random() * 0.35,
-      radius: 2.2 + Math.random() * 4.5,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.02 + Math.random() * 0.025,
-      alpha: 0.35 + Math.random() * 0.45,
+      vy: 0.35 + Math.random() * 0.75,
+      radius: 1.8 + Math.random() * 4.2,
+      wobblePhase: Math.random() * Math.PI * 2,
+      wobbleSpeed: 0.015 + Math.random() * 0.025,
+      wobbleAmp: 0.25 + Math.random() * 0.55,
+      alpha: 0.25 + Math.random() * 0.45,
       isCream: i % 3 !== 2,
     }));
 
-    const trailEmbers: TrailingEmber[] = [];
+    const sparks: NozzleSpark[] = [];
 
     const pointer = {
       targetX: width * 0.5,
-      targetY: height * 0.4,
+      targetY: height * 0.38,
       x: width * 0.5,
-      y: height * 0.4,
-      vx: 0,
-      vy: 0,
+      y: height * 0.38,
+      speed: 0,
+      angle: -Math.PI * 0.35,
+      gaugeRotation: 0,
       active: false,
-      lastTrailX: width * 0.5,
-      lastTrailY: height * 0.4,
+      lastSparkX: width * 0.5,
+      lastSparkY: height * 0.38,
     };
 
-    const spawnTrailEmbers = (x: number, y: number, dx: number, dy: number) => {
-      for (let i = 0; i < 2; i++) {
-        trailEmbers.push({
-          x: x + (Math.random() - 0.5) * 14,
-          y: y + (Math.random() - 0.5) * 14,
-          vx: -dx * 0.045 + (Math.random() - 0.5) * 0.85,
-          vy: -dy * 0.045 - 0.25 + (Math.random() - 0.5) * 0.7,
+    const emitSparks = (x: number, y: number, dx: number, dy: number, burst = false) => {
+      const count = burst ? 8 : 3;
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const kick = burst ? 1.6 + Math.random() * 2.2 : 0.6 + Math.random() * 1.4;
+        sparks.push({
+          x: x + Math.cos(theta) * (burst ? 18 : 8),
+          y: y + Math.sin(theta) * (burst ? 18 : 8),
+          vx: Math.cos(theta) * kick - dx * 0.05,
+          vy: Math.sin(theta) * kick - dy * 0.05 - 0.35,
           life: 0,
-          maxLife: 32 + Math.random() * 18,
-          radius: 2.4 + Math.random() * 3.8,
-          isCream: i === 0 || Math.random() > 0.3,
+          maxLife: 24 + Math.random() * 18,
+          radius: 1.5 + Math.random() * 2.4,
+          isCream: i % 3 !== 2,
         });
       }
-      if (trailEmbers.length > 75) {
-        trailEmbers.splice(0, trailEmbers.length - 75);
+      if (sparks.length > 90) {
+        sparks.splice(0, sparks.length - 90);
       }
     };
 
@@ -123,17 +109,24 @@ export const StartShiftScreen: React.FC = () => {
       pointer.targetY = y;
       pointer.active = true;
 
-      if (Math.hypot(x - pointer.lastTrailX, y - pointer.lastTrailY) > 10) {
-        pointer.lastTrailX = x;
-        pointer.lastTrailY = y;
-        spawnTrailEmbers(x, y, dx, dy);
+      const stepDist = Math.hypot(x - pointer.lastSparkX, y - pointer.lastSparkY);
+      if (stepDist > 8) {
+        pointer.lastSparkX = x;
+        pointer.lastSparkY = y;
+        emitSparks(x, y, dx, dy, false);
       }
     };
 
     const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
+    const onMouseDown = (e: MouseEvent) => {
+      handleMove(e.clientX, e.clientY);
+      emitSparks(e.clientX, e.clientY, 0, 0, true);
+    };
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches[0]) {
-        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        const { clientX, clientY } = e.touches[0];
+        handleMove(clientX, clientY);
+        emitSparks(clientX, clientY, 0, 0, true);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -147,6 +140,7 @@ export const StartShiftScreen: React.FC = () => {
 
     window.addEventListener('resize', resize);
     window.addEventListener('mousemove', onMouseMove, { passive: true });
+    window.addEventListener('mousedown', onMouseDown, { passive: true });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('mouseleave', onLeave);
@@ -154,210 +148,252 @@ export const StartShiftScreen: React.FC = () => {
     let tick = 0;
 
     const render = () => {
-      tick += 0.016;
+      tick += 0.018;
 
-      // Deep Maroon canvas backdrop with subtle depth vignette (#560B0B -> #3B0606 edges)
-      const bgGrad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.4,
-        20,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.85
-      );
-      bgGrad.addColorStop(0, '#560B0B');
-      bgGrad.addColorStop(0.65, '#4A0909');
-      bgGrad.addColorStop(1, '#3B0606');
-      ctx.fillStyle = bgGrad;
+      // Solid Deep Maroon background (#560B0C)
+      ctx.fillStyle = '#560B0C';
       ctx.fillRect(0, 0, width, height);
 
       if (!pointer.active) {
         pointer.targetX =
-          width * 0.5 + Math.cos(tick * 0.72) * Math.min(150, width * 0.22);
+          width * 0.5 + Math.cos(tick * 0.7) * Math.min(130, width * 0.2);
         pointer.targetY =
-          height * 0.42 + Math.sin(tick * 0.95) * Math.min(95, height * 0.14);
+          height * 0.39 + Math.sin(tick * 0.95) * Math.min(85, height * 0.12);
       }
 
       const prevX = pointer.x;
       const prevY = pointer.y;
-      pointer.x += (pointer.targetX - pointer.x) * 0.085;
-      pointer.y += (pointer.targetY - pointer.y) * 0.085;
-      pointer.vx = pointer.x - prevX;
-      pointer.vy = pointer.y - prevY;
+      pointer.x += (pointer.targetX - pointer.x) * 0.13;
+      pointer.y += (pointer.targetY - pointer.y) * 0.13;
 
-      // Soft warm champagne aura behind center logo
-      const logoAura = ctx.createRadialGradient(
+      const moveDx = pointer.x - prevX;
+      const moveDy = pointer.y - prevY;
+      const instantSpeed = Math.hypot(moveDx, moveDy);
+      pointer.speed = pointer.speed * 0.85 + instantSpeed * 0.15;
+      pointer.gaugeRotation += 0.008 + Math.min(0.08, pointer.speed * 0.0045);
+
+      if (instantSpeed > 0.4) {
+        const targetAngle = Math.atan2(moveDy, moveDx);
+        pointer.angle = targetAngle;
+      }
+
+      // Soft ambient cream halo behind center logo
+      const logoGlow = ctx.createRadialGradient(
         width * 0.5,
-        height * 0.39,
-        12,
+        height * 0.38,
+        10,
         width * 0.5,
-        height * 0.39,
-        260
+        height * 0.38,
+        250
       );
-      logoAura.addColorStop(0, 'rgba(234, 210, 172, 0.16)');
-      logoAura.addColorStop(0.55, 'rgba(163, 168, 162, 0.06)');
-      logoAura.addColorStop(1, 'rgba(86, 11, 11, 0)');
-      ctx.fillStyle = logoAura;
+      logoGlow.addColorStop(0, 'rgba(234, 210, 172, 0.15)');
+      logoGlow.addColorStop(0.55, 'rgba(163, 168, 162, 0.05)');
+      logoGlow.addColorStop(1, 'rgba(86, 11, 12, 0)');
+      ctx.fillStyle = logoGlow;
       ctx.beginPath();
-      ctx.arc(width * 0.5, height * 0.39, 260, 0, Math.PI * 2);
+      ctx.arc(width * 0.5, height * 0.38, 250, 0, Math.PI * 2);
       ctx.fill();
 
-      // Magnetic fluid halo gracefully following pointer
-      const haloRadius = 210 + Math.sin(tick * 2.1) * 14;
-      const fluidHalo = ctx.createRadialGradient(
+      // 1. Ambient Rising Fuel Droplets / Micro-Bubbles
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        b.wobblePhase += b.wobbleSpeed;
+
+        // Gentle magnetic repulsion/swirl around nozzle gauge
+        const dx = b.x - pointer.x;
+        const dy = b.y - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        let pushX = 0;
+        let pushY = 0;
+        if (dist < 130 && dist > 1) {
+          const factor = (1 - dist / 130) * 1.4;
+          pushX = (dx / dist) * factor;
+          pushY = (dy / dist) * factor;
+        }
+
+        b.y -= b.vy;
+        b.x += Math.sin(b.wobblePhase) * b.wobbleAmp + pushX;
+        b.y += pushY * 0.4;
+
+        if (b.y < -16) {
+          b.y = height + 16;
+          b.x = Math.random() * width;
+        }
+        if (b.x < -16) b.x = width + 16;
+        if (b.x > width + 16) b.x = -16;
+
+        const rgb = b.isCream ? '234, 210, 172' : '163, 168, 162';
+        const glowRadius = b.radius * 2.8;
+        const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, glowRadius);
+        grad.addColorStop(0, `rgba(${rgb}, ${b.alpha * 0.55})`);
+        grad.addColorStop(0.55, `rgba(${rgb}, ${b.alpha * 0.16})`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp droplet rim + tiny specular highlight
+        ctx.strokeStyle = `rgba(${rgb}, ${b.alpha * 0.85})`;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, b.alpha * 1.15)})`;
+        ctx.beginPath();
+        ctx.arc(
+          b.x - b.radius * 0.3,
+          b.y - b.radius * 0.3,
+          Math.max(0.7, b.radius * 0.25),
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      // 2. Interactive Fuel Dispenser Gauge Arcs & Tick Marks around Pointer
+      const energyBoost = Math.min(1, pointer.speed / 14);
+      const gaugeScale = pointer.active ? 1 + energyBoost * 0.16 : 0.92;
+      const outerR = 76 * gaugeScale;
+      const midR = 56 * gaugeScale;
+      const innerR = 36 * gaugeScale;
+
+      // Soft gauge glow behind pointer
+      const pointerHalo = ctx.createRadialGradient(
         pointer.x,
         pointer.y,
         0,
         pointer.x,
         pointer.y,
-        haloRadius
+        outerR * 1.85
       );
-      fluidHalo.addColorStop(0, 'rgba(234, 210, 172, 0.26)');
-      fluidHalo.addColorStop(0.35, 'rgba(163, 168, 162, 0.12)');
-      fluidHalo.addColorStop(0.7, 'rgba(234, 210, 172, 0.04)');
-      fluidHalo.addColorStop(1, 'rgba(86, 11, 11, 0)');
-      ctx.fillStyle = fluidHalo;
+      pointerHalo.addColorStop(
+        0,
+        `rgba(234, 210, 172, ${pointer.active ? 0.24 : 0.12})`
+      );
+      pointerHalo.addColorStop(0.5, 'rgba(163, 168, 162, 0.08)');
+      pointerHalo.addColorStop(1, 'rgba(86, 11, 12, 0)');
+      ctx.fillStyle = pointerHalo;
       ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, haloRadius, 0, Math.PI * 2);
+      ctx.arc(pointer.x, pointer.y, outerR * 1.85, 0, Math.PI * 2);
       ctx.fill();
 
-      // Silky flowing Champagne Cream & Metallic Silver light ribbons (NO grids)
-      const segments = 22;
-      for (let r = 0; r < ribbons.length; r++) {
-        const rb = ribbons[r];
-        const baseY = height * rb.yRatio;
-        const pts: { x: number; y: number }[] = [];
+      ctx.save();
+      ctx.translate(pointer.x, pointer.y);
 
-        for (let s = 0; s <= segments; s++) {
-          const px = (s / segments) * (width + 80) - 40;
-          const wave =
-            Math.sin(px * rb.freq + tick * rb.speed + rb.phase) * rb.amp +
-            Math.cos(px * rb.freq * 0.55 - tick * rb.speed * 0.7) * (rb.amp * 0.45);
+      // Outer Fuel Meter Gauge Arcs (Warm Cream #EAD2AC)
+      ctx.save();
+      ctx.rotate(pointer.gaugeRotation);
+      ctx.strokeStyle = `rgba(234, 210, 172, ${0.32 + energyBoost * 0.45})`;
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#EAD2AC';
+      ctx.shadowBlur = 12;
 
-          const dx = px - pointer.x;
-          const dy = baseY + wave - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          let swirlY = 0;
-          let swirlX = 0;
-          if (dist < 240 && dist > 1) {
-            const pull = Math.pow(1 - dist / 240, 2);
-            // Smooth liquid silk swirl around pointer
-            swirlY = -dy * pull * 0.42 + Math.sin(tick * 2.4 + r) * pull * 16;
-            swirlX = (pointer.vx * 1.4 - dx * 0.05) * pull;
-          }
-
-          pts.push({
-            x: px + swirlX,
-            y: baseY + wave + swirlY,
-          });
-        }
-
-        // Outer soft silk glow stroke
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = rb.isCream
-          ? `rgba(234, 210, 172, ${rb.alpha})`
-          : `rgba(163, 168, 162, ${rb.alpha})`;
-        ctx.lineWidth = rb.width * 2.6;
-        ctx.shadowColor = rb.isCream ? '#EAD2AC' : '#A3A8A2';
-        ctx.shadowBlur = 18;
-
+      for (let a = 0; a < 3; a++) {
+        const startA = (a * Math.PI * 2) / 3 + 0.18;
+        const endA = startA + Math.PI * 0.46;
         ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let s = 1; s < pts.length - 1; s++) {
-          const xc = (pts[s].x + pts[s + 1].x) * 0.5;
-          const yc = (pts[s].y + pts[s + 1].y) * 0.5;
-          ctx.quadraticCurveTo(pts[s].x, pts[s].y, xc, yc);
-        }
-        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ctx.arc(0, 0, outerR, startA, endA);
         ctx.stroke();
-
-        // Inner bright silk core filament
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = rb.isCream
-          ? `rgba(234, 210, 172, ${rb.alpha * 1.65})`
-          : `rgba(163, 168, 162, ${rb.alpha * 1.5})`;
-        ctx.lineWidth = rb.width * 0.65;
-        ctx.stroke();
-        ctx.restore();
       }
 
-      // Glowing bokeh firefly embers swirling gracefully around pointer
-      for (let i = 0; i < fireflies.length; i++) {
-        const f = fireflies[i];
-        f.phase += f.speed;
-
-        const dx = pointer.x - f.x;
-        const dy = pointer.y - f.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist < 220 && dist > 6) {
-          const influence = (1 - dist / 220) * 0.032;
-          // Gentle orbital swirl + soft magnetic pull
-          f.vx += (dx / dist) * influence * 0.65 - (dy / dist) * influence * 0.75;
-          f.vy += (dy / dist) * influence * 0.65 + (dx / dist) * influence * 0.75;
-        }
-
-        f.vx *= 0.985;
-        f.vy *= 0.985;
-        f.x += f.vx + Math.sin(f.phase) * 0.32;
-        f.y += f.vy + Math.cos(f.phase * 0.8) * 0.22;
-
-        if (f.x < -20) f.x = width + 20;
-        if (f.x > width + 20) f.x = -20;
-        if (f.y < -20) f.y = height + 20;
-        if (f.y > height + 20) f.y = -20;
-
-        const twinkle = 0.55 + 0.45 * Math.sin(f.phase * 1.6);
-        const alpha = f.alpha * twinkle;
-        const colorRgb = f.isCream ? '234, 210, 172' : '163, 168, 162';
-
-        // Soft bokeh halo
-        const bokeh = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius * 3.2);
-        bokeh.addColorStop(0, `rgba(${colorRgb}, ${alpha * 0.9})`);
-        bokeh.addColorStop(0.45, `rgba(${colorRgb}, ${alpha * 0.28})`);
-        bokeh.addColorStop(1, `rgba(${colorRgb}, 0)`);
-        ctx.fillStyle = bokeh;
+      // Outer radial fuel gauge tick marks
+      const outerTicks = 24;
+      for (let t = 0; t < outerTicks; t++) {
+        const ta = (t / outerTicks) * Math.PI * 2;
+        const isMajor = t % 4 === 0;
+        const r1 = outerR - (isMajor ? 9 : 5);
+        const r2 = outerR - 1;
+        ctx.strokeStyle = isMajor
+          ? `rgba(234, 210, 172, ${0.55 + energyBoost * 0.35})`
+          : `rgba(163, 168, 162, ${0.35 + energyBoost * 0.35})`;
+        ctx.lineWidth = isMajor ? 1.6 : 0.95;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius * 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(Math.cos(ta) * r1, Math.sin(ta) * r1);
+        ctx.lineTo(Math.cos(ta) * r2, Math.sin(ta) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
 
-        // Crisp bright ember core
-        ctx.fillStyle = `rgba(${colorRgb}, ${Math.min(1, alpha * 1.25)})`;
+      // Counter-rotating Middle Metallic Silver Gauge Ring (#A3A8A2)
+      ctx.save();
+      ctx.rotate(-pointer.gaugeRotation * 1.35);
+      ctx.strokeStyle = `rgba(163, 168, 162, ${0.38 + energyBoost * 0.42})`;
+      ctx.lineWidth = 1.4;
+      ctx.shadowColor = '#A3A8A2';
+      ctx.shadowBlur = 10;
+
+      for (let a = 0; a < 2; a++) {
+        const startA = a * Math.PI + 0.25;
+        const endA = startA + Math.PI * 0.72;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.radius * 0.42, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(0, 0, midR, startA, endA);
+        ctx.stroke();
       }
 
-      // Pointer trailing bokeh embers
-      for (let i = trailEmbers.length - 1; i >= 0; i--) {
-        const t = trailEmbers[i];
-        t.x += t.vx;
-        t.y += t.vy;
-        t.life += 1;
-        const progress = 1 - t.life / t.maxLife;
+      const midTicks = 16;
+      for (let t = 0; t < midTicks; t++) {
+        const ta = (t / midTicks) * Math.PI * 2;
+        ctx.strokeStyle = `rgba(234, 210, 172, ${0.3 + energyBoost * 0.4})`;
+        ctx.lineWidth = t % 2 === 0 ? 1.2 : 0.75;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (midR - 5), Math.sin(ta) * (midR - 5));
+        ctx.lineTo(Math.cos(ta) * midR, Math.sin(ta) * midR);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Inner Sweeping Fuel Gauge Arc & Needle
+      ctx.save();
+      ctx.rotate(pointer.angle + Math.sin(tick * 2) * 0.12);
+      ctx.strokeStyle = `rgba(234, 210, 172, ${0.48 + energyBoost * 0.45})`;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#EAD2AC';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.stroke();
+
+      // Gauge needle tip
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(innerR + 12, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#EAD2AC';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+
+      // 3. Magnetic Nozzle Sparks trailing the pointer
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.96;
+        sp.vy *= 0.96;
+        sp.life += 1;
+
+        const progress = 1 - sp.life / sp.maxLife;
         if (progress <= 0) {
-          trailEmbers.splice(i, 1);
+          sparks.splice(i, 1);
           continue;
         }
 
-        const colorRgb = t.isCream ? '234, 210, 172' : '163, 168, 162';
-        const emberGlow = ctx.createRadialGradient(
-          t.x,
-          t.y,
-          0,
-          t.x,
-          t.y,
-          t.radius * 2.8 * progress
-        );
-        emberGlow.addColorStop(0, `rgba(${colorRgb}, ${progress * 0.9})`);
-        emberGlow.addColorStop(0.5, `rgba(${colorRgb}, ${progress * 0.3})`);
-        emberGlow.addColorStop(1, `rgba(${colorRgb}, 0)`);
-        ctx.fillStyle = emberGlow;
+        const rgb = sp.isCream ? '234, 210, 172' : '163, 168, 162';
+        ctx.save();
+        ctx.globalAlpha = progress * 0.92;
+        ctx.fillStyle = `rgba(${rgb}, 1)`;
+        ctx.shadowColor = sp.isCream ? '#EAD2AC' : '#A3A8A2';
+        ctx.shadowBlur = 10;
         ctx.beginPath();
-        ctx.arc(t.x, t.y, t.radius * 2.8 * progress, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, sp.radius * progress, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
       animId = window.requestAnimationFrame(render);
@@ -369,6 +405,7 @@ export const StartShiftScreen: React.FC = () => {
       window.cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('mouseleave', onLeave);
@@ -376,8 +413,8 @@ export const StartShiftScreen: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-[#560B0B] text-[#EAD2AC] flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden select-none">
-      {/* Interactive Liquid Silk & Golden Firefly Aura Canvas */}
+    <div className="min-h-dvh bg-[#560B0C] text-[#EAD2AC] flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden select-none">
+      {/* Interactive Petrol-Pump Gauge & Rising Fuel Droplets Canvas */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
@@ -385,7 +422,7 @@ export const StartShiftScreen: React.FC = () => {
       />
 
       <div className="w-full max-w-md flex flex-col items-center text-center relative z-10">
-        {/* Seamless Blended /maroon-logo.png on Deep Maroon (#560B0B) */}
+        {/* Seamless Blended /maroon-logo.png on Deep Maroon (#560B0C) */}
         <div className="relative flex items-center justify-center mb-5">
           <div
             aria-hidden="true"
@@ -398,7 +435,7 @@ export const StartShiftScreen: React.FC = () => {
           />
         </div>
 
-        {/* Sleek Elevated Warm Cream (#EAD2AC) Button with Deep Maroon (#560B0B) Bold Text */}
+        {/* Sleek Warm Cream (#EAD2AC) Button with Deep Maroon (#560B0B) Bold Text */}
         <button
           type="button"
           onClick={startShift}
