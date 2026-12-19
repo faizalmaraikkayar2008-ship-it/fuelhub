@@ -443,7 +443,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               rows={2}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder='உதாரணம்: "பெட்ரோல் பம்ப் 1 ஓப்பனிங் 12500 என்ட்ரி" • "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் சேவ்" • "டீ 100 ஓகே"'
+              placeholder="பேசவும்..."
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#7A6B6B] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 resize-none"
             />
           </div>

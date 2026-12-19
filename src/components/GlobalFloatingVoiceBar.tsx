@@ -435,7 +435,7 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
               type="text"
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder='எ.கா: "அக்கவுண்ட் ப்ளூ பேர்ட் 63 லிட்டர் என்ட்ரி" • "செலவு டீ 100 ஓகே"'
+              placeholder=""
               className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] text-xs font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#7A6B6B] focus:outline-none focus:bg-white focus:border-[#560B0B]"
             />
           </div>
