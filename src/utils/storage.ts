@@ -231,10 +231,9 @@ export function loadAppState(): AppState {
       (v) => String(v).trim() !== ''
     );
 
-    const savedRecipients =
-      Array.isArray(parsed.savedRecipients) && parsed.savedRecipients.length > 0
-        ? parsed.savedRecipients
-        : createDefaultDutyRecipients();
+    const savedRecipients = Array.isArray(parsed.savedRecipients)
+      ? parsed.savedRecipients
+      : createDefaultDutyRecipients();
 
     const rawCategories =
       Array.isArray(parsed.savedExpenseCategories) &&

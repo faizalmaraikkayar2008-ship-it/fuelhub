@@ -3,65 +3,27 @@ import {
   CheckCircle2,
   Droplets,
   Fuel,
-  MapPin,
-  RefreshCw,
   Tag,
   Zap,
 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { FuelPrices } from '../../types/fuelHub';
 import { formatCurrency2, toNum } from '../../utils/calculations';
-import {
-  FUEL_RATE_CITIES,
-  fetchEstimatedDailyRates,
-  loadSavedRateCity,
-  saveSelectedRateCity,
-  type FuelRateCityId,
-} from '../../utils/fuelRates';
 import { getStrings } from '../../utils/i18n';
 
 export const FuelPriceTab: React.FC = () => {
   const { state, updateFuelPrices } = useFuelHub();
   const t = getStrings(state.language);
   const [prices, setPrices] = useState<FuelPrices>(state.fuelPrices);
-  const [selectedCity, setSelectedCity] = useState<FuelRateCityId>(() =>
-    loadSavedRateCity()
-  );
-  const [isFetching, setIsFetching] = useState(false);
-  const [fetchedBanner, setFetchedBanner] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     setPrices(state.fuelPrices);
   }, [state.fuelPrices]);
 
-  const handleCityChange = (nextCity: FuelRateCityId) => {
-    setSelectedCity(nextCity);
-    saveSelectedRateCity(nextCity);
-    setFetchedBanner(null);
-  };
-
-  const handleAutoFetch = async () => {
-    if (isFetching) return;
-    setIsFetching(true);
-    setSavedNotice(false);
-    try {
-      const result = await fetchEstimatedDailyRates(selectedCity, state.language);
-      setPrices(result.rates);
-      setFetchedBanner(
-        state.language === 'ta'
-          ? `${result.cityName} (${result.dateLabel}) மதிப்பீட்டு விலை பெறப்பட்டது. சரிபார்த்து சேமிக்கவும்.`
-          : `Loaded ${result.cityName} estimate (${result.dateLabel}). Adjust if needed and confirm below.`
-      );
-    } finally {
-      setIsFetching(false);
-    }
-  };
-
-  const handleSave = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
     updateFuelPrices(prices);
-    setFetchedBanner(null);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2600);
   };
@@ -144,64 +106,7 @@ export const FuelPriceTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Auto-Fetch Daily Rate Estimate Card */}
-      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
-        <div className="flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-[#560B0B] shrink-0" />
-          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
-            {t.autoFetchRatesTitle}
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5 items-end">
-          <div>
-            <label
-              htmlFor="fuel-rate-city"
-              className="block text-[10px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
-              {t.selectCity}
-            </label>
-            <select
-              id="fuel-rate-city"
-              value={selectedCity}
-              onChange={(e) => handleCityChange(e.target.value as FuelRateCityId)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-sm font-extrabold text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-            >
-              {FUEL_RATE_CITIES.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {state.language === 'ta' ? city.nameTa : city.nameEn}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleAutoFetch}
-            disabled={isFetching}
-            className="px-4 py-2.5 rounded-[12px] bg-[#EAD2AC] hover:brightness-95 border border-[#560B0B]/25 text-[#560B0B] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:opacity-60 shrink-0"
-          >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>{isFetching ? t.fetchingRates : t.autoFetchRatesBtn}</span>
-          </button>
-        </div>
-
-        {fetchedBanner && (
-          <div className="p-3 rounded-[12px] bg-[#EAD2AC]/30 border border-[#560B0B]/25 space-y-2">
-            <div className="text-xs font-bold text-[#560B0B]">{fetchedBanner}</div>
-            <button
-              type="button"
-              onClick={() => handleSave()}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{t.confirmAndSaveRates}</span>
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Fuel Price Form Card */}
+      {/* Manual Fuel Price Form Card */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 sm:p-5 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-4">
         <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
           {t.setFuelPrices}

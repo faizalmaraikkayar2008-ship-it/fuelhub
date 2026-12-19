@@ -234,6 +234,14 @@ const TAMIL_NUMBER_WORDS: [RegExp, string][] = [
   [/முப்பது/g, '30'],
   [/இருபது/g, '20'],
   [/பத்து/g, '10'],
+  [/(?:^|\s)(?:எட்டு)(?=\s|$)/g, ' 8 '],
+  [/(?:^|\s)(?:ஏழு)(?=\s|$)/g, ' 7 '],
+  [/(?:^|\s)(?:ஆறு)(?=\s|$)/g, ' 6 '],
+  [/(?:^|\s)(?:ஐந்து|அஞ்சு)(?=\s|$)/g, ' 5 '],
+  [/(?:^|\s)(?:நான்கு|நாலு)(?=\s|$)/g, ' 4 '],
+  [/(?:^|\s)(?:மூன்று|மூணு)(?=\s|$)/g, ' 3 '],
+  [/(?:^|\s)(?:இரண்டு|ரெண்டு)(?=\s|$)/g, ' 2 '],
+  [/(?:^|\s)(?:ஒன்று|ஒன்னு)(?=\s|$)/g, ' 1 '],
 ];
 
 const OUTSTANDING_KEYWORDS = [
@@ -273,16 +281,23 @@ const FUEL_KEYWORDS: { type: FuelType; tokens: string[] }[] = [
   },
 ];
 
-const TAMIL_VOICE_TRIGGERS = ['என்ட்ரி', 'எண்ட்ரி', 'சேவ்', 'சேமி'];
+const TAMIL_VOICE_TRIGGERS = [
+  'என்ட்ரி',
+  'எண்ட்ரி',
+  'சேவ்',
+  'சேமி',
+  'ஓகே',
+  'ஒகே',
+];
 
 export function detectVoiceSubmitTrigger(rawTranscript: string): boolean {
   const lower = rawTranscript.toLowerCase();
-  if (/\b(entry|save)\b/i.test(lower)) return true;
+  if (/\b(entry|save|ok|okay)\b/i.test(lower)) return true;
   return TAMIL_VOICE_TRIGGERS.some((tok) => lower.includes(tok));
 }
 
 export function stripVoiceSubmitTrigger(rawTranscript: string): string {
-  let cleaned = rawTranscript.replace(/\b(entry|save)\b/gi, ' ');
+  let cleaned = rawTranscript.replace(/\b(entry|save|ok|okay)\b/gi, ' ');
   for (const tok of TAMIL_VOICE_TRIGGERS) {
     cleaned = cleaned.split(tok).join(' ');
   }
@@ -408,9 +423,21 @@ function resolvePumpAndPrice(
   };
 }
 
+const PUMP_OPEN_KW = '(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஓப்பன்|ஓபன்|ஆரம்பம்|ஆரம்ப)';
+const PUMP_CLOSE_KW =
+  '(?:closing|close|குளோசிங்|க்ளோசிங்|குலோசிங்|க்லோசிங்|குளோஸ்|க்ளோஸ்|இறுதி|முடிவு)';
+const PUMP_METER_FILLER =
+  '(?:meter|reading|no|number|மீட்டர்|ரீடிங்|எண்|நம்பர்)';
+
 function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice | null {
   const fuelType = detectFuelType(normalized) || 'petrol';
-  const pumpMatch = normalized.match(/(?:pump|பம்ப்)\s*(\d+)/);
+  const pumpMatch =
+    normalized.match(/(?:pump|பம்ப்|பம்பு|nozzle|நாசில்)\s*(\d+)/) ||
+    normalized.match(
+      new RegExp(
+        `(?:petrol|diesel|power\\s*petrol|பெட்ரோல்|டீசல்|பவர்\\s*பெட்ரோல்|பவர்)\\s*(\\d+)\\s*(?:${PUMP_OPEN_KW}|${PUMP_CLOSE_KW})`
+      )
+    );
   const requestedNum = pumpMatch ? parseInt(pumpMatch[1], 10) : 1;
 
   const targetPump =
@@ -420,12 +447,28 @@ function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice 
 
   if (!targetPump) return null;
 
-  const openMatch = normalized.match(
-    /(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஆரம்பம்?)\s*(?:meter|reading|மீட்டர்|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+  // Strip the matched "pump <n>" prefix segment when looking for reverse "<num> opening"
+  const withoutPumpIndex = pumpMatch
+    ? normalized.replace(pumpMatch[0], ' ')
+    : normalized;
+
+  const openAfterRegex = new RegExp(
+    `${PUMP_OPEN_KW}(?:\\s*${PUMP_METER_FILLER})*\\s*(\\d+(?:\\.\\d+)?)`
   );
-  const closeMatch = normalized.match(
-    /(?:closing|close|குளோசிங்|க்ளோசிங்|இறுதி)\s*(?:meter|reading|மீட்டர்|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+  const openBeforeRegex = new RegExp(
+    `(\\d+(?:\\.\\d+)?)\\s*(?:${PUMP_METER_FILLER}\\s*)*${PUMP_OPEN_KW}`
   );
+  const closeAfterRegex = new RegExp(
+    `${PUMP_CLOSE_KW}(?:\\s*${PUMP_METER_FILLER})*\\s*(\\d+(?:\\.\\d+)?)`
+  );
+  const closeBeforeRegex = new RegExp(
+    `(\\d+(?:\\.\\d+)?)\\s*(?:${PUMP_METER_FILLER}\\s*)*${PUMP_CLOSE_KW}`
+  );
+
+  const openMatch =
+    normalized.match(openAfterRegex) || withoutPumpIndex.match(openBeforeRegex);
+  const closeMatch =
+    normalized.match(closeAfterRegex) || withoutPumpIndex.match(closeBeforeRegex);
   const testingMentioned = /(?:testing|test|-5\s*l|டெஸ்டிங்)/.test(normalized);
 
   if (!openMatch && !closeMatch && !testingMentioned) return null;
@@ -643,7 +686,10 @@ export function parseVoiceCommand(
 
   // --- Global Signal Detection across all 9 modules ---
   // 1. Pump Reading (opening / closing meter cues)
-  if (/(?:opening|closing|ஓப்பனிங்|ஓபனிங்|குளோசிங்|க்ளோசிங்|ஆரம்ப|இறுதி)/.test(normalized) && !/duty\s*oil|ட்யூட்டி\s*ஆயில்/.test(normalized)) {
+  if (
+    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}`).test(normalized) &&
+    !/duty\s*oil|ட்யூட்டி\s*ஆயில்/.test(normalized)
+  ) {
     const pump = parsePumpCommand(normalized, state);
     if (pump) return pump;
   }

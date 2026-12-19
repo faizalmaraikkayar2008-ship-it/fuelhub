@@ -79,11 +79,6 @@ export interface AppStrings {
   powerPetrolPriceLabel: string;
   saveFuelPrices: string;
   fuelPricesSavedNotice: string;
-  autoFetchRatesTitle: string;
-  autoFetchRatesBtn: string;
-  fetchingRates: string;
-  selectCity: string;
-  confirmAndSaveRates: string;
 
   // Accounts
   accountsSubtitle: string;
@@ -337,11 +332,6 @@ const EN_STRINGS: AppStrings = {
   powerPetrolPriceLabel: 'POWER PETROL PRICE / L (₹)',
   saveFuelPrices: 'Save Fuel Prices',
   fuelPricesSavedNotice: 'Fuel prices saved permanently & applied to all pumps!',
-  autoFetchRatesTitle: 'AUTO-FETCH DAILY ESTIMATE',
-  autoFetchRatesBtn: 'Auto-Fetch Latest Rate',
-  fetchingRates: 'Fetching...',
-  selectCity: 'CITY / REGION',
-  confirmAndSaveRates: 'Confirm & Save Rates',
 
   accountsSubtitle: 'Credit lorry & fleet fuel entries',
   quickAccountEntry: 'QUICK ACCOUNT ENTRY',
@@ -585,11 +575,6 @@ const TA_STRINGS: AppStrings = {
   powerPetrolPriceLabel: 'பவர் பெட்ரோல் விலை / லிட்டர் (₹)',
   saveFuelPrices: 'விலைகளைச் சேமி',
   fuelPricesSavedNotice: 'விலைகள் நிரந்தரமாக சேமிக்கப்பட்டு அனைத்து பம்புகளிலும் பொருத்தப்பட்டன!',
-  autoFetchRatesTitle: 'இன்றைய விலையைத் தானாகப் பெறுக',
-  autoFetchRatesBtn: 'சமீபத்திய விலையைப் பெறு',
-  fetchingRates: 'பெறுகிறது...',
-  selectCity: 'நகரம் / பகுதி',
-  confirmAndSaveRates: 'உறுதி செய்து சேமி',
 
   accountsSubtitle: 'கடன் வண்டி & லாரி எரிபொருள் பதிவுகள்',
   quickAccountEntry: 'விரைவு கடன் கணக்கு பதிவு',

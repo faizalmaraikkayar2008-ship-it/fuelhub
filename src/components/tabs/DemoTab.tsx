@@ -49,12 +49,12 @@ const GUIDE_STEPS: GuideStep[] = [
     summaryTa:
       'முகப்பு திரையில் "Start Shift" அழுத்தி உள்ளே வந்து, இன்றைய பெட்ரோல், டீசல், பவர் பெட்ரோல் விலையை ஒருமுறை செட் செய்யவும்.',
     bulletsEn: [
-      'Open the Top-Right Menu (⋮) → Fuel Price to enter today’s rate or use Auto-Fetch.',
+      'Open the Top-Right Menu (⋮) → Fuel Price to enter today’s Petrol, Diesel & Power Petrol prices.',
       'Saved fuel prices stay permanently across shifts and never reset on Complete Shift.',
       'Price boxes on Pump Reading & Accounts are locked automatically so nobody changes a rate by mistake.',
     ],
     bulletsTa: [
-      'வலது மேல் மெனு (⋮) → எரிபொருள் விலை சென்று இன்றைய விலையை உள்ளிடவும் (அல்லது Auto-Fetch பயன்படுத்தவும்).',
+      'வலது மேல் மெனு (⋮) → எரிபொருள் விலை சென்று இன்றைய விலையை உள்ளிடவும்.',
       'சேமித்த விலை ஷிப்ட் முடிந்தாலும் அழியாது; அடுத்த ஷிப்டுக்கும் தானாகவே வரும்.',
       'பம்ப் ரீடிங் & கடன் கணக்கு பக்கங்களில் விலை பூட்டப்பட்டிருக்கும் (Lock); தவறுதலாக மாறாது.',
     ],
@@ -167,21 +167,21 @@ const GUIDE_STEPS: GuideStep[] = [
   {
     stepNum: 6,
     icon: Mic,
-    titleEn: 'Voice Entry (🎤 Tamil & English)',
-    titleTa: 'குரல் பதிவு (🎤 தமிழ் & ஆங்கிலம்)',
+    titleEn: 'Tamil Voice Entry (🎤)',
+    titleTa: 'தமிழ் குரல் பதிவு (🎤)',
     summaryEn:
-      'Tap "🎤 Speak" on any data page or in (⋮) → Voice Entry to fill entries hands-free by speaking.',
+      'Tap "🎤 Speak" on any data page or in (⋮) → Voice Entry to speak in Tamil and save hands-free.',
     summaryTa:
-      'எந்த பக்கத்திலும் உள்ள "🎤 Speak" அல்லது (⋮) → குரல் பதிவு அழுத்தி பேசினாலே தானாக என்ட்ரி ஆகிவிடும்.',
+      'எந்த பக்கத்திலும் உள்ள "🎤 Speak" அல்லது (⋮) → குரல் பதிவு அழுத்தி தமிழில் பேசினாலே தானாக என்ட்ரி ஆகிவிடும்.',
     bulletsEn: [
-      'Choose தமிழ் (ta-IN) or English (en-IN). Mic stays open continuously even if you pause.',
-      'Examples: "Blue Bird 50 litres diesel entry" or "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி".',
-      'Say "Entry", "என்ட்ரி", "Save", or "சேவ்" at the end to auto-save immediately.',
+      'Uses Tamil (ta-IN) continuous speech recognition—even if you pause briefly, the mic stays open.',
+      'Examples: "பெட்ரோல் பம்ப் 1 ஓப்பனிங் 12500 என்ட்ரி" or "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் சேவ்".',
+      'Say "என்ட்ரி", "சேவ்", or "ஓகே" at the end to auto-save immediately.',
     ],
     bulletsTa: [
-      'தமிழ் (ta-IN) அல்லது English (en-IN) தேர்வு செய்யலாம். பேசும்போது இடைவெளி விட்டாலும் மைக் கட் ஆகாது.',
-      'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி" அல்லது "டீ 100 ரூபாய் என்ட்ரி".',
-      'வாக்கியத்தின் முடிவில் "என்ட்ரி" (Entry) அல்லது "சேவ்" (Save) என்று சொன்னால் உடனே தானாக சேமிக்கப்படும்.',
+      'தமிழ் (ta-IN) தொடர் குரல் பதிவு — பேசும்போது இடைவெளி விட்டாலும் மைக் கட் ஆகாது.',
+      'உதாரணம்: "பெட்ரோல் பம்ப் 1 ஓப்பனிங் 12500 என்ட்ரி" அல்லது "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் ஓகே".',
+      'வாக்கியத்தின் முடிவில் "என்ட்ரி", "சேவ்" அல்லது "ஓகே" என்று சொன்னால் உடனே தானாக சேமிக்கப்படும்.',
     ],
     tipEn: 'Always check the live transcript preview—you can also edit or tap Save manually.',
     tipTa: 'திரையில் தோன்றும் எழுத்து சரியாக உள்ளதா எனப் பார்த்து உடனே சேமிக்கலாம்.',

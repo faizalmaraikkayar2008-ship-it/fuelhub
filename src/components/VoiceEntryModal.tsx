@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
   CheckCircle2,
   Mic,
   MicOff,
@@ -115,9 +114,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   } = useFuelHub();
   const t = getStrings(state.language);
 
-  const [speechLang, setSpeechLang] = useState<'ta-IN' | 'en-IN'>(() =>
-    state.language === 'ta' ? 'ta-IN' : 'en-IN'
-  );
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -135,8 +131,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   latestStateRef.current = state;
   const latestContextRef = useRef(preferredContext);
   latestContextRef.current = preferredContext;
-  const latestSpeechLangRef = useRef(speechLang);
-  latestSpeechLangRef.current = speechLang;
 
   const hasSpeechApi = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
 
@@ -160,7 +154,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSpeechLang(state.language === 'ta' ? 'ta-IN' : 'en-IN');
       setErrorMsg('');
       setSavedNotice('');
       autoSubmittedRef.current = false;
@@ -177,7 +170,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
       recognitionRef.current = null;
       setIsListening(false);
     }
-  }, [isOpen, state.language]);
+  }, [isOpen]);
 
   useEffect(() => {
     const parsed = parseVoiceCommand(transcript, state, preferredContext);
@@ -186,7 +179,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
   const executeSaveEntry = useCallback(
     (entry: ParsedVoiceCommand): boolean => {
-      const activeLang = latestSpeechLangRef.current;
       const currState = latestStateRef.current;
       let summaryText = '';
 
@@ -220,9 +212,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
         if (finalAmount <= 0) {
           setErrorMsg(
-            activeLang === 'ta-IN'
-              ? 'தொகை ₹0 ஆக உள்ளது. முதலில் எரிபொருள் விலையை அமைக்கவும்.'
-              : 'Amount is ₹0. Please set Fuel Price in Fuel Price settings first.'
+            'தொகை ₹0 ஆக உள்ளது. முதலில் எரிபொருள் விலையை அமைக்கவும்.'
           );
           return false;
         }
@@ -243,11 +233,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         onSavedNavigate?.('accounts');
       } else if (entry.kind === 'oil') {
         if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
-          setErrorMsg(
-            activeLang === 'ta-IN'
-              ? 'பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.'
-              : 'Please specify Oil bottles and amount.'
-          );
+          setErrorMsg('பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.');
           return false;
         }
         addOilSale({
@@ -273,11 +259,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         onSavedNavigate?.('oil');
       } else if (entry.kind === 'water') {
         if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
-          setErrorMsg(
-            activeLang === 'ta-IN'
-              ? 'பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.'
-              : 'Please specify Water quantity and amount.'
-          );
+          setErrorMsg('பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.');
           return false;
         }
         addWaterSale({
@@ -371,114 +353,103 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
     ]
   );
 
-  const launchRecognitionSession = useCallback(
-    (langOverride?: 'ta-IN' | 'en-IN') => {
-      const Ctor = getSpeechRecognitionCtor();
-      if (!Ctor) return;
+  const launchRecognitionSession = useCallback(() => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
 
-      const recognition = new Ctor();
-      recognition.lang = langOverride || latestSpeechLangRef.current;
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+    const recognition = new Ctor();
+    recognition.lang = 'ta-IN';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
 
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
 
-      recognition.onresult = (event: SpeechRecognitionEventLike) => {
-        let sessionText = '';
-        for (let i = 0; i < event.results.length; i++) {
-          sessionText += event.results[i][0].transcript + ' ';
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
+      let sessionText = '';
+      for (let i = 0; i < event.results.length; i++) {
+        sessionText += event.results[i][0].transcript + ' ';
+      }
+      sessionTranscriptRef.current = sessionText.trim();
+
+      const combined = [
+        committedTranscriptRef.current,
+        sessionTranscriptRef.current,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      setTranscript(combined);
+
+      if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
+        const candidate = parseVoiceCommand(
+          combined,
+          latestStateRef.current,
+          latestContextRef.current
+        );
+        if (candidate && isCommandReadyForAutoSave(candidate)) {
+          autoSubmittedRef.current = true;
+          const saved = executeSaveEntry(candidate);
+          if (!saved) {
+            stopListening();
+          }
         }
-        sessionTranscriptRef.current = sessionText.trim();
+      }
+    };
 
-        const combined = [
+    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        userStoppedRef.current = true;
+        setIsListening(false);
+        setErrorMsg(
+          'மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. அமைப்புகளில் அனுமதிக்கவும்.'
+        );
+      } else if (event.error === 'no-speech') {
+        // Continuous mode: ignore brief silence timeouts
+      } else if (event.error !== 'aborted') {
+        setErrorMsg(`குரல் பிழை: ${event.error}`);
+      }
+    };
+
+    recognition.onend = () => {
+      if (!userStoppedRef.current && !autoSubmittedRef.current) {
+        committedTranscriptRef.current = [
           committedTranscriptRef.current,
           sessionTranscriptRef.current,
         ]
           .filter(Boolean)
           .join(' ')
           .trim();
+        sessionTranscriptRef.current = '';
 
-        setTranscript(combined);
-
-        if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
-          const candidate = parseVoiceCommand(
-            combined,
-            latestStateRef.current,
-            latestContextRef.current
-          );
-          if (candidate && isCommandReadyForAutoSave(candidate)) {
-            autoSubmittedRef.current = true;
-            const saved = executeSaveEntry(candidate);
-            if (!saved) {
-              stopListening();
-            }
+        clearRestartTimer();
+        restartTimerRef.current = window.setTimeout(() => {
+          if (!userStoppedRef.current && !autoSubmittedRef.current) {
+            launchRecognitionSession();
           }
-        }
-      };
-
-      recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          userStoppedRef.current = true;
-          setIsListening(false);
-          setErrorMsg(
-            latestSpeechLangRef.current === 'ta-IN'
-              ? 'மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. அமைப்புகளில் அனுமதிக்கவும்.'
-              : 'Microphone permission denied. Please allow mic access in browser settings.'
-          );
-        } else if (event.error === 'no-speech') {
-          // Continuous mode: ignore brief silence timeouts
-        } else if (event.error !== 'aborted') {
-          setErrorMsg(
-            latestSpeechLangRef.current === 'ta-IN'
-              ? `குரல் பிழை: ${event.error}`
-              : `Speech recognition error: ${event.error}`
-          );
-        }
-      };
-
-      recognition.onend = () => {
-        if (!userStoppedRef.current && !autoSubmittedRef.current) {
-          committedTranscriptRef.current = [
-            committedTranscriptRef.current,
-            sessionTranscriptRef.current,
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .trim();
-          sessionTranscriptRef.current = '';
-
-          clearRestartTimer();
-          restartTimerRef.current = window.setTimeout(() => {
-            if (!userStoppedRef.current && !autoSubmittedRef.current) {
-              launchRecognitionSession();
-            }
-          }, 120);
-        } else {
-          setIsListening(false);
-        }
-      };
-
-      recognitionRef.current = recognition;
-      try {
-        recognition.start();
-      } catch {
-        userStoppedRef.current = true;
+        }, 120);
+      } else {
         setIsListening(false);
       }
-    },
-    [executeSaveEntry, stopListening]
-  );
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      userStoppedRef.current = true;
+      setIsListening(false);
+    }
+  }, [executeSaveEntry, stopListening]);
 
   const startListening = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setErrorMsg(
-        speechLang === 'ta-IN'
-          ? 'இந்த பிரவுசரில் குரல் பதிவு ஆதரவு இல்லை. கீழே உள்ள பெட்டியில் தட்டச்சு செய்யலாம்.'
-          : 'Speech recognition is not supported on this browser. You can type a command below to test.'
+        'இந்த பிரவுசரில் தமிழ் குரல் பதிவு ஆதரவு இல்லை. கீழே உள்ள பெட்டியில் தட்டச்சு செய்யலாம்.'
       );
       return;
     }
@@ -498,7 +469,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
     setErrorMsg('');
     setSavedNotice('');
 
-    launchRecognitionSession(speechLang);
+    launchRecognitionSession();
   };
 
   const handleConfirmSave = () => {
@@ -508,8 +479,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   };
 
   if (!isOpen) return null;
-
-  const isTaSpeech = speechLang === 'ta-IN';
 
   const getSectionBadgeLabel = (kind: ParsedVoiceCommand['kind']) => {
     switch (kind) {
@@ -563,10 +532,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               <h2 className="text-sm sm:text-base font-black tracking-tight">
                 {t.voiceEntry}
               </h2>
-              <p className="text-[11px] font-bold text-[#EAD2AC]/80">
-                {isTaSpeech
-                  ? 'தொடர்ந்து பேசலாம் • சேமிக்க "என்ட்ரி" / "Entry" எனக் கூறவும்'
-                  : 'Continuous Mic • Say "Entry" or "Save" to auto-save'}
+              <p className="text-[11px] font-bold text-[#EAD2AC]/85">
+                தமிழ் (ta-IN) • சேமிக்க &ldquo;என்ட்ரி&rdquo;, &ldquo;சேவ்&rdquo; அல்லது &ldquo;ஓகே&rdquo; எனக் கூறவும்
               </p>
             </div>
           </div>
@@ -584,38 +551,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Language Toggle */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (isListening) stopListening();
-                setSpeechLang('ta-IN');
-              }}
-              className={`px-3 py-2.5 rounded-[12px] border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                speechLang === 'ta-IN'
-                  ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC]'
-                  : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E]'
-              }`}
-            >
-              <span>தமிழ் (Tamil)</span>
-              {speechLang === 'ta-IN' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (isListening) stopListening();
-                setSpeechLang('en-IN');
-              }}
-              className={`px-3 py-2.5 rounded-[12px] border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                speechLang === 'en-IN'
-                  ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC]'
-                  : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E]'
-              }`}
-            >
-              <span>English</span>
-              {speechLang === 'en-IN' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-            </button>
+          {/* Strictly Tamil Voice Mode Banner */}
+          <div className="px-3.5 py-2.5 rounded-[12px] bg-[#560B0B] border border-[#3B0606] text-[#EAD2AC] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+            <span>தமிழ் குரல் பதிவு (ta-IN)</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B]">
+              &ldquo;என்ட்ரி&rdquo; • &ldquo;சேவ்&rdquo; • &ldquo;ஓகே&rdquo;
+            </span>
           </div>
 
           {/* Mic + Stop Button */}
@@ -639,16 +580,10 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
             <span className="text-xs font-extrabold text-[#560B0B] text-center">
               {isListening
-                ? isTaSpeech
-                  ? 'தொடர்ந்து கேட்கிறது... பேசிவிட்டு "என்ட்ரி" எனக் கூறவும்'
-                  : 'Listening continuously... Say "Entry" or "Save" when done'
+                ? 'தொடர்ந்து கேட்கிறது... பேசிவிட்டு "என்ட்ரி", "சேவ்" அல்லது "ஓகே" எனக் கூறவும்'
                 : hasSpeechApi
-                ? isTaSpeech
-                  ? 'பேச மைக்கைத் தட்டவும்'
-                  : 'Tap Mic to speak'
-                : isTaSpeech
-                ? 'மைக் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யவும்'
-                : 'Mic unavailable — type command below'}
+                ? 'தமிழில் பேச மைக்கைத் தட்டவும்'
+                : 'மைக் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யவும்'}
             </span>
 
             {isListening && (
@@ -658,7 +593,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-extrabold shadow-sm cursor-pointer"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
-                <span>{isTaSpeech ? 'நிறுத்து (Stop)' : 'Stop'}</span>
+                <span>நிறுத்து (Stop)</span>
               </button>
             )}
           </div>
@@ -669,18 +604,14 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               htmlFor="voice-transcript-box"
               className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
             >
-              {isTaSpeech ? 'கேட்ட வாக்கியம் (LIVE TRANSCRIPT)' : 'LIVE TRANSCRIPT'}
+              கேட்ட தமிழ் வாக்கியம் (LIVE TRANSCRIPT)
             </label>
             <textarea
               id="voice-transcript-box"
               rows={2}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder={
-                isTaSpeech
-                  ? 'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி" • "டீ 100 ரூபாய் என்ட்ரி"'
-                  : 'e.g. "Blue Bird 50 litres diesel entry" • "500 rupees 10 notes"'
-              }
+              placeholder='உதாரணம்: "பெட்ரோல் பம்ப் 1 ஓப்பனிங் 12500 என்ட்ரி" • "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் சேவ்" • "டீ 100 ஓகே"'
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#7A6B6B] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 resize-none"
             />
           </div>
@@ -707,11 +638,13 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                   {getSectionBadgeLabel(draft.kind)}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B]">
-                  {isTaSpeech ? 'சரிபார்த்து சேமிக்கவும்' : 'Verify & Confirm'}
+                  சரிபார்த்து சேமிக்கவும்
                 </span>
               </div>
 
-              {draft.kind === 'pump' && (
+              {draft.kind === 'pump' && (() => {
+                const savedPump = state.pumps.find((x) => x.id === draft.pumpId);
+                return (
                 <div className="space-y-2.5">
                   <select
                     value={draft.pumpId}
@@ -749,15 +682,24 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                       <input
                         type="number"
                         step="any"
+                        placeholder={
+                          savedPump?.openingMeter
+                            ? `${savedPump.openingMeter} (மாறாது)`
+                            : 'மாறாது'
+                        }
                         value={draft.openingMeter ?? ''}
                         onChange={(e) =>
                           setDraft((prev) =>
                             prev && prev.kind === 'pump'
-                              ? { ...prev, openingMeter: e.target.value }
+                              ? {
+                                  ...prev,
+                                  openingMeter:
+                                    e.target.value === '' ? undefined : e.target.value,
+                                }
                               : prev
                           )
                         }
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E] placeholder:text-[11px] placeholder:font-semibold placeholder:text-[#7A6B6B]"
                       />
                     </div>
                     <div>
@@ -767,20 +709,30 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                       <input
                         type="number"
                         step="any"
+                        placeholder={
+                          savedPump?.closingMeter
+                            ? `${savedPump.closingMeter} (மாறாது)`
+                            : 'மாறாது'
+                        }
                         value={draft.closingMeter ?? ''}
                         onChange={(e) =>
                           setDraft((prev) =>
                             prev && prev.kind === 'pump'
-                              ? { ...prev, closingMeter: e.target.value }
+                              ? {
+                                  ...prev,
+                                  closingMeter:
+                                    e.target.value === '' ? undefined : e.target.value,
+                                }
                               : prev
                           )
                         }
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E] placeholder:text-[11px] placeholder:font-semibold placeholder:text-[#7A6B6B]"
                       />
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {draft.kind === 'account' && (
                 <div className="space-y-2.5">
@@ -1256,9 +1208,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>
-                  {isTaSpeech ? 'உறுதி செய்து சேமி' : 'Confirm & Save Entry'}
-                </span>
+                <span>உறுதி செய்து சேமி</span>
               </button>
             </div>
           )}
