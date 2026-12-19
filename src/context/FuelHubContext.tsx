@@ -30,6 +30,7 @@ import {
   loadAppState,
   saveAppState,
   savePermanentFuelPrices,
+  saveShiftActiveFlag,
 } from '../utils/storage';
 
 const UNDO_WINDOW_MS = 5000;
@@ -191,6 +192,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const summary = useMemo(() => calculateShiftSummary(state), [state]);
 
   const startShift = useCallback(() => {
+    saveShiftActiveFlag(true);
     setState((prev) => ({
       ...prev,
       isShiftActive: true,
@@ -879,6 +881,8 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const completeShift = useCallback((): CompletedShiftRecord => {
     const { nextState, record } = completeShiftInState(state);
+    saveShiftActiveFlag(false);
+    saveAppState(nextState);
     setState(nextState);
     setUndoQueue([]);
     return record;

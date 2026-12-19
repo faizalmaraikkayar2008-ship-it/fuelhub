@@ -16,6 +16,7 @@ export const LEGACY_STORAGE_KEY = 'fuel_hub_state_v1';
 export const DEVICE_ID_KEY = 'fuel_hub_device_id_v1';
 export const STORAGE_KEY_PREFIX = 'fuel_hub_state_device_';
 export const PERMANENT_FUEL_PRICES_KEY = 'fuel_hub_permanent_fuel_prices_v1';
+export const SHIFT_ACTIVE_STORAGE_KEY = 'fuelhub_shift_active';
 
 function getSafeStorage(): Storage | null {
   try {
@@ -142,7 +143,33 @@ export function savePermanentFuelPrices(prices: FuelPrices): void {
   }
 }
 
+export function loadShiftActiveFlag(): boolean {
+  const storage = getSafeStorage();
+  if (!storage) return false;
+  try {
+    const raw = storage.getItem(SHIFT_ACTIVE_STORAGE_KEY);
+    if (raw === null) {
+      storage.setItem(SHIFT_ACTIVE_STORAGE_KEY, 'false');
+      return false;
+    }
+    return raw === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveShiftActiveFlag(isActive: boolean): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(SHIFT_ACTIVE_STORAGE_KEY, isActive ? 'true' : 'false');
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
 export function createInitialState(): AppState {
+  loadShiftActiveFlag();
   const initialPrices = loadPermanentFuelPrices();
   return {
     isShiftActive: false,
@@ -255,10 +282,11 @@ export function loadAppState(): AppState {
       : [...DEFAULT_OIL_NAMES];
 
     const language: AppLanguage = parsed.language === 'ta' ? 'ta' : 'en';
+    const isShiftActive = loadShiftActiveFlag();
 
     return {
-      isShiftActive: Boolean(parsed.isShiftActive),
-      shiftStartedAt: parsed.shiftStartedAt ?? null,
+      isShiftActive,
+      shiftStartedAt: isShiftActive ? (parsed.shiftStartedAt ?? null) : null,
       language,
       pumpCounts,
       fuelPrices,
@@ -300,6 +328,7 @@ export function saveAppState(state: AppState): void {
   if (!storage) return;
   try {
     storage.setItem(getDeviceStorageKey(), JSON.stringify(state));
+    saveShiftActiveFlag(state.isShiftActive);
     if (
       state.fuelPrices.petrol.trim() !== '' ||
       state.fuelPrices.diesel.trim() !== '' ||
