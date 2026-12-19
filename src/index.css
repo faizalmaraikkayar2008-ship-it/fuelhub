@@ -22,6 +22,28 @@
     background-color: #F9F7F4;
   }
 
+  html,
+  body,
+  #root,
+  button,
+  div,
+  span,
+  label,
+  h1,
+  h2,
+  h3,
+  p {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   html {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-tap-highlight-color: transparent;

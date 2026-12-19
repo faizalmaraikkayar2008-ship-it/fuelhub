@@ -25,28 +25,15 @@ import { SettingsTab } from './components/tabs/SettingsTab';
 import { WaterTab } from './components/tabs/WaterTab';
 import { FuelHubProvider, useFuelHub } from './context/FuelHubContext';
 import type { ActiveTab } from './types/fuelHub';
-import { exportShiftReportPhoto } from './utils/exportReportImage';
-import {
-  copyShiftSummaryToClipboard,
-  shareReportOnWhatsApp,
-} from './utils/shareReport';
-import type {
-  VoiceActionType,
-  VoiceNavTarget,
-  VoicePreferredContext,
-} from './utils/voiceParser';
+import type { VoicePreferredContext } from './utils/voiceParser';
 
 const FuelHubShell: React.FC = () => {
-  const { state, summary } = useFuelHub();
+  const { state } = useFuelHub();
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isPumpSettingsOpen, setIsPumpSettingsOpen] = useState(false);
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [settleVoiceTrigger, setSettleVoiceTrigger] = useState<{
-    kind: 'edit' | 'completeShift';
-    seq: number;
-  } | null>(null);
   const [voiceModal, setVoiceModal] = useState<{
     isOpen: boolean;
     context: VoicePreferredContext;
@@ -58,73 +45,6 @@ const FuelHubShell: React.FC = () => {
     window.setTimeout(() => {
       setVoiceSavedToast((curr) => (curr === msg ? null : curr));
     }, 3500);
-  };
-
-  const handleVoiceAction = (action: VoiceActionType) => {
-    const shareData = {
-      timestamp: new Date().toLocaleString(),
-      pumps: state.pumps,
-      accountEntries: state.accountEntries,
-      oilSales: state.oilSales,
-      dutyOil: state.dutyOil,
-      waterSales: state.waterSales,
-      dutyPayments: state.dutyPayments,
-      paytm: state.paytm,
-      expenses: state.expenses,
-      denominations: state.denominations,
-      summary,
-    };
-
-    switch (action) {
-      case 'shareWhatsApp':
-        shareReportOnWhatsApp(shareData);
-        showVoiceToast('Opening WhatsApp...');
-        break;
-      case 'copySummary':
-        void copyShiftSummaryToClipboard(shareData).then((ok) => {
-          if (ok) showVoiceToast('Copied!');
-        });
-        break;
-      case 'savePhoto':
-        showVoiceToast('Saving HD Photo...');
-        void exportShiftReportPhoto(shareData, {
-          language: state.language,
-          reportDate: new Date(),
-        }).then((ok) => {
-          if (ok) showVoiceToast('HD Photo Saved!');
-        });
-        break;
-      case 'savePdf':
-        setActiveTab('settle');
-        showVoiceToast('Opening Save PDF...');
-        window.setTimeout(() => {
-          window.print();
-        }, 220);
-        break;
-      case 'editShift':
-        setActiveTab('settle');
-        setSettleVoiceTrigger({ kind: 'edit', seq: Date.now() });
-        showVoiceToast('Edit Shift Figures');
-        break;
-      case 'completeShift':
-        setActiveTab('settle');
-        setSettleVoiceTrigger({ kind: 'completeShift', seq: Date.now() });
-        showVoiceToast('Confirm Complete Shift');
-        break;
-    }
-  };
-
-  const handleVoiceNavigate = (target: VoiceNavTarget) => {
-    if (target.kind === 'tab') {
-      setActiveTab(target.tab);
-      showVoiceToast(`Opened ${target.label}`);
-    } else if (target.kind === 'calculator') {
-      setIsCalculatorOpen(true);
-      showVoiceToast('Opened Calculator');
-    } else if (target.kind === 'history') {
-      setIsHistoryOpen(true);
-      showVoiceToast('Opened Shift History');
-    }
   };
 
   // When a shift is completed and returns to Start Shift screen, reset default tab to home
@@ -252,7 +172,6 @@ const FuelHubShell: React.FC = () => {
             suppressPrint={isHistoryOpen}
             onOpenHistory={() => setIsHistoryOpen(true)}
             onNavigateTab={setActiveTab}
-            voiceActionTrigger={settleVoiceTrigger}
           />
         )}
       </main>
@@ -283,11 +202,7 @@ const FuelHubShell: React.FC = () => {
         onClose={() => setIsCalculatorOpen(false)}
       />
 
-      <GlobalFloatingVoiceBar
-        onSavedToast={showVoiceToast}
-        onVoiceAction={handleVoiceAction}
-        onVoiceNavigate={handleVoiceNavigate}
-      />
+      <GlobalFloatingVoiceBar onSavedToast={showVoiceToast} />
 
       <VoiceEntryModal
         isOpen={voiceModal.isOpen}
@@ -295,8 +210,6 @@ const FuelHubShell: React.FC = () => {
         onClose={() => setVoiceModal((prev) => ({ ...prev, isOpen: false }))}
         onSavedNavigate={setActiveTab}
         onSavedToast={showVoiceToast}
-        onVoiceAction={handleVoiceAction}
-        onVoiceNavigate={handleVoiceNavigate}
       />
 
       {voiceSavedToast && (
