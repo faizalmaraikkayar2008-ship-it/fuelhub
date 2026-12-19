@@ -10,6 +10,7 @@ import { StartShiftScreen } from './components/StartShiftScreen';
 import { UndoSafetyToast } from './components/UndoSafetyToast';
 import { VoiceEntryModal } from './components/VoiceEntryModal';
 import { AccountsTab } from './components/tabs/AccountsTab';
+import { DemoTab } from './components/tabs/DemoTab';
 import { DenominationTab } from './components/tabs/DenominationTab';
 import { DutyPaymentTab } from './components/tabs/DutyPaymentTab';
 import { ExpensesTab } from './components/tabs/ExpensesTab';
@@ -150,6 +151,14 @@ const FuelHubShell: React.FC = () => {
           />
         )}
         {activeTab === 'settings' && <SettingsTab />}
+        {activeTab === 'demo' && (
+          <DemoTab
+            onNavigateTab={setActiveTab}
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'auto' })
+            }
+          />
+        )}
         {activeTab === 'settle' && (
           <SettleTab
             suppressPrint={isHistoryOpen}

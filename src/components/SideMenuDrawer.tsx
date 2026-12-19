@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Banknote,
+  BookOpen,
   Calculator,
   Check,
   Clock,
@@ -172,6 +173,34 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B] tabular-nums shrink-0">
                 {state.shiftHistory.length}
               </span>
+            )}
+          </button>
+
+          {/* Demo / Guide (directly below Shift History) */}
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('demo');
+              onClose();
+            }}
+            className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+              activeTab === 'demo'
+                ? 'bg-[#560B0B] text-[#EAD2AC] font-bold shadow-xs'
+                : 'text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <BookOpen
+                className={`w-4.5 h-4.5 shrink-0 ${
+                  activeTab === 'demo' ? 'text-[#EAD2AC]' : 'text-[#560B0B]'
+                }`}
+              />
+              <span className="text-sm font-semibold truncate">
+                {t.navDemo}
+              </span>
+            </div>
+            {activeTab === 'demo' && (
+              <Check className="w-4 h-4 text-[#EAD2AC] stroke-[2.8] shrink-0" />
             )}
           </button>
         </nav>

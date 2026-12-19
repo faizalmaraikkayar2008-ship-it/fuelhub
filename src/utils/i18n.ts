@@ -32,6 +32,7 @@ export interface AppStrings {
   navSettle: string;
   navSettleFull: string;
   navSettings: string;
+  navDemo: string;
 
   // Common Actions & Words
   save: string;
@@ -292,6 +293,7 @@ const EN_STRINGS: AppStrings = {
   navSettle: 'Settle',
   navSettleFull: 'Settle & Shift History',
   navSettings: 'Settings',
+  navDemo: 'Demo / Guide',
 
   save: 'Save',
   update: 'Update',
@@ -539,6 +541,7 @@ const TA_STRINGS: AppStrings = {
   navSettle: 'கணக்கு முடித்தல்',
   navSettleFull: 'கணக்கு முடித்தல் & வரலாறு',
   navSettings: 'அமைப்புகள்',
+  navDemo: 'செயலி வழிகாட்டி (Demo)',
 
   save: 'சேமி',
   update: 'புதுப்பி',

@@ -14,7 +14,8 @@ export type ActiveTab =
   | 'expenses'
   | 'denomination'
   | 'settle'
-  | 'settings';
+  | 'settings'
+  | 'demo';
 
 export interface PumpCounts {
   petrol: number;

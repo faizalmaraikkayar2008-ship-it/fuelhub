@@ -173,8 +173,29 @@ export const SettleTab: React.FC<{
           onEditDenomination={() => onNavigateTab('denomination')}
         />
 
-        {/* Action Bar Card (4 clean equal-sized buttons directly below report) */}
-        <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-3.5 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
+        {/* Edit & Complete Shift Row (Above Sharing Bar) */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowQuickEdit(true)}
+            className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Pencil className="w-4 h-4 text-[#560B0B]" />
+            {t.edit}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowConfirmComplete(true)}
+            className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
+            {t.completeShift}
+          </button>
+        </div>
+
+        {/* Action Bar Card (4 clean equal-sized buttons below Edit & Complete Shift) */}
+        <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-3.5 shadow-[0_2px_10px_rgba(86,11,11,0.04)] mb-2">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <button
               type="button"
@@ -234,27 +255,6 @@ export const SettleTab: React.FC<{
             </button>
           </div>
         </section>
-
-        {/* Edit & Complete Shift Row */}
-        <div className="grid grid-cols-2 gap-2.5 pb-2">
-          <button
-            type="button"
-            onClick={() => setShowQuickEdit(true)}
-            className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <Pencil className="w-4 h-4 text-[#560B0B]" />
-            {t.edit}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowConfirmComplete(true)}
-            className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
-            {t.completeShift}
-          </button>
-        </div>
       </div>
 
       {/* Printable view of current shift */}
