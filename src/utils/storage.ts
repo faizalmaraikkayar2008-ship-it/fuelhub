@@ -16,6 +16,7 @@ import { calculateShiftSummary, reconcilePumpsWithCounts } from './calculations'
 export const LEGACY_STORAGE_KEY = 'fuel_hub_state_v1';
 export const DEVICE_ID_KEY = 'fuel_hub_device_id_v1';
 export const STORAGE_KEY_PREFIX = 'fuel_hub_state_device_';
+export const PERMANENT_FUEL_PRICES_KEY = 'fuel_hub_permanent_fuel_prices_v1';
 
 function getSafeStorage(): Storage | null {
   try {
@@ -108,15 +109,50 @@ export const EMPTY_DUTY_OIL: DutyOilReading = {
   pricePerLitre: '',
 };
 
+export function loadPermanentFuelPrices(): FuelPrices {
+  const storage = getSafeStorage();
+  if (!storage) return { ...DEFAULT_FUEL_PRICES };
+  try {
+    const raw = storage.getItem(PERMANENT_FUEL_PRICES_KEY);
+    if (!raw) return { ...DEFAULT_FUEL_PRICES };
+    const parsed = JSON.parse(raw) as Partial<FuelPrices>;
+    return {
+      petrol: typeof parsed.petrol === 'string' ? parsed.petrol : '',
+      diesel: typeof parsed.diesel === 'string' ? parsed.diesel : '',
+      powerPetrol: typeof parsed.powerPetrol === 'string' ? parsed.powerPetrol : '',
+    };
+  } catch {
+    return { ...DEFAULT_FUEL_PRICES };
+  }
+}
+
+export function savePermanentFuelPrices(prices: FuelPrices): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(
+      PERMANENT_FUEL_PRICES_KEY,
+      JSON.stringify({
+        petrol: prices.petrol.trim(),
+        diesel: prices.diesel.trim(),
+        powerPetrol: prices.powerPetrol.trim(),
+      })
+    );
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
 export function createInitialState(): AppState {
+  const initialPrices = loadPermanentFuelPrices();
   return {
     isShiftActive: false,
     shiftStartedAt: null,
     language: 'en',
     displayMode: 'auto',
     pumpCounts: { ...DEFAULT_PUMP_COUNTS },
-    fuelPrices: { ...DEFAULT_FUEL_PRICES },
-    pumps: reconcilePumpsWithCounts([], DEFAULT_PUMP_COUNTS, DEFAULT_FUEL_PRICES),
+    fuelPrices: initialPrices,
+    pumps: reconcilePumpsWithCounts([], DEFAULT_PUMP_COUNTS, initialPrices),
     savedLorries: [],
     accountEntries: [],
     savedOilNames: [...DEFAULT_OIL_NAMES],
@@ -160,11 +196,29 @@ export function loadAppState(): AppState {
       diesel: parsed.pumpCounts?.diesel ?? DEFAULT_PUMP_COUNTS.diesel,
       powerPetrol: parsed.pumpCounts?.powerPetrol ?? DEFAULT_PUMP_COUNTS.powerPetrol,
     };
+    const permanentPrices = loadPermanentFuelPrices();
     const fuelPrices: FuelPrices = {
-      petrol: parsed.fuelPrices?.petrol ?? '',
-      diesel: parsed.fuelPrices?.diesel ?? '',
-      powerPetrol: parsed.fuelPrices?.powerPetrol ?? '',
+      petrol:
+        permanentPrices.petrol ||
+        (typeof parsed.fuelPrices?.petrol === 'string' ? parsed.fuelPrices.petrol : ''),
+      diesel:
+        permanentPrices.diesel ||
+        (typeof parsed.fuelPrices?.diesel === 'string' ? parsed.fuelPrices.diesel : ''),
+      powerPetrol:
+        permanentPrices.powerPetrol ||
+        (typeof parsed.fuelPrices?.powerPetrol === 'string'
+          ? parsed.fuelPrices.powerPetrol
+          : ''),
     };
+    // Backfill permanent key if legacy device storage already held rates
+    if (
+      (fuelPrices.petrol || fuelPrices.diesel || fuelPrices.powerPetrol) &&
+      !permanentPrices.petrol &&
+      !permanentPrices.diesel &&
+      !permanentPrices.powerPetrol
+    ) {
+      savePermanentFuelPrices(fuelPrices);
+    }
     const rawPumps = Array.isArray(parsed.pumps) ? parsed.pumps : [];
     const denominations: Denominations = {
       n500: parsed.denominations?.n500 ?? '',
@@ -254,6 +308,13 @@ export function saveAppState(state: AppState): void {
   if (!storage) return;
   try {
     storage.setItem(getDeviceStorageKey(), JSON.stringify(state));
+    if (
+      state.fuelPrices.petrol.trim() !== '' ||
+      state.fuelPrices.diesel.trim() !== '' ||
+      state.fuelPrices.powerPetrol.trim() !== ''
+    ) {
+      savePermanentFuelPrices(state.fuelPrices);
+    }
   } catch {
     // Ignore storage quota errors silently
   }

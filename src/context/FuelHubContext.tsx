@@ -30,6 +30,7 @@ import {
   generateId,
   loadAppState,
   saveAppState,
+  savePermanentFuelPrices,
 } from '../utils/storage';
 
 const UNDO_WINDOW_MS = 5000;
@@ -264,6 +265,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
       diesel: prices.diesel.trim(),
       powerPetrol: prices.powerPetrol.trim(),
     };
+    savePermanentFuelPrices(cleaned);
     setState((prev) => ({
       ...prev,
       fuelPrices: cleaned,

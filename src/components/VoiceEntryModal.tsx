@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
   Mic,
   MicOff,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
@@ -12,6 +13,7 @@ import type { ActiveTab, FuelType } from '../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../utils/calculations';
 import { getStrings } from '../utils/i18n';
 import {
+  detectVoiceSubmitTrigger,
   parseVoiceCommand,
   type ParsedVoiceCommand,
   type VoicePreferredContext,
@@ -65,6 +67,7 @@ interface VoiceEntryModalProps {
   preferredContext?: VoicePreferredContext;
   onClose: () => void;
   onSavedNavigate?: (tab: ActiveTab) => void;
+  onSavedToast?: (message: string) => void;
 }
 
 export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
@@ -72,6 +75,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   preferredContext = 'auto',
   onClose,
   onSavedNavigate,
+  onSavedToast,
 }) => {
   const {
     state,
@@ -90,20 +94,59 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
 
-  // Editable draft of the parsed command so the worker can tweak before 1-tap save
+  // Editable draft of the parsed command so the worker can tweak before saving
   const [draft, setDraft] = useState<ParsedVoiceCommand | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const userStoppedRef = useRef(true);
+  const committedTranscriptRef = useRef('');
+  const sessionTranscriptRef = useRef('');
+  const autoSubmittedRef = useRef(false);
+  const restartTimerRef = useRef<number | null>(null);
+
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+  const latestContextRef = useRef(preferredContext);
+  latestContextRef.current = preferredContext;
+  const latestSpeechLangRef = useRef(speechLang);
+  latestSpeechLangRef.current = speechLang;
 
   const hasSpeechApi = useMemo(() => Boolean(getSpeechRecognitionCtor()), []);
+
+  const clearRestartTimer = () => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  };
+
+  const stopListening = useCallback(() => {
+    userStoppedRef.current = true;
+    clearRestartTimer();
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // Ignore already-stopped instances
+    }
+    setIsListening(false);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
       setSpeechLang(state.language === 'ta' ? 'ta-IN' : 'en-IN');
       setErrorMsg('');
       setSavedNotice('');
+      autoSubmittedRef.current = false;
+      committedTranscriptRef.current = '';
+      sessionTranscriptRef.current = '';
     } else {
-      recognitionRef.current?.abort();
+      userStoppedRef.current = true;
+      clearRestartTimer();
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // Ignore
+      }
       recognitionRef.current = null;
       setIsListening(false);
     }
@@ -114,14 +157,209 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
     setDraft(parsed);
   }, [transcript, state, preferredContext]);
 
-  const stopListening = () => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // Ignore already-stopped instances
-    }
-    setIsListening(false);
-  };
+  const executeSaveEntry = useCallback(
+    (entry: ParsedVoiceCommand): boolean => {
+      const activeLang = latestSpeechLangRef.current;
+
+      if (entry.kind === 'account') {
+        if (entry.litres <= 0 && entry.amount <= 0) return false;
+        const finalAmount =
+          entry.amount > 0
+            ? round2(entry.amount)
+            : round2(entry.litres * entry.pricePerLitre);
+
+        if (finalAmount <= 0) {
+          setErrorMsg(
+            activeLang === 'ta-IN'
+              ? 'தொகை ₹0 ஆக உள்ளது. லிட்டர் அல்லது விலை/லிட்டரை உள்ளிடவும்.'
+              : 'Amount is ₹0. Please set Fuel Price or enter Price / Litre before saving.'
+          );
+          return false;
+        }
+
+        addAccountEntry({
+          lorryId: entry.lorryId,
+          lorryName: entry.lorryName,
+          vehicleNumber: entry.vehicleNumber,
+          fuelType: entry.fuelType,
+          pumpLabel: entry.pumpLabel,
+          litres: entry.litres > 0 ? String(entry.litres) : '',
+          amount: finalAmount,
+        });
+
+        const summaryText =
+          entry.litres > 0
+            ? `Voice Entry Saved: ${entry.lorryName} - ${entry.litres} L`
+            : `Voice Entry Saved: ${entry.lorryName} - ${formatCurrency2(finalAmount)}`;
+        setSavedNotice(summaryText);
+        onSavedToast?.(summaryText);
+        onSavedNavigate?.('accounts');
+      } else if (entry.kind === 'expense') {
+        if (entry.amount <= 0) return false;
+        addExpense(entry.category, entry.amount);
+        const summaryText = `Voice Entry Saved: ${entry.category} - ${formatCurrency2(
+          entry.amount
+        )}`;
+        setSavedNotice(summaryText);
+        onSavedToast?.(summaryText);
+        onSavedNavigate?.('expenses');
+      } else if (entry.kind === 'dutyPayment') {
+        if (entry.amount <= 0) return false;
+        addDutyPayment({
+          recipientId: entry.recipientId,
+          recipientName: entry.recipientName,
+          amount: entry.amount,
+        });
+        const summaryText = `Voice Entry Saved: ${entry.recipientName} - ${formatCurrency2(
+          entry.amount
+        )}`;
+        setSavedNotice(summaryText);
+        onSavedToast?.(summaryText);
+        onSavedNavigate?.('dutyPayment');
+      } else if (entry.kind === 'outstanding') {
+        if (entry.amount <= 0) return false;
+        addOutstanding(entry.amount);
+        const summaryText = `Voice Entry Saved: Outstanding - ${formatCurrency2(
+          entry.amount
+        )}`;
+        setSavedNotice(summaryText);
+        onSavedToast?.(summaryText);
+        onSavedNavigate?.('outstanding');
+      }
+
+      stopListening();
+      setTranscript('');
+      committedTranscriptRef.current = '';
+      sessionTranscriptRef.current = '';
+
+      window.setTimeout(() => {
+        setSavedNotice('');
+        onClose();
+      }, 950);
+
+      return true;
+    },
+    [
+      addAccountEntry,
+      addDutyPayment,
+      addExpense,
+      addOutstanding,
+      onClose,
+      onSavedNavigate,
+      onSavedToast,
+      stopListening,
+    ]
+  );
+
+  const launchRecognitionSession = useCallback(
+    (langOverride?: 'ta-IN' | 'en-IN') => {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) return;
+
+      const recognition = new Ctor();
+      recognition.lang = langOverride || latestSpeechLangRef.current;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        let sessionText = '';
+        for (let i = 0; i < event.results.length; i++) {
+          sessionText += event.results[i][0].transcript + ' ';
+        }
+        sessionTranscriptRef.current = sessionText.trim();
+
+        const combined = [
+          committedTranscriptRef.current,
+          sessionTranscriptRef.current,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+
+        setTranscript(combined);
+
+        // Live auto-submit when trigger word ("entry", "என்ட்ரி", "save", "சேவ்") is spoken
+        if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
+          const candidate = parseVoiceCommand(
+            combined,
+            latestStateRef.current,
+            latestContextRef.current
+          );
+          if (candidate) {
+            const hasPositiveMetric =
+              candidate.kind === 'account'
+                ? candidate.litres > 0 || candidate.amount > 0
+                : candidate.amount > 0;
+            if (hasPositiveMetric) {
+              autoSubmittedRef.current = true;
+              const saved = executeSaveEntry(candidate);
+              if (!saved) {
+                // Keep manual adjust open & stop mic cleanly if rate wasn't configured yet
+                stopListening();
+              }
+            }
+          }
+        }
+      };
+
+      recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          userStoppedRef.current = true;
+          setIsListening(false);
+          setErrorMsg(
+            latestSpeechLangRef.current === 'ta-IN'
+              ? 'மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. அமைப்புகளில் அனுமதிக்கவும்.'
+              : 'Microphone permission denied. Please allow mic access in browser settings.'
+          );
+        } else if (event.error === 'no-speech') {
+          // Continuous mode: ignore brief silence timeouts so onend can keep listening
+        } else if (event.error !== 'aborted') {
+          setErrorMsg(
+            latestSpeechLangRef.current === 'ta-IN'
+              ? `குரல் பிழை: ${event.error}`
+              : `Speech recognition error: ${event.error}`
+          );
+        }
+      };
+
+      recognition.onend = () => {
+        // Keep listening continuously across 1-2s speech pauses until user taps Stop Mic or triggers Entry/Save
+        if (!userStoppedRef.current && !autoSubmittedRef.current) {
+          committedTranscriptRef.current = [
+            committedTranscriptRef.current,
+            sessionTranscriptRef.current,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+          sessionTranscriptRef.current = '';
+
+          clearRestartTimer();
+          restartTimerRef.current = window.setTimeout(() => {
+            if (!userStoppedRef.current && !autoSubmittedRef.current) {
+              launchRecognitionSession();
+            }
+          }, 120);
+        } else {
+          setIsListening(false);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      try {
+        recognition.start();
+      } catch {
+        userStoppedRef.current = true;
+        setIsListening(false);
+      }
+    },
+    [executeSaveEntry, stopListening]
+  );
 
   const startListening = () => {
     const Ctor = getSpeechRecognitionCtor();
@@ -134,123 +372,28 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
       return;
     }
 
+    clearRestartTimer();
     try {
       recognitionRef.current?.abort();
     } catch {
       // Ignore
     }
 
+    userStoppedRef.current = false;
+    autoSubmittedRef.current = false;
+    committedTranscriptRef.current = '';
+    sessionTranscriptRef.current = '';
+    setTranscript('');
     setErrorMsg('');
     setSavedNotice('');
 
-    const recognition = new Ctor();
-    recognition.lang = speechLang;
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-    };
-
-    recognition.onresult = (event: SpeechRecognitionEventLike) => {
-      let combined = '';
-      for (let i = 0; i < event.results.length; i++) {
-        combined += event.results[i][0].transcript + ' ';
-      }
-      setTranscript(combined.trim());
-    };
-
-    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
-      setIsListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setErrorMsg(
-          speechLang === 'ta-IN'
-            ? 'மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. அமைப்புகளில் அனுமதிக்கவும்.'
-            : 'Microphone permission denied. Please allow mic access in browser settings.'
-        );
-      } else if (event.error === 'no-speech') {
-        setErrorMsg(
-          speechLang === 'ta-IN'
-            ? 'குரல் எதுவும் கேட்கவில்லை. மீண்டும் மைக்கை அழுத்திப் பேசவும்.'
-            : 'No speech detected. Tap the mic and speak clearly.'
-        );
-      } else if (event.error !== 'aborted') {
-        setErrorMsg(
-          speechLang === 'ta-IN'
-            ? `குரல் பிழை: ${event.error}`
-            : `Speech recognition error: ${event.error}`
-        );
-      }
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch {
-      setIsListening(false);
-    }
+    launchRecognitionSession(speechLang);
   };
 
   const handleConfirmSave = () => {
     if (!draft) return;
-    stopListening();
-
-    if (draft.kind === 'account') {
-      if (draft.litres <= 0 && draft.amount <= 0) return;
-      const finalAmount =
-        draft.amount > 0
-          ? round2(draft.amount)
-          : round2(draft.litres * draft.pricePerLitre);
-      if (finalAmount <= 0) {
-        setErrorMsg(
-          speechLang === 'ta-IN'
-            ? 'தொகை ₹0 ஆக உள்ளது. லிட்டர் அல்லது விலை/லிட்டரை உள்ளிடவும்.'
-            : 'Amount is ₹0. Please enter Fuel Price or Litres before saving.'
-        );
-        return;
-      }
-      addAccountEntry({
-        lorryId: draft.lorryId,
-        lorryName: draft.lorryName,
-        vehicleNumber: draft.vehicleNumber,
-        fuelType: draft.fuelType,
-        pumpLabel: draft.pumpLabel,
-        litres: draft.litres > 0 ? String(draft.litres) : '',
-        amount: finalAmount,
-      });
-      setSavedNotice(`${draft.lorryName} • ${formatCurrency2(finalAmount)}`);
-      onSavedNavigate?.('accounts');
-    } else if (draft.kind === 'expense') {
-      if (draft.amount <= 0) return;
-      addExpense(draft.category, draft.amount);
-      setSavedNotice(`${draft.category} • ${formatCurrency2(draft.amount)}`);
-      onSavedNavigate?.('expenses');
-    } else if (draft.kind === 'dutyPayment') {
-      if (draft.amount <= 0) return;
-      addDutyPayment({
-        recipientId: draft.recipientId,
-        recipientName: draft.recipientName,
-        amount: draft.amount,
-      });
-      setSavedNotice(`${draft.recipientName} • ${formatCurrency2(draft.amount)}`);
-      onSavedNavigate?.('dutyPayment');
-    } else if (draft.kind === 'outstanding') {
-      if (draft.amount <= 0) return;
-      addOutstanding(draft.amount);
-      setSavedNotice(`${t.navOutstanding} • ${formatCurrency2(draft.amount)}`);
-      onSavedNavigate?.('outstanding');
-    }
-
-    setTranscript('');
-    setTimeout(() => {
-      setSavedNotice('');
-      onClose();
-    }, 950);
+    autoSubmittedRef.current = true;
+    executeSaveEntry(draft);
   };
 
   if (!isOpen) return null;
@@ -285,7 +428,9 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 {t.voiceEntry}
               </h2>
               <p className="text-[11px] font-bold text-[#EAD2AC]/80">
-                {t.voiceEntryDesc}
+                {isTaSpeech
+                  ? 'தொடர்ந்து பேசலாம் • சேமிக்க "என்ட்ரி" / "Entry" எனக் கூறவும்'
+                  : 'Continuous Mic • Say "Entry" or "Save" to auto-save'}
               </p>
             </div>
           </div>
@@ -337,7 +482,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
             </button>
           </div>
 
-          {/* Interactive Mic Trigger */}
+          {/* Interactive Mic Trigger + Manual Stop Mic button */}
           <div className="flex flex-col items-center justify-center py-2 space-y-2.5">
             <button
               type="button"
@@ -347,7 +492,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                   ? 'bg-[#DC2626] text-white ring-4 ring-red-200 animate-pulse'
                   : 'bg-gradient-to-br from-[#560B0B] to-[#3B0606] text-[#EAD2AC] hover:scale-105 ring-4 ring-[#EAD2AC]/50'
               }`}
-              aria-label={isListening ? 'Stop listening' : 'Start listening'}
+              aria-label={isListening ? 'Stop Mic' : 'Start Listening'}
             >
               {isListening ? (
                 <MicOff className="w-8 h-8" />
@@ -355,11 +500,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 <Mic className="w-8 h-8" />
               )}
             </button>
-            <span className="text-xs font-extrabold text-[#560B0B]">
+
+            <span className="text-xs font-extrabold text-[#560B0B] text-center">
               {isListening
                 ? isTaSpeech
-                  ? 'கேட்கிறது... பேசுங்கள் (நிறுத்த தட்டவும்)'
-                  : 'Listening... Speak now (tap to stop)'
+                  ? 'தொடர்ந்து கேட்கிறது... பேசிவிட்டு "என்ட்ரி" எனக் கூறவும்'
+                  : 'Listening continuously... Say "Entry" or "Save" when done'
                 : hasSpeechApi
                 ? isTaSpeech
                   ? 'பேச மைக்கைத் தட்டவும்'
@@ -368,6 +514,17 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 ? 'மைக் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யவும்'
                 : 'Mic unavailable — type command below'}
             </span>
+
+            {isListening && (
+              <button
+                type="button"
+                onClick={stopListening}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-extrabold shadow-sm cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>{isTaSpeech ? 'மைக்கை நிறுத்து (Stop Mic)' : 'Stop Mic'}</span>
+              </button>
+            )}
           </div>
 
           {/* Live Transcript Preview + Quick Editable Input */}
@@ -385,8 +542,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               onChange={(e) => setTranscript(e.target.value)}
               placeholder={
                 isTaSpeech
-                  ? 'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல்" • "டீ 100 ரூபாய்" • "அவுட்ஸ்டாண்டிங் 2000"'
-                  : 'e.g. "Blue Bird 50 litres diesel" • "Tea 100 rupees" • "Owner GPay 5000"'
+                  ? 'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி" • "டீ 100 ரூபாய் சேவ்"'
+                  : 'e.g. "Blue Bird 50 litres diesel entry" • "Tea 100 rupees save"'
               }
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#7A6B6B] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 resize-none"
             />
@@ -399,9 +556,9 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
           )}
 
           {savedNotice && (
-            <div className="px-3.5 py-3 rounded-[12px] bg-[#560B0B] text-[#EAD2AC] text-xs font-extrabold flex items-center gap-2 shadow-sm">
+            <div className="px-3.5 py-3 rounded-[12px] bg-[#16A34A] text-white text-xs font-extrabold flex items-center gap-2 shadow-sm">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>Saved: {savedNotice}</span>
+              <span>{savedNotice}</span>
             </div>
           )}
 
@@ -429,7 +586,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
-                        {t.accountsSubtitle.split(' ')[0]}
+                        {t.navAccounts}
                       </span>
                       <select
                         value={draft.lorryId}
@@ -678,22 +835,25 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
           {!draft && (
             <div className="rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] p-3 text-[11px] text-[#7A6B6B] space-y-1">
               <div className="font-extrabold text-[#2A0E0E] uppercase tracking-wider text-[10px]">
-                {isTaSpeech ? 'உதாரணக் கட்டளைகள்' : 'Sample Voice Commands'}
+                {isTaSpeech
+                  ? 'உதாரணக் கட்டளைகள் (தானாகச் சேமிக்க "என்ட்ரி" கூறவும்)'
+                  : 'Sample Commands (Say "Entry" or "Save" to auto-submit)'}
               </div>
               <div>
                 •{' '}
                 {isTaSpeech
-                  ? '"ப்ளூ பேர்ட் 50 லிட்டர் டீசல்"'
-                  : '"Blue Bird 50 litres diesel"'}
+                  ? '"ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி"'
+                  : '"Blue Bird 50 litres diesel entry"'}
               </div>
               <div>
-                • {isTaSpeech ? '"டீ 100 ரூபாய்"' : '"Tea 100 rupees"'}
+                •{' '}
+                {isTaSpeech ? '"டீ 100 ரூபாய் சேவ்"' : '"Tea 100 rupees save"'}
               </div>
               <div>
                 •{' '}
                 {isTaSpeech
-                  ? '"ஓனர் ஜிபே 5000" / "அவுட்ஸ்டாண்டிங் 2000"'
-                  : '"Owner GPay 5000" / "Outstanding 2000"'}
+                  ? '"ஓனர் ஜிபே 5000 என்ட்ரி" / "அவுட்ஸ்டாண்டிங் 2000 என்ட்ரி"'
+                  : '"Owner GPay 5000 entry" / "Outstanding 2000 save"'}
               </div>
             </div>
           )}

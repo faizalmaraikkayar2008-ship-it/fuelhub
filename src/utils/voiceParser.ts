@@ -58,8 +58,10 @@ const LORRY_ALIASES: Record<string, string[]> = {
     'bluebird',
     'ப்ளூ பேர்ட்',
     'புளூ பேர்ட்',
+    'புளு பேர்ட்',
     'ப்ளூபேர்ட்',
     'புளூபேர்ட்',
+    'புளுபேர்ட்',
     'ப்ளூ பர்ட்',
     'ப்ளூ',
   ],
@@ -178,6 +180,22 @@ const OUTSTANDING_KEYWORDS = [
 
 const EXPENSE_KEYWORDS = ['expense', 'expenses', 'செலவு', 'செலவுகள்'];
 
+const TAMIL_VOICE_TRIGGERS = ['என்ட்ரி', 'எண்ட்ரி', 'சேவ்', 'சேமி'];
+
+export function detectVoiceSubmitTrigger(rawTranscript: string): boolean {
+  const lower = rawTranscript.toLowerCase();
+  if (/\b(entry|save)\b/i.test(lower)) return true;
+  return TAMIL_VOICE_TRIGGERS.some((tok) => lower.includes(tok));
+}
+
+export function stripVoiceSubmitTrigger(rawTranscript: string): string {
+  let cleaned = rawTranscript.replace(/\b(entry|save)\b/gi, ' ');
+  for (const tok of TAMIL_VOICE_TRIGGERS) {
+    cleaned = cleaned.split(tok).join(' ');
+  }
+  return cleaned.replace(/\s+/g, ' ').trim();
+}
+
 const FUEL_KEYWORDS: { type: FuelType; tokens: string[] }[] = [
   {
     type: 'powerPetrol',
@@ -194,7 +212,7 @@ const FUEL_KEYWORDS: { type: FuelType; tokens: string[] }[] = [
 ];
 
 function normalizeTranscript(raw: string): string {
-  let normalized = raw.toLowerCase().replace(/,/g, '').trim();
+  let normalized = stripVoiceSubmitTrigger(raw).toLowerCase().replace(/,/g, '').trim();
   for (const [pattern, replacement] of TAMIL_NUMBER_WORDS) {
     normalized = normalized.replace(pattern, ` ${replacement} `);
   }
@@ -322,7 +340,7 @@ export function parseVoiceCommand(
 
   const matchedLorry = matchLorry(normalized, state.savedLorries);
   const matchedFuel = detectFuelType(normalized);
-  const hasLitreWord = /(?:litres?|ltrs?|லிட்டர்|\d+\s*l\b)/i.test(normalized);
+  const hasLitreWord = /(?:litres?|liters?|ltrs?|லிட்டர்|\d+\s*l\b)/i.test(normalized);
 
   // 1. Account Credit detection (Explicit account name, OR fuel/litre cue, OR opened from Accounts tab)
   if (

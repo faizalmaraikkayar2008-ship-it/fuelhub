@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { CalculatorModal } from './components/CalculatorModal';
 import { Header } from './components/Header';
@@ -35,6 +36,7 @@ const FuelHubShell: React.FC = () => {
     isOpen: boolean;
     context: VoicePreferredContext;
   }>({ isOpen: false, context: 'auto' });
+  const [voiceSavedToast, setVoiceSavedToast] = useState<string | null>(null);
 
   // When a shift is completed and returns to Start Shift screen, reset default tab to home
   useEffect(() => {
@@ -140,7 +142,26 @@ const FuelHubShell: React.FC = () => {
         preferredContext={voiceModal.context}
         onClose={() => setVoiceModal((prev) => ({ ...prev, isOpen: false }))}
         onSavedNavigate={setActiveTab}
+        onSavedToast={(msg) => {
+          setVoiceSavedToast(msg);
+          window.setTimeout(() => {
+            setVoiceSavedToast((curr) => (curr === msg ? null : curr));
+          }, 3500);
+        }}
       />
+
+      {voiceSavedToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-[76px] inset-x-0 z-[65] px-4 pointer-events-none"
+        >
+          <div className="max-w-md mx-auto rounded-[16px] bg-[#16A34A] text-white px-4 py-3 shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-extrabold">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">{voiceSavedToast}</span>
+          </div>
+        </div>
+      )}
 
       <UndoSafetyToast />
     </div>
