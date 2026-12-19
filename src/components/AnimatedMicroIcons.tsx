@@ -32,13 +32,14 @@ export const AnimatedPumpIcon: React.FC<AnimatedIconProps> = ({
     <line x1="3" y1="20" x2="15" y2="20" />
     <g className="fh-nozzle-arm">
       <path d="M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 0 3 0V8.5l-2.2-2.2" />
-      <circle cx="19" cy="6.2" r="0.9" fill="#EAD2AC" stroke="currentColor" strokeWidth={1.3} />
+      <circle cx="19" cy="6.2" r="0.9" fill="currentColor" stroke="currentColor" strokeWidth={1.3} />
     </g>
     <path
       d="M9 13.2c.8 1 1.3 1.7 1.3 2.3a1.3 1.3 0 1 1-2.6 0c0-.6.5-1.3 1.3-2.3Z"
-      fill="#EAD2AC"
+      fill="currentColor"
+      fillOpacity="0.35"
       stroke="currentColor"
-      strokeWidth={1.3}
+      strokeWidth={1.4}
       className="fh-nozzle-drop"
     />
   </svg>
@@ -64,14 +65,14 @@ export const AnimatedTruckIcon: React.FC<AnimatedIconProps> = ({
     <g className="fh-truck-body">
       <path d="M2 7h11v9H2z" />
       <path d="M13 10h4.5l3 3v3H13V10z" />
-      <path d="M15.5 11.8h2.6" stroke="#EAD2AC" strokeWidth={1.5} />
+      <path d="M15.5 11.8h2.6" stroke="currentColor" strokeWidth={1.5} />
     </g>
     <g className="fh-truck-wheel">
-      <circle cx="6.5" cy="17.5" r="2.2" fill="#EAD2AC" fillOpacity="0.35" />
+      <circle cx="6.5" cy="17.5" r="2.2" fill="currentColor" fillOpacity="0.2" />
       <line x1="6.5" y1="15.8" x2="6.5" y2="19.2" strokeWidth={1.2} />
     </g>
     <g className="fh-truck-wheel">
-      <circle cx="17.5" cy="17.5" r="2.2" fill="#EAD2AC" fillOpacity="0.35" />
+      <circle cx="17.5" cy="17.5" r="2.2" fill="currentColor" fillOpacity="0.2" />
       <line x1="17.5" y1="15.8" x2="17.5" y2="19.2" strokeWidth={1.2} />
     </g>
   </svg>
@@ -102,9 +103,10 @@ export const AnimatedOilIcon: React.FC<AnimatedIconProps> = ({
     </g>
     <path
       d="M20.2 14.5c.8 1.1 1.3 1.9 1.3 2.6a1.3 1.3 0 1 1-2.6 0c0-.7.5-1.5 1.3-2.6Z"
-      fill="#EAD2AC"
+      fill="currentColor"
+      fillOpacity="0.3"
       stroke="currentColor"
-      strokeWidth={1.3}
+      strokeWidth={1.4}
       className="fh-oil-drop"
     />
   </svg>
@@ -133,7 +135,7 @@ export const AnimatedWaterIcon: React.FC<AnimatedIconProps> = ({
     />
     <path
       d="M6.5 18.8c1.6-1 3.3-1 5.5 0s3.9 1 5.5 0"
-      stroke="#EAD2AC"
+      stroke="currentColor"
       strokeWidth={1.8}
       className="fh-water-wave"
     />
@@ -161,7 +163,7 @@ export const AnimatedWalletIcon: React.FC<AnimatedIconProps> = ({
     <path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h11a2 2 0 0 1 2 2v2" />
     <rect x="3.5" y="7.5" width="16" height="12" rx="2" />
     <g className="fh-wallet-coin">
-      <circle cx="15.5" cy="13.5" r="2.1" fill="#EAD2AC" stroke="currentColor" strokeWidth={1.5} />
+      <circle cx="15.5" cy="13.5" r="2.1" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth={1.6} />
       <path d="M18.5 13.5h2.5m-1.2-1.3 1.3 1.3-1.3 1.3" strokeWidth={1.6} />
     </g>
   </svg>
@@ -191,7 +193,7 @@ export const AnimatedPaytmIcon: React.FC<AnimatedIconProps> = ({
       y1="11"
       x2="16"
       y2="11"
-      stroke="#EAD2AC"
+      stroke="currentColor"
       strokeWidth={2}
       className="fh-scan-beam"
     />
@@ -222,7 +224,7 @@ export const AnimatedClockIcon: React.FC<AnimatedIconProps> = ({
       y1="12"
       x2="12"
       y2="7.2"
-      stroke="#EAD2AC"
+      stroke="currentColor"
       strokeWidth={2}
       className="fh-clock-hand"
     />
@@ -250,7 +252,7 @@ export const AnimatedReceiptIcon: React.FC<AnimatedIconProps> = ({
   >
     <g className="fh-receipt-sheet">
       <path d="M5 3.5h14v17l-2.3-1.5-2.3 1.5L12 19l-2.4 1.5L7.3 19 5 20.5v-17Z" />
-      <line x1="8.5" y1="8.5" x2="15.5" y2="8.5" stroke="#EAD2AC" strokeWidth={1.8} />
+      <line x1="8.5" y1="8.5" x2="15.5" y2="8.5" stroke="currentColor" strokeWidth={2} />
       <line x1="8.5" y1="12" x2="15.5" y2="12" />
       <line x1="8.5" y1="15.2" x2="12.5" y2="15.2" />
     </g>
@@ -278,7 +280,7 @@ export const AnimatedNotesIcon: React.FC<AnimatedIconProps> = ({
     <rect x="3.5" y="9.5" width="16" height="6" rx="1.2" className="fh-note-mid" />
     <g className="fh-note-top">
       <rect x="3" y="5" width="16" height="7" rx="1.4" fill="currentColor" fillOpacity="0.14" />
-      <circle cx="11" cy="8.5" r="1.7" fill="#EAD2AC" stroke="currentColor" strokeWidth={1.4} />
+      <circle cx="11" cy="8.5" r="1.7" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth={1.4} />
     </g>
   </svg>
 );
@@ -306,8 +308,8 @@ export const AnimatedSettleIcon: React.FC<AnimatedIconProps> = ({
     />
     <path
       d="M8.8 12.2 11 14.4l4.6-4.8"
-      stroke="#EAD2AC"
-      strokeWidth={2.3}
+      stroke="currentColor"
+      strokeWidth={2.4}
       className="fh-check-draw"
     />
   </svg>
@@ -333,7 +335,7 @@ export const AnimatedGearIcon: React.FC<AnimatedIconProps> = ({
     <g className="fh-gear-spin">
       <path d="M12 2.8v2.2M12 19v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.8 12H5M19 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
       <circle cx="12" cy="12" r="4.8" />
-      <circle cx="12" cy="12" r="1.8" fill="#EAD2AC" stroke="currentColor" strokeWidth={1.3} />
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth={1.4} />
     </g>
   </svg>
 );
@@ -356,13 +358,13 @@ export const AnimatedCalculatorIcon: React.FC<AnimatedIconProps> = ({
     aria-hidden="true"
   >
     <rect x="4.5" y="3" width="15" height="18" rx="2" />
-    <rect x="7.5" y="5.8" width="9" height="3.4" rx="0.7" fill="#EAD2AC" fillOpacity="0.4" />
+    <rect x="7.5" y="5.8" width="9" height="3.4" rx="0.7" fill="currentColor" fillOpacity="0.25" />
     <circle cx="8.2" cy="13" r="1" fill="currentColor" className="fh-calc-key1" />
     <circle cx="12" cy="13" r="1" fill="currentColor" className="fh-calc-key2" />
     <circle cx="15.8" cy="13" r="1" fill="currentColor" className="fh-calc-key3" />
     <circle cx="8.2" cy="17" r="1" fill="currentColor" className="fh-calc-key2" />
     <circle cx="12" cy="17" r="1" fill="currentColor" className="fh-calc-key3" />
-    <circle cx="15.8" cy="17" r="1" fill="#EAD2AC" className="fh-calc-key1" />
+    <circle cx="15.8" cy="17" r="1" fill="currentColor" className="fh-calc-key1" />
   </svg>
 );
 
@@ -386,8 +388,8 @@ export const AnimatedBookIcon: React.FC<AnimatedIconProps> = ({
     <path d="M2.8 5.5h6.5a2.7 2.7 0 0 1 2.7 2.7v11.5a2 2 0 0 0-2-2H2.8v-12.2Z" />
     <path
       d="M21.2 5.5h-6.5A2.7 2.7 0 0 0 12 8.2v11.5a2 2 0 0 1 2-2h7.2V5.5Z"
-      fill="#EAD2AC"
-      fillOpacity="0.22"
+      fill="currentColor"
+      fillOpacity="0.18"
       className="fh-book-page"
     />
   </svg>
@@ -414,7 +416,7 @@ export const AnimatedHistoryIcon: React.FC<AnimatedIconProps> = ({
       <path d="M3.8 11a8.2 8.2 0 1 1 2.1 6.5" />
       <path d="M3.5 6.5V11h4.5" />
     </g>
-    <path d="M12 8v4.2l2.8 1.6" stroke="#EAD2AC" strokeWidth={2} />
+    <path d="M12 8v4.2l2.8 1.6" stroke="currentColor" strokeWidth={2} />
   </svg>
 );
 
@@ -437,7 +439,7 @@ export const AnimatedTagIcon: React.FC<AnimatedIconProps> = ({
   >
     <g className="fh-tag-swing">
       <path d="M12.2 3.5H5a1.5 1.5 0 0 0-1.5 1.5v7.2l8.5 8.5a1.8 1.8 0 0 0 2.5 0l6.2-6.2a1.8 1.8 0 0 0 0-2.5L12.2 3.5Z" />
-      <circle cx="8" cy="8" r="1.3" fill="#EAD2AC" stroke="currentColor" strokeWidth={1.4} />
+      <circle cx="8" cy="8" r="1.3" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth={1.4} />
     </g>
   </svg>
 );

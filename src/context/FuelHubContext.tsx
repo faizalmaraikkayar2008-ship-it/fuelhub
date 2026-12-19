@@ -215,7 +215,10 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
+      const isDark = resolvedTheme === 'dark';
       document.documentElement.setAttribute('data-theme', resolvedTheme);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.body.classList.toggle('dark', isDark);
     }
   }, [resolvedTheme]);
 

@@ -313,167 +313,264 @@
 }
 
 @media screen {
+  html.dark,
   html[data-theme="dark"],
+  html.dark body,
   html[data-theme="dark"] body,
+  html.dark #root,
   html[data-theme="dark"] #root {
     background-color: #121214 !important;
-    color: #F4F4F5;
+    color: #FFFFFF;
   }
 
-  /* Page background shell & soft warm backgrounds */
-  html[data-theme="dark"] [class*="bg-[#F9F7F4]"] {
+  /* Page background shell & light gray/cream page wrappers */
+  html.dark [class*="bg-[#F9F7F4]"],
+  html[data-theme="dark"] [class*="bg-[#F9F7F4]"],
+  html.dark .bg-gray-50,
+  html.dark .bg-slate-50 {
     background-color: #121214 !important;
   }
 
-  /* Main white cards, modals, drawers & containers */
+  /* Main cards, modals, drawers & containers */
+  html.dark .bg-white:not(.qr-keep-white),
   html[data-theme="dark"] .bg-white:not(.qr-keep-white),
-  html[data-theme="dark"] .bg-\[\#FFFFFF\] {
-    background-color: #1E1E22 !important;
+  html.dark .bg-\[\#FFFFFF\]:not(.qr-keep-white) {
+    background-color: #18181B !important;
   }
 
-  /* Secondary rows, locked boxes (PRICE / L, PRICE / LITRE, AMOUNT), tables & sub-cards */
-  html[data-theme="dark"] [class*="bg-[#F4F1EC]"],
-  html[data-theme="dark"] [class*="bg-[#FAF8F5]"],
-  html[data-theme="dark"] [class*="bg-[#F3F0EA]"],
-  html[data-theme="dark"] .fh-locked-box {
+  /* Inner surfaces, tables, unselected pills, locked boxes (PRICE / L, PRICE / LITRE, AMOUNT) */
+  html.dark [class*="bg-[#F4F1EC]"],
+  html.dark [class*="bg-[#FAF8F5]"],
+  html.dark [class*="bg-[#F3F0EA]"],
+  html.dark [class*="bg-[#F4EFE6]"],
+  html.dark .bg-gray-100,
+  html.dark .bg-slate-100,
+  html.dark .fh-locked-box {
     background-color: #27272A !important;
     border-color: #3F3F46 !important;
   }
 
   /* Transparent Cream summary/highlight boxes (LITRES SOLD, FINAL NET SALES, banners) */
-  html[data-theme="dark"] [class*="bg-[#EAD2AC]/"],
-  html[data-theme="dark"] .fh-tinted-summary {
+  html.dark [class*="bg-[#EAD2AC]/"],
+  html.dark .fh-tinted-summary {
     background-color: #27272A !important;
-    border-color: rgba(234, 210, 172, 0.35) !important;
+    border-color: rgba(234, 210, 172, 0.38) !important;
   }
 
-  html[data-theme="dark"] [class*="bg-[#EAD2AC]/"] [class*="text-[#560B0B]"],
-  html[data-theme="dark"] .fh-tinted-summary [class*="text-[#560B0B]"] {
+  html.dark [class*="bg-[#EAD2AC]/"] [class*="text-[#560B0B]"],
+  html.dark .fh-tinted-summary [class*="text-[#560B0B]"] {
     color: #EAD2AC !important;
   }
 
-  html[data-theme="dark"] [class*="bg-[#A3A8A2]/"] {
+  html.dark [class*="bg-[#A3A8A2]/"] {
     background-color: #27272A !important;
-    color: #F4F4F5 !important;
+    color: #FFFFFF !important;
   }
 
-  /* All editable inputs, dropdowns & textareas */
-  html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
-  html[data-theme="dark"] select,
-  html[data-theme="dark"] textarea {
+  /* Hover & focus backgrounds so white/cream flashes never occur on tap/hover */
+  html.dark .hover\:bg-\[\#F4F1EC\]:hover,
+  html.dark .hover\:bg-\[\#F4EFE6\]:hover,
+  html.dark .hover\:bg-\[\#F9F7F4\]:hover,
+  html.dark .hover\:bg-\[\#F9F7F4\]\/60:hover,
+  html.dark .hover\:bg-white:hover {
+    background-color: #27272A !important;
+  }
+
+  html.dark [class*="hover:bg-[#EAD2AC]"]:hover {
+    background-color: rgba(234, 210, 172, 0.16) !important;
+  }
+
+  html.dark .hover\:bg-red-50:hover,
+  html.dark .hover\:bg-red-100:hover {
+    background-color: rgba(220, 38, 38, 0.22) !important;
+  }
+
+  html.dark .hover\:text-\[\#2A0E0E\]:hover {
+    color: #FFFFFF !important;
+  }
+
+  html.dark .hover\:text-\[\#560B0B\]:hover {
+    color: #EAD2AC !important;
+  }
+
+  /* All editable inputs, selects & textareas */
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark select,
+  html.dark textarea {
     background-color: #27272A !important;
     color: #FFFFFF !important;
     border-color: #3F3F46 !important;
   }
 
-  html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):focus,
-  html[data-theme="dark"] select:focus,
-  html[data-theme="dark"] textarea:focus {
+  html.dark input:not([type="checkbox"]):not([type="radio"]):focus,
+  html.dark select:focus,
+  html.dark textarea:focus,
+  html.dark .focus\:bg-white:focus {
     background-color: #18181B !important;
     border-color: #EAD2AC !important;
+    color: #FFFFFF !important;
   }
 
-  html[data-theme="dark"] select option {
+  html.dark select option {
     background-color: #27272A;
     color: #FFFFFF;
   }
 
-  html[data-theme="dark"] input::placeholder,
-  html[data-theme="dark"] textarea::placeholder {
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
     color: #A1A1AA !important;
     opacity: 1 !important;
   }
 
   /* Status & alert surfaces */
-  html[data-theme="dark"] .bg-red-50,
-  html[data-theme="dark"] .bg-red-100 {
+  html.dark .bg-red-50,
+  html.dark .bg-red-100 {
     background-color: rgba(220, 38, 38, 0.18) !important;
   }
 
-  html[data-theme="dark"] .border-red-200 {
+  html.dark .border-red-200 {
     border-color: rgba(248, 113, 113, 0.35) !important;
   }
 
-  html[data-theme="dark"] .text-red-900 {
+  html.dark .text-red-900,
+  html.dark .text-red-700 {
     color: #FCA5A5 !important;
   }
 
-  html[data-theme="dark"] .bg-emerald-50 {
+  html.dark .bg-emerald-50 {
     background-color: rgba(16, 185, 129, 0.16) !important;
   }
 
-  html[data-theme="dark"] .border-emerald-200 {
+  html.dark .border-emerald-200 {
     border-color: rgba(52, 211, 153, 0.35) !important;
   }
 
-  html[data-theme="dark"] .text-emerald-700 {
+  html.dark .text-emerald-700 {
     color: #6EE7B7 !important;
   }
 
-  /* Borders & table row dividers */
-  html[data-theme="dark"] [class*="border-[#E6E0D6]"],
-  html[data-theme="dark"] [class*="border-[#560B0B]/"] {
+  /* Crisp borders & table dividers */
+  html.dark [class*="border-[#E6E0D6]"],
+  html.dark [class*="border-[#560B0B]/"] {
     border-color: #3F3F46 !important;
   }
 
-  html[data-theme="dark"] .border-\[\#560B0B\]:not(.bg-\[\#560B0B\]):not([class*="from-[#560B0B]"]) {
+  html.dark .border-\[\#560B0B\]:not(.bg-\[\#560B0B\]):not([class*="from-[#560B0B]"]) {
     border-color: #EAD2AC !important;
   }
 
-  html[data-theme="dark"] [class*="divide-[#E6E0D6]"] > :not([hidden]) ~ :not([hidden]) {
+  html.dark [class*="divide-[#E6E0D6]"] > :not([hidden]) ~ :not([hidden]) {
     border-color: #323238 !important;
   }
 
-  /* Primary dark text -> Crisp white (excluding Silver-Grey Header bar & solid Warm Cream pills) */
-  html[data-theme="dark"] .text-\[\#2A0E0E\],
-  html[data-theme="dark"] .text-\[\#4B3636\],
-  html[data-theme="dark"] .text-\[\#6B5A5A\],
-  html[data-theme="dark"] .text-\[\#0F172A\],
-  html[data-theme="dark"] .text-slate-800 {
-    color: #F4F4F5 !important;
+  /* All dark text -> Crisp white / light silver (outside Header top bar) */
+  html.dark .text-\[\#2A0E0E\],
+  html.dark .text-\[\#4B3636\],
+  html.dark .text-\[\#6B5A5A\],
+  html.dark .text-\[\#0F172A\],
+  html.dark .text-gray-900,
+  html.dark .text-gray-800,
+  html.dark .text-gray-700,
+  html.dark .text-slate-900,
+  html.dark .text-slate-800,
+  html.dark .text-black {
+    color: #FFFFFF !important;
   }
 
-  /* Muted label text -> Readable light-zinc silver */
-  html[data-theme="dark"] .text-\[\#7A6B6B\],
-  html[data-theme="dark"] .text-\[\#6B5B5B\] {
+  /* Muted labels -> Light gray (#A1A1AA) */
+  html.dark .text-\[\#7A6B6B\],
+  html.dark .text-\[\#6B5B5B\],
+  html.dark .text-gray-600,
+  html.dark .text-gray-500 {
     color: #A1A1AA !important;
   }
 
-  /* Maroon accent text on dark surfaces -> Warm Champagne Cream (#EAD2AC) for sharp contrast */
-  html[data-theme="dark"] .bg-white:not(.qr-keep-white) [class*="text-[#560B0B]"],
-  html[data-theme="dark"] [class*="bg-[#F4F1EC]"] [class*="text-[#560B0B]"],
-  html[data-theme="dark"] [class*="bg-[#F9F7F4]"] [class*="text-[#560B0B]"],
-  html[data-theme="dark"] .fh-locked-box,
-  html[data-theme="dark"] main > div > [class*="text-[#560B0B]"] {
+  /* Maroon accent text on dark cards/rows/modals -> Bright Warm Cream (#EAD2AC) */
+  html.dark .bg-white:not(.qr-keep-white) [class*="text-[#560B0B]"],
+  html.dark [class*="bg-[#F4F1EC]"] [class*="text-[#560B0B]"],
+  html.dark [class*="bg-[#F9F7F4]"] [class*="text-[#560B0B]"],
+  html.dark .fh-locked-box,
+  html.dark main > div > [class*="text-[#560B0B]"] {
     color: #EAD2AC !important;
   }
 
-  /* Solid Warm Cream pills/buttons/cards keep Dark Maroon ink (higher specificity than dark-card overrides) */
-  html[data-theme="dark"] body .bg-\[\#EAD2AC\],
-  html[data-theme="dark"] body .bg-\[\#EAD2AC\] [class*="text-[#560B0B]"],
-  html[data-theme="dark"] body .bg-\[\#EAD2AC\] .text-\[\#2A0E0E\] {
+  /* Solid Warm Cream pills, buttons, selected toggles & summary cards -> Dark Maroon (#560B0B) ink */
+  html.dark body .fh-pill-selected {
+    background-color: #EAD2AC !important;
+    border-color: #EAD2AC !important;
     color: #560B0B !important;
   }
 
-  /* Solid Maroon cards/buttons keep crisp Warm Cream / White text */
-  html[data-theme="dark"] .bg-\[\#560B0B\],
-  html[data-theme="dark"] [class*="from-[#560B0B]"] {
+  html.dark body .fh-pill-selected *,
+  html.dark body .bg-\[\#EAD2AC\],
+  html.dark body .bg-\[\#EAD2AC\] [class*="text-[#560B0B]"],
+  html.dark body .bg-\[\#EAD2AC\] .text-\[\#2A0E0E\] {
+    color: #560B0B !important;
+  }
+
+  /* Solid Maroon cards/buttons -> Warm Cream (#EAD2AC) / White ink */
+  html.dark .bg-\[\#560B0B\],
+  html.dark [class*="from-[#560B0B]"] {
     color: #EAD2AC !important;
   }
 
-  /* Bottom Navigation dark bar */
-  html[data-theme="dark"] nav[aria-label="Primary Navigation"] {
+  /* Bottom Navigation Bar: #18181B bg, crisp white inactive, Warm Cream (#EAD2AC) active highlight */
+  html.dark nav[aria-label="Primary Navigation"] {
     background-color: #18181B !important;
-    border-top-color: #2E2E35 !important;
+    border-top-color: #3F3F46 !important;
   }
 
-  html[data-theme="dark"] nav[aria-label="Primary Navigation"] .text-\[\#560B0B\] {
+  html.dark nav[aria-label="Primary Navigation"] button {
+    color: #E4E4E7 !important;
+  }
+
+  html.dark nav[aria-label="Primary Navigation"] button span.bg-\[\#560B0B\] {
+    background-color: #EAD2AC !important;
+  }
+
+  html.dark nav[aria-label="Primary Navigation"] button div.bg-\[\#560B0B\] {
+    background-color: #EAD2AC !important;
+    color: #560B0B !important;
+  }
+
+  html.dark nav[aria-label="Primary Navigation"] button span.text-\[\#560B0B\] {
     color: #EAD2AC !important;
   }
 
-  /* Keep Header top bar (#A3A8A2) charcoal text & dark theme dropdown crisp */
-  html[data-theme="dark"] header {
+  /* Top-Left Side Menu Drawer: #18181B body, #FFFFFF text, #EAD2AC icons & active pill */
+  html.dark aside {
+    background-color: #18181B !important;
+  }
+
+  html.dark aside nav button.bg-\[\#560B0B\] {
+    background-color: #EAD2AC !important;
+    color: #560B0B !important;
+  }
+
+  html.dark aside nav button.bg-\[\#560B0B\] * {
+    color: #560B0B !important;
+  }
+
+  html.dark aside nav button:not(.bg-\[\#560B0B\]) svg {
+    color: #EAD2AC !important;
+  }
+
+  /* Keep Top Header bar (#A3A8A2) charcoal text, while darkening the Top-Right ⋮ dropdown */
+  html.dark header {
     background-color: #A3A8A2 !important;
+  }
+
+  html.dark header [role="menu"] {
+    background-color: #18181B !important;
+    border-color: #3F3F46 !important;
+  }
+
+  html.dark header [role="menu"] [class*="bg-[#F4F1EC]"] {
+    background-color: #27272A !important;
+  }
+
+  html.dark header [role="menu"] [class*="bg-[#F4F1EC]"] .text-\[\#2A0E0E\] {
+    color: #FFFFFF !important;
   }
 }
 

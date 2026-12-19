@@ -232,7 +232,7 @@ export const SettingsTab: React.FC = () => {
                 onClick={() => setLanguage(opt.id)}
                 className={`px-3.5 py-3 rounded-[14px] border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
+                    ? 'fh-pill-selected bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
                     : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/45'
                 }`}
               >
@@ -286,13 +286,13 @@ export const SettingsTab: React.FC = () => {
                 onClick={() => setThemeMode(opt.id)}
                 className={`px-2.5 py-3 rounded-[14px] border flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
+                    ? 'fh-pill-selected bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
                     : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/45'
                 }`}
               >
                 <Icon
                   className={`w-4.5 h-4.5 shrink-0 ${
-                    active ? 'text-[#EAD2AC]' : 'text-[#560B0B]'
+                    active ? '' : 'text-[#560B0B]'
                   }`}
                 />
                 <span className="text-[11px] sm:text-xs font-extrabold leading-tight">

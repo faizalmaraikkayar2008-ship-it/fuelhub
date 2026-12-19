@@ -205,7 +205,7 @@ export const OilTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                   key={preset}
                   className={`flex items-center justify-between rounded-[12px] border transition-all ${
                     active && !isManageMode
-                      ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-2xs'
+                      ? 'fh-pill-selected bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-2xs'
                       : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E]'
                   }`}
                 >
@@ -215,7 +215,7 @@ export const OilTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                     className="flex-1 px-3 py-2.5 text-xs font-extrabold flex items-center gap-1.5 text-left min-w-0 cursor-pointer"
                   >
                     {active && !isManageMode && (
-                      <Check className="w-3.5 h-3.5 text-[#EAD2AC] shrink-0 stroke-[3]" />
+                      <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
                     )}
                     <span className="truncate">{preset}</span>
                   </button>
