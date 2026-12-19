@@ -242,6 +242,7 @@ const TAMIL_NUMBER_WORDS: [RegExp, string][] = [
   [/(?:^|\s)(?:மூன்று|மூணு)(?=\s|$)/g, ' 3 '],
   [/(?:^|\s)(?:இரண்டு|ரெண்டு)(?=\s|$)/g, ' 2 '],
   [/(?:^|\s)(?:ஒன்று|ஒன்னு)(?=\s|$)/g, ' 1 '],
+  [/(?:^|\s)(?:பூஜ்ஜியம்|சூனியம்|zero)(?=\s|$)/g, ' 0 '],
 ];
 
 const OUTSTANDING_KEYWORDS = [
@@ -319,6 +320,19 @@ function normalizeTranscript(raw: string): string {
   for (const [pattern, replacement] of TAMIL_NUMBER_WORDS) {
     normalized = normalized.replace(pattern, ` ${replacement} `);
   }
+  normalized = normalized.replace(/\s+/g, ' ').trim();
+
+  // Collapse accidental spaces around explicit decimal dots (e.g. "15 . 450" -> "15.450")
+  normalized = normalized.replace(/(\d)\s*\.\s*(\d)/g, '$1.$2');
+
+  // Convert Tamil/English decimal words ("புள்ளி", "பாயிண்ட்", "point", "dot") into "."
+  // Joins either a full fractional digit block ("45", "450") or spaced single digits ("4 5" -> "45")
+  normalized = normalized.replace(
+    /(\d+)\s*(?:புள்ளி|பாயிண்ட்|பாயின்ட்|point|dot)\s*(\d(?:\s+\d\b)*|\d+)/gi,
+    (_, whole: string, frac: string) => `${whole}.${frac.replace(/\s+/g, '')}`
+  );
+
+  // Re-run once in case multi-digit chunks preceded point as single digits e.g. "1 5.45" -> kept clean
   return normalized.replace(/\s+/g, ' ').trim();
 }
 
@@ -438,6 +452,25 @@ const PUMP_CLOSE_KW =
   '(?:closing|close|குளோசிங்|க்ளோசிங்|குலோசிங்|க்லோசிங்|குளோஸ்|க்ளோஸ்|இறுதி|முடிவு)';
 const PUMP_METER_FILLER =
   '(?:meter|reading|no|number|மீட்டர்|ரீடிங்|எண்|நம்பர்)';
+const DUTY_OIL_KW =
+  '(?:duty\\s*oil|டியூட்டி\\s*ஆயில்|ட்யூட்டி\\s*ஆயில்|டியூட்டி\\s*எண்ணெய்|லூஸ்\\s*ஆயில்|loose\\s*oil)';
+
+function extractMeterValue(
+  textAfterPrefix: string,
+  textFull: string,
+  kwPattern: string
+): string | undefined {
+  // Capture full integer or decimal meter reading, joining spoken space-separated digits (e.g. "12 540.75")
+  const afterRegex = new RegExp(
+    `${kwPattern}(?:\\s*${PUMP_METER_FILLER})*\\s*(\\d+(?:\\s+\\d+)*(?:\\.\\d+)?)`
+  );
+  const beforeRegex = new RegExp(
+    `(\\d+(?:\\s+\\d+)*(?:\\.\\d+)?)\\s*(?:${PUMP_METER_FILLER}\\s*)*${kwPattern}`
+  );
+  const m = textFull.match(afterRegex) || textAfterPrefix.match(beforeRegex);
+  if (!m?.[1]) return undefined;
+  return m[1].replace(/\s+/g, '');
+}
 
 function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice | null {
   const fuelType = detectFuelType(normalized) || 'petrol';
@@ -462,34 +495,19 @@ function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice 
     ? normalized.replace(pumpMatch[0], ' ')
     : normalized;
 
-  const openAfterRegex = new RegExp(
-    `${PUMP_OPEN_KW}(?:\\s*${PUMP_METER_FILLER})*\\s*(\\d+(?:\\.\\d+)?)`
-  );
-  const openBeforeRegex = new RegExp(
-    `(\\d+(?:\\.\\d+)?)\\s*(?:${PUMP_METER_FILLER}\\s*)*${PUMP_OPEN_KW}`
-  );
-  const closeAfterRegex = new RegExp(
-    `${PUMP_CLOSE_KW}(?:\\s*${PUMP_METER_FILLER})*\\s*(\\d+(?:\\.\\d+)?)`
-  );
-  const closeBeforeRegex = new RegExp(
-    `(\\d+(?:\\.\\d+)?)\\s*(?:${PUMP_METER_FILLER}\\s*)*${PUMP_CLOSE_KW}`
-  );
-
-  const openMatch =
-    normalized.match(openAfterRegex) || withoutPumpIndex.match(openBeforeRegex);
-  const closeMatch =
-    normalized.match(closeAfterRegex) || withoutPumpIndex.match(closeBeforeRegex);
+  const openingMeter = extractMeterValue(withoutPumpIndex, normalized, PUMP_OPEN_KW);
+  const closingMeter = extractMeterValue(withoutPumpIndex, normalized, PUMP_CLOSE_KW);
   const testingMentioned = /(?:testing|test|-5\s*l|டெஸ்டிங்)/.test(normalized);
 
-  if (!openMatch && !closeMatch && !testingMentioned) return null;
+  if (!openingMeter && !closingMeter && !testingMentioned) return null;
 
   return {
     kind: 'pump',
     pumpId: targetPump.id,
     fuelType: targetPump.fuelType,
     pumpNumber: targetPump.pumpNumber,
-    openingMeter: openMatch?.[1],
-    closingMeter: closeMatch?.[1],
+    openingMeter,
+    closingMeter,
     testingDeduction: testingMentioned ? true : undefined,
   };
 }
@@ -574,25 +592,33 @@ function parseOilOrDutyOilCommand(
   normalized: string,
   state: AppState
 ): ParsedOilVoice | ParsedDutyOilVoice | null {
-  const isDutyOil = /(?:duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்|loose|லூஸ்|opening|closing|ஓப்பனிங்|குளோசிங்)/.test(
+  const explicitDutyOil = new RegExp(DUTY_OIL_KW).test(normalized);
+  const hasMeterCue = new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|loose|லூஸ்`).test(
     normalized
   );
 
-  if (isDutyOil) {
-    const openMatch = normalized.match(
-      /(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஆரம்பம்?)\s*(?:reading|meter|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
-    );
-    const closeMatch = normalized.match(
-      /(?:closing|close|குளோசிங்|க்ளோசிங்|இறுதி)\s*(?:reading|meter|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
-    );
-    const priceMatch = normalized.match(
+  if (explicitDutyOil || hasMeterCue) {
+    const cleaned = normalized.replace(new RegExp(DUTY_OIL_KW, 'g'), ' ');
+    const openingReading = extractMeterValue(cleaned, cleaned, PUMP_OPEN_KW);
+    const closingReading = extractMeterValue(cleaned, cleaned, PUMP_CLOSE_KW);
+    const priceMatch = cleaned.match(
       /(?:price|rate|விலை|ரேட்)\s*(\d+(?:\.\d+)?)/
     );
-    if (openMatch || closeMatch || priceMatch) {
+
+    if (explicitDutyOil) {
       return {
         kind: 'dutyOil',
-        openingReading: openMatch?.[1],
-        closingReading: closeMatch?.[1],
+        openingReading,
+        closingReading,
+        pricePerLitre: priceMatch?.[1],
+      };
+    }
+
+    if (openingReading || closingReading || priceMatch) {
+      return {
+        kind: 'dutyOil',
+        openingReading,
+        closingReading,
         pricePerLitre: priceMatch?.[1],
       };
     }
@@ -669,7 +695,7 @@ export function parseVoiceCommand(
   if (!normalized) return null;
 
   // --- Context-Locked Routing when launched directly from a specific page ---
-  if (preferredContext === 'home') {
+  if (preferredContext === 'home' && !new RegExp(DUTY_OIL_KW).test(normalized)) {
     const pump = parsePumpCommand(normalized, state);
     if (pump) return pump;
   }
@@ -695,30 +721,35 @@ export function parseVoiceCommand(
   }
 
   // --- Global Signal Detection across all 9 modules ---
-  // 1. Pump Reading (opening / closing meter / testing cues)
+  // 1. Dedicated Duty Oil Routing (always check before Pump Reading so "டியூட்டி ஆயில் ஓப்பனிங்" never routes to Petrol Pump!)
+  if (new RegExp(DUTY_OIL_KW).test(normalized)) {
+    const dutyOil = parseOilOrDutyOilCommand(normalized, state);
+    if (dutyOil) return dutyOil;
+  }
+
+  // 2. Pump Reading (opening / closing meter / testing cues)
   if (
-    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|டெஸ்டிங்|testing`).test(normalized) &&
-    !/duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்/.test(normalized)
+    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|டெஸ்டிங்|testing`).test(normalized)
   ) {
     const pump = parsePumpCommand(normalized, state);
     if (pump) return pump;
   }
 
-  // 2. Denomination (note counts / coins / பணம்)
+  // 3. Denomination (note counts / coins / பணம்)
   if (/(?:notes?|நோட்டு|coins?|சில்லறை|நாணயம்|பணம்)/.test(normalized)) {
     const denom = parseDenominationCommand(normalized);
     if (denom) return denom;
   }
 
-  // 3. Paytm
+  // 4. Paytm
   if (PAYTM_KEYWORDS.some((kw) => normalized.includes(kw))) {
     const paytm = parsePaytmCommand(normalized);
     if (paytm) return paytm;
   }
 
-  // 4. Oil & Duty Oil
+  // 5. Oil Bottle Sales
   const matchedOilName = matchOilName(normalized, state.savedOilNames);
-  if (matchedOilName || /(?:oil|ஆயில்|duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்)/.test(normalized)) {
+  if (matchedOilName || /(?:oil|ஆயில்)/.test(normalized)) {
     const oil = parseOilOrDutyOilCommand(normalized, state);
     if (oil) return oil;
   }

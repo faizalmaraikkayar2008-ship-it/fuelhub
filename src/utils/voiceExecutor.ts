@@ -203,19 +203,24 @@ export function executeParsedVoiceCommand(
   }
 
   if (entry.kind === 'dutyOil') {
+    const parts: string[] = [];
     if (entry.openingReading !== undefined) {
       actions.updateDutyOil('openingReading', entry.openingReading);
+      parts.push(`Opening ${entry.openingReading}`);
     }
     if (entry.closingReading !== undefined) {
       actions.updateDutyOil('closingReading', entry.closingReading);
+      parts.push(`Closing ${entry.closingReading}`);
     }
     if (entry.pricePerLitre !== undefined) {
       actions.updateDutyOil('pricePerLitre', entry.pricePerLitre);
+      parts.push(`Rate ₹${entry.pricePerLitre}`);
     }
+    const detail = parts.length > 0 ? ` (${parts.join(', ')})` : '';
     return {
       ok: true,
       targetTab: 'oil',
-      toastMessage: 'Saved to Duty Oil',
+      toastMessage: `Saved to Duty Oil${detail}`,
     };
   }
 

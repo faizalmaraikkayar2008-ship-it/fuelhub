@@ -744,15 +744,24 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                     <input
                       type="number"
                       step="any"
+                      placeholder={
+                        state.dutyOil.openingReading
+                          ? `${state.dutyOil.openingReading} (மாறாது)`
+                          : 'மாறாது'
+                      }
                       value={draft.openingReading ?? ''}
                       onChange={(e) =>
                         setDraft((prev) =>
                           prev && prev.kind === 'dutyOil'
-                            ? { ...prev, openingReading: e.target.value }
+                            ? {
+                                ...prev,
+                                openingReading:
+                                  e.target.value === '' ? undefined : e.target.value,
+                              }
                             : prev
                         )
                       }
-                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E] placeholder:text-[11px] placeholder:font-semibold placeholder:text-[#7A6B6B]"
                     />
                   </div>
                   <div>
@@ -762,15 +771,24 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                     <input
                       type="number"
                       step="any"
+                      placeholder={
+                        state.dutyOil.closingReading
+                          ? `${state.dutyOil.closingReading} (மாறாது)`
+                          : 'மாறாது'
+                      }
                       value={draft.closingReading ?? ''}
                       onChange={(e) =>
                         setDraft((prev) =>
                           prev && prev.kind === 'dutyOil'
-                            ? { ...prev, closingReading: e.target.value }
+                            ? {
+                                ...prev,
+                                closingReading:
+                                  e.target.value === '' ? undefined : e.target.value,
+                              }
                             : prev
                         )
                       }
-                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E] placeholder:text-[11px] placeholder:font-semibold placeholder:text-[#7A6B6B]"
                     />
                   </div>
                 </div>
