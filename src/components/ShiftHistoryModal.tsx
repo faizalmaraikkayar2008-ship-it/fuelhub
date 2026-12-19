@@ -307,11 +307,75 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           summary={record.summary}
                         />
 
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        {/* Action Bar Card (4 clean equal-sized buttons below report) */}
+                        <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-3.5 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => shareReportOnWhatsApp(buildShareData(record))}
+                              className="py-2.5 px-3 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{t.whatsappBtn}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRecord(record)}
+                              className="py-2.5 px-3 rounded-[12px] bg-[#EAD2AC] hover:brightness-95 border border-[#560B0B]/25 text-[#560B0B] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                            >
+                              {copiedRecordId === record.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 stroke-[2.8] shrink-0" />
+                                  <span>{t.copied}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{t.copyBtn}</span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSavePhotoRecord(record)}
+                              disabled={savingPhotoId === record.id}
+                              className="py-2.5 px-3 rounded-[12px] bg-[#3B0606] hover:bg-[#560B0B] text-[#EAD2AC] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                              {savedPhotoId === record.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 stroke-[2.8] shrink-0" />
+                                  <span>{t.photoSaved}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ImageDown className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {savingPhotoId === record.id
+                                      ? t.savingPhoto
+                                      : t.savePhotoBtn}
+                                  </span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handlePrintRecord(record)}
+                              className="py-2.5 px-3 rounded-[12px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5 shrink-0" />
+                              <span>{t.savePdfBtn}</span>
+                            </button>
+                          </div>
+                        </section>
+
+                        <div className="grid grid-cols-2 gap-2.5">
                           <button
                             type="button"
                             onClick={() => setEditingRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] text-xs font-bold cursor-pointer"
+                            className="py-2.5 px-3.5 rounded-xl bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5 text-[#560B0B]" />
                             {t.edit}
@@ -319,63 +383,10 @@ export const ShiftHistoryModal: React.FC<ShiftHistoryModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(record.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-bold cursor-pointer"
+                            className="py-2.5 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             {t.delete}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => shareReportOnWhatsApp(buildShareData(record))}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-bold cursor-pointer"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            {t.shareOnWhatsApp}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAD2AC] hover:brightness-95 text-[#560B0B] text-xs font-bold cursor-pointer"
-                          >
-                            {copiedRecordId === record.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                                {t.copied}
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                {t.copySummary}
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSavePhotoRecord(record)}
-                            disabled={savingPhotoId === record.id}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#3B0606] hover:bg-[#560B0B] text-[#EAD2AC] text-xs font-bold cursor-pointer disabled:opacity-60"
-                          >
-                            {savedPhotoId === record.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                                {t.photoSaved}
-                              </>
-                            ) : (
-                              <>
-                                <ImageDown className="w-3.5 h-3.5" />
-                                {savingPhotoId === record.id
-                                  ? t.savingPhoto
-                                  : t.savePhoto}
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handlePrintRecord(record)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border-2 border-[#560B0B] hover:bg-[#EAD2AC]/20 text-[#560B0B] text-xs font-bold cursor-pointer"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            {t.printSavePdf}
                           </button>
                         </div>
                       </div>

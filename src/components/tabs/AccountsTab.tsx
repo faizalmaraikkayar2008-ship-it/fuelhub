@@ -444,25 +444,14 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             </select>
           </div>
 
-          {/* 5. PRICE / LITRE (Strictly Read-Only from Fuel Price Settings) */}
+          {/* 5. PRICE / LITRE (Strictly Read-Only Non-Touchable Display from Fuel Price Settings) */}
           <div>
-            <label
-              htmlFor="account-price"
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               {t.pricePerLitre}
-            </label>
-            <input
-              id="account-price"
-              type="number"
-              inputMode="decimal"
-              readOnly
-              aria-readonly="true"
-              tabIndex={-1}
-              placeholder="0.00"
-              value={pricePerLitre}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-base font-extrabold tabular-nums text-[#560B0B] cursor-not-allowed select-none focus:outline-none"
-            />
+            </span>
+            <div className="w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-base font-extrabold tabular-nums text-[#560B0B] pointer-events-none select-none flex items-center">
+              {numericPrice > 0 ? formatCurrency2(numericPrice) : '₹0.00'}
+            </div>
             <span className="block text-[11px] font-medium text-[#7A6B6B] mt-1">
               {t.syncedFromFuelPrice}
             </span>

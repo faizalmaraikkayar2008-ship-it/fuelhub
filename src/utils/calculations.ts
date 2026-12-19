@@ -314,7 +314,7 @@ export function reconcilePumpsWithCounts(
               ...existing,
               fuelType,
               pumpNumber: i,
-              pricePerLitre: existing.pricePerLitre || defaultPrice,
+              pricePerLitre: defaultPrice !== '' ? defaultPrice : existing.pricePerLitre,
               testingDeduction: Boolean(existing.testingDeduction),
             }
           : {

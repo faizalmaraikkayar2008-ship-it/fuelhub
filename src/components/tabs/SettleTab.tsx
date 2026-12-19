@@ -173,32 +173,32 @@ export const SettleTab: React.FC<{
           onEditDenomination={() => onNavigateTab('denomination')}
         />
 
-        {/* Actions: Share on WhatsApp, Copy Summary, Save Photo (HD), Print / Save as PDF, Edit, Complete Shift */}
-        <div className="space-y-2.5 pb-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Action Bar Card (4 clean equal-sized buttons directly below report) */}
+        <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-3.5 shadow-[0_2px_10px_rgba(86,11,11,0.04)]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="py-3.5 px-4 rounded-[16px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="py-3 px-3 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-xs sm:text-sm shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <MessageCircle className="w-4 h-4" />
-              {t.shareOnWhatsApp}
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span>{t.whatsappBtn}</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopySummary}
-              className="py-3.5 px-4 rounded-[16px] bg-[#EAD2AC] hover:brightness-95 border-2 border-[#560B0B]/25 text-[#560B0B] font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="py-3 px-3 rounded-[12px] bg-[#EAD2AC] hover:brightness-95 border border-[#560B0B]/25 text-[#560B0B] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               {copiedSummary ? (
                 <>
-                  <Check className="w-4 h-4 stroke-[2.8]" />
-                  {t.copied}
+                  <Check className="w-4 h-4 stroke-[2.8] shrink-0" />
+                  <span>{t.copied}</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4" />
-                  {t.copySummary}
+                  <Copy className="w-4 h-4 shrink-0" />
+                  <span>{t.copyBtn}</span>
                 </>
               )}
             </button>
@@ -207,17 +207,19 @@ export const SettleTab: React.FC<{
               type="button"
               onClick={handleSavePhoto}
               disabled={photoStatus === 'saving'}
-              className="py-3.5 px-4 rounded-[16px] bg-[#3B0606] hover:bg-[#560B0B] border-2 border-[#EAD2AC]/45 text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              className="py-3 px-3 rounded-[12px] bg-[#3B0606] hover:bg-[#560B0B] text-[#EAD2AC] font-extrabold text-xs sm:text-sm shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
               {photoStatus === 'saved' ? (
                 <>
-                  <Check className="w-4 h-4 stroke-[2.8]" />
-                  {t.photoSaved}
+                  <Check className="w-4 h-4 stroke-[2.8] shrink-0" />
+                  <span>{t.photoSaved}</span>
                 </>
               ) : (
                 <>
-                  <ImageDown className="w-4 h-4" />
-                  {photoStatus === 'saving' ? t.savingPhoto : t.savePhoto}
+                  <ImageDown className="w-4 h-4 shrink-0" />
+                  <span>
+                    {photoStatus === 'saving' ? t.savingPhoto : t.savePhotoBtn}
+                  </span>
                 </>
               )}
             </button>
@@ -225,32 +227,33 @@ export const SettleTab: React.FC<{
             <button
               type="button"
               onClick={handlePrint}
-              className="py-3.5 px-4 rounded-[16px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="py-3 px-3 rounded-[12px] bg-white border-2 border-[#560B0B] text-[#560B0B] hover:bg-[#EAD2AC]/20 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              {t.printSavePdf}
+              <Printer className="w-4 h-4 shrink-0" />
+              <span>{t.savePdfBtn}</span>
             </button>
           </div>
+        </section>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowQuickEdit(true)}
-              className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Pencil className="w-4 h-4 text-[#560B0B]" />
-              {t.edit}
-            </button>
+        {/* Edit & Complete Shift Row */}
+        <div className="grid grid-cols-2 gap-2.5 pb-2">
+          <button
+            type="button"
+            onClick={() => setShowQuickEdit(true)}
+            className="py-3.5 px-4 rounded-[16px] bg-white border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[#2A0E0E] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Pencil className="w-4 h-4 text-[#560B0B]" />
+            {t.edit}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setShowConfirmComplete(true)}
-              className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
-              {t.completeShift}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowConfirmComplete(true)}
+            className="py-3.5 px-4 rounded-[16px] bg-gradient-to-r from-[#560B0B] to-[#3B0606] hover:brightness-110 text-[#EAD2AC] font-extrabold text-sm shadow-lg shadow-[#560B0B]/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <CheckCircle2 className="w-4 h-4 text-[#EAD2AC]" />
+            {t.completeShift}
+          </button>
         </div>
       </div>
 

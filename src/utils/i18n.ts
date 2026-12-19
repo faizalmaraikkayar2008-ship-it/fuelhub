@@ -234,6 +234,10 @@ export interface AppStrings {
   savePhoto: string;
   savingPhoto: string;
   photoSaved: string;
+  savePdfBtn: string;
+  savePhotoBtn: string;
+  whatsappBtn: string;
+  copyBtn: string;
   completeShift: string;
   completeShiftTitle: string;
   completeShiftDesc: string;
@@ -478,6 +482,10 @@ const EN_STRINGS: AppStrings = {
   savePhoto: 'Save Photo (HD)',
   savingPhoto: 'Saving HD...',
   photoSaved: 'Photo Saved!',
+  savePdfBtn: 'Save PDF',
+  savePhotoBtn: 'Save Photo',
+  whatsappBtn: 'WhatsApp',
+  copyBtn: 'Copy',
   completeShift: 'Complete Shift',
   completeShiftTitle: 'Complete Current Shift?',
   completeShiftDesc:
@@ -721,6 +729,10 @@ const TA_STRINGS: AppStrings = {
   savePhoto: 'புகைப்படம் சேமி (HD)',
   savingPhoto: 'சேமிக்கிறது...',
   photoSaved: 'சேமிக்கப்பட்டது!',
+  savePdfBtn: 'PDF சேமி',
+  savePhotoBtn: 'புகைப்படம்',
+  whatsappBtn: 'WhatsApp',
+  copyBtn: 'நகலெடு',
   completeShift: 'ஷிப்டை முடி',
   completeShiftTitle: 'தற்போதைய ஷிப்டை முடிக்கவா?',
   completeShiftDesc:

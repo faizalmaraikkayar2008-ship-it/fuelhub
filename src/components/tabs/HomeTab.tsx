@@ -57,7 +57,6 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     summary,
     updatePumpReading,
     togglePumpTesting,
-    applyPriceToFuelType,
   } = useFuelHub();
   const t = getStrings(state.language);
   const [filter, setFilter] = useState<FuelFilter>('all');
@@ -106,13 +105,15 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const renderPumpCard = (pump: PumpReading) => {
     const meta = fuelMeta[pump.fuelType];
     const isTesting = Boolean(pump.testingDeduction);
+    const syncedPriceStr =
+      state.fuelPrices[pump.fuelType]?.trim() || pump.pricePerLitre;
     const calc = calculateMeterSale(
       pump.openingMeter,
       pump.closingMeter,
-      pump.pricePerLitre,
+      syncedPriceStr,
       isTesting
     );
-    const unitPrice = Math.max(0, toNum(pump.pricePerLitre));
+    const unitPrice = Math.max(0, toNum(syncedPriceStr));
 
     return (
       <div
@@ -190,24 +191,12 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           </div>
 
           <div>
-            <label
-              htmlFor={`${pump.id}-price`}
-              className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1"
-            >
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               {t.pricePerL}
-            </label>
-            <input
-              id={`${pump.id}-price`}
-              type="number"
-              inputMode="decimal"
-              step="any"
-              placeholder="0.00"
-              value={pump.pricePerLitre}
-              onChange={(e) =>
-                updatePumpReading(pump.id, 'pricePerLitre', e.target.value)
-              }
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-[#2A0E0E] font-extrabold text-base tabular-nums focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 transition-all"
-            />
+            </span>
+            <div className="w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-[#560B0B] font-extrabold text-base tabular-nums pointer-events-none select-none flex items-center">
+              {unitPrice > 0 ? formatCurrency2(unitPrice) : '₹0.00'}
+            </div>
           </div>
 
           <div>
@@ -375,11 +364,6 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           const meta = fuelMeta[fuelType];
           const Icon = meta.icon;
           const totals = getSectionTotals(fuelType);
-          const firstPrice = pumps.find((p) => p.pricePerLitre.trim() !== '')?.pricePerLitre;
-          const hasMismatchedPrice =
-            Boolean(firstPrice) &&
-            pumps.length > 1 &&
-            pumps.some((p) => p.pricePerLitre !== firstPrice);
 
           return (
             <section key={fuelType} className="space-y-3">
@@ -401,15 +385,6 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {hasMismatchedPrice && firstPrice && (
-                    <button
-                      type="button"
-                      onClick={() => applyPriceToFuelType(fuelType, firstPrice)}
-                      className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-[#560B0B] text-[#EAD2AC] hover:bg-[#3B0606] transition-all cursor-pointer"
-                    >
-                      {t.applyToAll(firstPrice)}
-                    </button>
-                  )}
                   <span className="text-sm font-black text-[#560B0B] tabular-nums bg-white px-3 py-1.5 rounded-xl border border-[#E6E0D6]">
                     {formatCurrency2(totals.amount)}
                   </span>

@@ -77,7 +77,7 @@ function fillRoundedRect(
   r: number,
   fillStyle: string | CanvasGradient,
   strokeStyle?: string,
-  lineWidth = 1
+  lineWidth = 1.5
 ) {
   drawRoundedRect(ctx, x, y, w, h, r);
   ctx.fillStyle = fillStyle;
@@ -103,7 +103,7 @@ function drawText(
   } = {}
 ) {
   const {
-    size = 12,
+    size = 18,
     weight = '600',
     color = '#2A0E0E',
     align = 'left',
@@ -184,18 +184,19 @@ function renderReportToCanvas(
   }
   const groupedDuty = Array.from(dutyMap.entries());
 
-  const padX = 16;
+  // 800px wide crisp receipt geometry (rendered at pixelRatio 4 => 3200px Ultra-HD)
+  const padX = 28;
   const cardW = width - padX * 2;
   let y = 0;
 
-  // Full receipt white background
+  // Full receipt pure-white background
   if (!dryRun) {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, width, ctx.canvas.height);
   }
 
   // Top Header Banner (Maroon #560B0B -> #3B0606)
-  const headerH = 82;
+  const headerH = 120;
   if (!dryRun) {
     const grad = ctx.createLinearGradient(0, 0, width, headerH);
     grad.addColorStop(0, '#560B0B');
@@ -204,7 +205,7 @@ function renderReportToCanvas(
     ctx.fillRect(0, 0, width, headerH);
 
     // Logo badge
-    const logoSize = 46;
+    const logoSize = 68;
     const logoX = padX;
     const logoY = (headerH - logoSize) / 2;
     fillRoundedRect(
@@ -213,55 +214,60 @@ function renderReportToCanvas(
       logoY,
       logoSize,
       logoSize,
-      12,
+      16,
       '#3B0606',
-      'rgba(234, 210, 172, 0.55)',
-      1.5
+      'rgba(234, 210, 172, 0.6)',
+      2
     );
     if (logoImg) {
       ctx.save();
-      drawRoundedRect(ctx, logoX + 2, logoY + 2, logoSize - 4, logoSize - 4, 10);
+      drawRoundedRect(ctx, logoX + 3, logoY + 3, logoSize - 6, logoSize - 6, 13);
       ctx.clip();
-      ctx.drawImage(logoImg, logoX + 2, logoY + 2, logoSize - 4, logoSize - 4);
+      ctx.drawImage(logoImg, logoX + 3, logoY + 3, logoSize - 6, logoSize - 6);
       ctx.restore();
     } else {
       drawText(ctx, 'FH', logoX + logoSize / 2, logoY + logoSize / 2, {
-        size: 16,
+        size: 24,
         weight: '900',
         color: '#EAD2AC',
         align: 'center',
       });
     }
 
-    drawText(ctx, `FUEL HUB — ${t.shiftSettlement.toUpperCase()}`, logoX + logoSize + 12, 31, {
-      size: 14,
-      weight: '900',
-      color: '#EAD2AC',
-      maxWidth: width - (logoX + logoSize + 28),
-    });
-    drawText(ctx, data.timestamp, logoX + logoSize + 12, 52, {
-      size: 11,
+    drawText(
+      ctx,
+      `FUEL HUB — ${t.shiftSettlement.toUpperCase()}`,
+      logoX + logoSize + 18,
+      46,
+      {
+        size: 24,
+        weight: '900',
+        color: '#EAD2AC',
+        maxWidth: width - (logoX + logoSize + 44),
+      }
+    );
+    drawText(ctx, data.timestamp, logoX + logoSize + 18, 78, {
+      size: 16,
       weight: '600',
       color: '#E6E0D6',
-      maxWidth: width - (logoX + logoSize + 28),
+      maxWidth: width - (logoX + logoSize + 44),
     });
   }
-  y = headerH + 14;
+  y = headerH + 22;
 
-  // Helper to draw Card Section with maroon header
   const drawCardHeader = (title: string, rightText?: string) => {
-    const h = 36;
+    const h = 52;
     if (!dryRun) {
       fillRoundedRect(ctx, padX, y, cardW, h, 0, '#560B0B');
-      drawText(ctx, title, padX + 12, y + h / 2, {
-        size: 12,
+      drawText(ctx, title, padX + 20, y + h / 2, {
+        size: 18,
         weight: '800',
         color: '#EAD2AC',
-        maxWidth: cardW - 110,
+        maxWidth: cardW - 180,
       });
       if (rightText) {
-        drawText(ctx, rightText, padX + cardW - 12, y + h / 2, {
-          size: 11,
+        drawText(ctx, rightText, padX + cardW - 20, y + h / 2, {
+          size: 16,
           weight: '700',
           color: '#FFFFFF',
           align: 'right',
@@ -274,9 +280,9 @@ function renderReportToCanvas(
   const drawCardFrameStart = () => y;
   const drawCardFrameEnd = (startY: number) => {
     if (!dryRun) {
-      drawRoundedRect(ctx, padX, startY, cardW, y - startY, 12);
-      ctx.strokeStyle = '#E6E0D6';
-      ctx.lineWidth = 1.25;
+      drawRoundedRect(ctx, padX, startY, cardW, y - startY, 16);
+      ctx.strokeStyle = '#D9D2C5';
+      ctx.lineWidth = 1.75;
       ctx.stroke();
     }
   };
@@ -284,10 +290,10 @@ function renderReportToCanvas(
   const drawDivider = () => {
     if (!dryRun) {
       ctx.beginPath();
-      ctx.moveTo(padX + 12, y);
-      ctx.lineTo(padX + cardW - 12, y);
+      ctx.moveTo(padX + 20, y);
+      ctx.lineTo(padX + cardW - 20, y);
       ctx.strokeStyle = '#EFECE6';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.25;
       ctx.stroke();
     }
   };
@@ -297,7 +303,7 @@ function renderReportToCanvas(
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.fuelSalesBreakdown, formatLitres2(totalFuelLitres));
@@ -345,20 +351,20 @@ function renderReportToCanvas(
       // Section sub-bar
       if (!dryRun) {
         ctx.fillStyle = '#F9F7F4';
-        ctx.fillRect(padX, y, cardW, 26);
-        drawText(ctx, sec.title.toUpperCase(), padX + 12, y + 13, {
-          size: 11,
+        ctx.fillRect(padX, y, cardW, 38);
+        drawText(ctx, sec.title.toUpperCase(), padX + 20, y + 19, {
+          size: 16,
           weight: '900',
           color: '#560B0B',
         });
       }
-      y += 26;
+      y += 38;
 
       if (activePumps.length === 0) {
         if (!dryRun) {
-          drawText(ctx, '—', padX + 12, y + 12, { size: 11, color: '#7A6B6B' });
+          drawText(ctx, '—', padX + 20, y + 18, { size: 16, color: '#7A6B6B' });
         }
-        y += 24;
+        y += 36;
       } else {
         for (const p of activePumps) {
           const isTesting = Boolean(p.testingDeduction);
@@ -372,26 +378,26 @@ function renderReportToCanvas(
             const label = `${sec.title} ${t.pumpWord} ${p.pumpNumber}${
               isTesting ? ' (-5L Test)' : ''
             }`;
-            drawText(ctx, label, padX + 12, y + 13, {
-              size: 11.5,
+            drawText(ctx, label, padX + 20, y + 20, {
+              size: 17,
               weight: '700',
               color: '#2A0E0E',
-              maxWidth: cardW - 185,
+              maxWidth: cardW - 340,
             });
-            drawText(ctx, formatLitres2(calc.litresSold), padX + cardW - 102, y + 13, {
-              size: 11,
+            drawText(ctx, formatLitres2(calc.litresSold), padX + cardW - 190, y + 20, {
+              size: 16,
               weight: '700',
               color: '#7A6B6B',
               align: 'right',
             });
-            drawText(ctx, formatCurrency2(calc.totalAmount), padX + cardW - 12, y + 13, {
-              size: 11.5,
+            drawText(ctx, formatCurrency2(calc.totalAmount), padX + cardW - 20, y + 20, {
+              size: 17.5,
               weight: '800',
               color: '#2A0E0E',
               align: 'right',
             });
           }
-          y += 25;
+          y += 40;
           drawDivider();
         }
       }
@@ -399,122 +405,122 @@ function renderReportToCanvas(
       // Section subtotal row
       if (!dryRun) {
         ctx.fillStyle = '#F4F1EC';
-        ctx.fillRect(padX, y, cardW, 28);
+        ctx.fillRect(padX, y, cardW, 42);
         drawText(
           ctx,
           `${sec.totalLabel} (${formatLitres2(sec.litres)})`,
-          padX + 12,
-          y + 14,
-          { size: 11, weight: '800', color: '#2A0E0E', maxWidth: cardW - 120 }
+          padX + 20,
+          y + 21,
+          { size: 16.5, weight: '800', color: '#2A0E0E', maxWidth: cardW - 220 }
         );
-        drawText(ctx, formatCurrency2(sec.amount), padX + cardW - 12, y + 14, {
-          size: 12,
+        drawText(ctx, formatCurrency2(sec.amount), padX + cardW - 20, y + 21, {
+          size: 18,
           weight: '900',
           color: '#560B0B',
           align: 'right',
         });
       }
-      y += 28;
+      y += 42;
     }
 
     // Total Fuel Sales maroon footer
     if (!dryRun) {
       ctx.fillStyle = '#560B0B';
-      ctx.fillRect(padX, y, cardW, 36);
-      drawText(ctx, t.totalFuelSales, padX + 12, y + 18, {
-        size: 11.5,
+      ctx.fillRect(padX, y, cardW, 54);
+      drawText(ctx, t.totalFuelSales, padX + 20, y + 27, {
+        size: 18,
         weight: '800',
         color: '#FFFFFF',
       });
       drawText(
         ctx,
         formatCurrency2(summary.totalFuelSales),
-        padX + cardW - 12,
-        y + 18,
-        { size: 14, weight: '900', color: '#EAD2AC', align: 'right' }
+        padX + cardW - 20,
+        y + 27,
+        { size: 22, weight: '900', color: '#EAD2AC', align: 'right' }
       );
       ctx.restore();
     }
-    y += 36;
+    y += 54;
     drawCardFrameEnd(startY);
   }
-  y += 12;
+  y += 20;
 
   // --- CARD 2: ACCOUNT VEHICLES BREAKDOWN ---
   {
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.accountVehiclesBreakdown, `${groupedAccounts.length}`);
 
     if (groupedAccounts.length === 0) {
       if (!dryRun) {
-        drawText(ctx, t.noTransactionsAccount, padX + 12, y + 15, {
-          size: 11,
+        drawText(ctx, t.noTransactionsAccount, padX + 20, y + 22, {
+          size: 16,
           color: '#7A6B6B',
-          maxWidth: cardW - 24,
+          maxWidth: cardW - 40,
         });
       }
-      y += 30;
+      y += 44;
     } else {
       for (const acc of groupedAccounts) {
         if (!dryRun) {
-          drawText(ctx, acc.name.toUpperCase(), padX + 12, y + 14, {
-            size: 11.5,
+          drawText(ctx, acc.name.toUpperCase(), padX + 20, y + 21, {
+            size: 17,
             weight: '800',
             color: '#2A0E0E',
-            maxWidth: cardW - 180,
+            maxWidth: cardW - 340,
           });
           drawText(
             ctx,
             acc.litres > 0 ? formatLitres2(acc.litres) : '—',
-            padX + cardW - 102,
-            y + 14,
-            { size: 11, weight: '700', color: '#7A6B6B', align: 'right' }
+            padX + cardW - 190,
+            y + 21,
+            { size: 16, weight: '700', color: '#7A6B6B', align: 'right' }
           );
-          drawText(ctx, formatCurrency2(acc.amount), padX + cardW - 12, y + 14, {
-            size: 11.5,
+          drawText(ctx, formatCurrency2(acc.amount), padX + cardW - 20, y + 21, {
+            size: 17.5,
             weight: '900',
             color: '#2A0E0E',
             align: 'right',
           });
         }
-        y += 28;
+        y += 42;
         drawDivider();
       }
     }
 
     if (!dryRun) {
       ctx.fillStyle = '#560B0B';
-      ctx.fillRect(padX, y, cardW, 34);
-      drawText(ctx, t.totalAccountCredit, padX + 12, y + 17, {
-        size: 11,
+      ctx.fillRect(padX, y, cardW, 50);
+      drawText(ctx, t.totalAccountCredit, padX + 20, y + 25, {
+        size: 17,
         weight: '800',
         color: '#FFFFFF',
       });
       drawText(
         ctx,
         formatCurrency2(summary.totalAccountCredit),
-        padX + cardW - 12,
-        y + 17,
-        { size: 13.5, weight: '900', color: '#EAD2AC', align: 'right' }
+        padX + cardW - 20,
+        y + 25,
+        { size: 21, weight: '900', color: '#EAD2AC', align: 'right' }
       );
       ctx.restore();
     }
-    y += 34;
+    y += 50;
     drawCardFrameEnd(startY);
   }
-  y += 12;
+  y += 20;
 
   // --- CARD 3: OIL, DUTY OIL & DISTILLED WATER ---
   {
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.oilDutyWaterCard);
@@ -526,27 +532,27 @@ function renderReportToCanvas(
 
     if (data.oilSales.length === 0 && !hasDutyOil && data.waterSales.length === 0) {
       if (!dryRun) {
-        drawText(ctx, '—', padX + 12, y + 14, { size: 11, color: '#7A6B6B' });
+        drawText(ctx, '—', padX + 20, y + 21, { size: 16, color: '#7A6B6B' });
       }
-      y += 28;
+      y += 42;
     } else {
       for (const o of data.oilSales) {
         if (!dryRun) {
           drawText(
             ctx,
             `${o.oilName} (${o.bottles} × ${formatCurrency2(o.pricePerBottle)})`,
-            padX + 12,
-            y + 14,
-            { size: 11.5, weight: '700', color: '#2A0E0E', maxWidth: cardW - 115 }
+            padX + 20,
+            y + 21,
+            { size: 17, weight: '700', color: '#2A0E0E', maxWidth: cardW - 210 }
           );
-          drawText(ctx, formatCurrency2(o.totalAmount), padX + cardW - 12, y + 14, {
-            size: 11.5,
+          drawText(ctx, formatCurrency2(o.totalAmount), padX + cardW - 20, y + 21, {
+            size: 17.5,
             weight: '800',
             color: '#2A0E0E',
             align: 'right',
           });
         }
-        y += 27;
+        y += 42;
         drawDivider();
       }
       if (hasDutyOil) {
@@ -554,19 +560,19 @@ function renderReportToCanvas(
           drawText(
             ctx,
             `${t.dutyOilSalesLine} (${formatLitres2(dutyOilCalc.litresSold)})`,
-            padX + 12,
-            y + 14,
-            { size: 11.5, weight: '700', color: '#2A0E0E', maxWidth: cardW - 115 }
+            padX + 20,
+            y + 21,
+            { size: 17, weight: '700', color: '#2A0E0E', maxWidth: cardW - 210 }
           );
           drawText(
             ctx,
             formatCurrency2(dutyOilCalc.totalAmount),
-            padX + cardW - 12,
-            y + 14,
-            { size: 11.5, weight: '800', color: '#2A0E0E', align: 'right' }
+            padX + cardW - 20,
+            y + 21,
+            { size: 17.5, weight: '800', color: '#2A0E0E', align: 'right' }
           );
         }
-        y += 27;
+        y += 42;
         drawDivider();
       }
       for (const w of data.waterSales) {
@@ -574,139 +580,137 @@ function renderReportToCanvas(
           drawText(
             ctx,
             `${t.navWater} (${w.bottles} × ${formatCurrency2(w.pricePerBottle)})`,
-            padX + 12,
-            y + 14,
-            { size: 11.5, weight: '700', color: '#2A0E0E', maxWidth: cardW - 115 }
+            padX + 20,
+            y + 21,
+            { size: 17, weight: '700', color: '#2A0E0E', maxWidth: cardW - 210 }
           );
-          drawText(ctx, formatCurrency2(w.totalAmount), padX + cardW - 12, y + 14, {
-            size: 11.5,
+          drawText(ctx, formatCurrency2(w.totalAmount), padX + cardW - 20, y + 21, {
+            size: 17.5,
             weight: '800',
             color: '#2A0E0E',
             align: 'right',
           });
         }
-        y += 27;
+        y += 42;
         drawDivider();
       }
     }
 
     if (!dryRun) {
       ctx.fillStyle = '#EAD2AC';
-      ctx.fillRect(padX, y, cardW, 32);
-      drawText(ctx, `${t.oilSalesLine} + ${t.waterSalesLine}`, padX + 12, y + 16, {
-        size: 11,
+      ctx.fillRect(padX, y, cardW, 48);
+      drawText(ctx, `${t.oilSalesLine} + ${t.waterSalesLine}`, padX + 20, y + 24, {
+        size: 16.5,
         weight: '900',
         color: '#560B0B',
-        maxWidth: cardW - 115,
+        maxWidth: cardW - 210,
       });
-      drawText(ctx, formatCurrency2(combinedOilWater), padX + cardW - 12, y + 16, {
-        size: 13,
+      drawText(ctx, formatCurrency2(combinedOilWater), padX + cardW - 20, y + 24, {
+        size: 20,
         weight: '900',
         color: '#560B0B',
         align: 'right',
       });
       ctx.restore();
     }
-    y += 32;
+    y += 48;
     drawCardFrameEnd(startY);
   }
-  y += 12;
+  y += 20;
 
   // --- CARD 4: EXPENSES & DUTY PAYMENTS ---
   {
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.expensesDutyCard);
 
-    // Expenses sub-section
     if (!dryRun) {
       ctx.fillStyle = '#F9F7F4';
-      ctx.fillRect(padX, y, cardW, 26);
-      drawText(ctx, t.navExpenses.toUpperCase(), padX + 12, y + 13, {
-        size: 11,
+      ctx.fillRect(padX, y, cardW, 38);
+      drawText(ctx, t.navExpenses.toUpperCase(), padX + 20, y + 19, {
+        size: 16,
         weight: '900',
         color: '#560B0B',
       });
-      drawText(ctx, formatCurrency2(summary.totalExpenses), padX + cardW - 12, y + 13, {
-        size: 11.5,
+      drawText(ctx, formatCurrency2(summary.totalExpenses), padX + cardW - 20, y + 19, {
+        size: 17,
         weight: '900',
         color: '#DC2626',
         align: 'right',
       });
     }
-    y += 26;
+    y += 38;
 
     if (groupedExpenses.length === 0) {
       if (!dryRun) {
-        drawText(ctx, '—', padX + 12, y + 12, { size: 11, color: '#7A6B6B' });
+        drawText(ctx, '—', padX + 20, y + 18, { size: 16, color: '#7A6B6B' });
       }
-      y += 24;
+      y += 36;
     } else {
       for (const [cat, total] of groupedExpenses) {
         if (!dryRun) {
-          drawText(ctx, cat, padX + 12, y + 13, {
-            size: 11.5,
+          drawText(ctx, cat, padX + 20, y + 20, {
+            size: 17,
             weight: '700',
             color: '#2A0E0E',
-            maxWidth: cardW - 115,
+            maxWidth: cardW - 210,
           });
-          drawText(ctx, formatCurrency2(total), padX + cardW - 12, y + 13, {
-            size: 11.5,
+          drawText(ctx, formatCurrency2(total), padX + cardW - 20, y + 20, {
+            size: 17,
             weight: '800',
             color: '#DC2626',
             align: 'right',
           });
         }
-        y += 25;
+        y += 40;
         drawDivider();
       }
     }
 
-    // Duty Payments sub-section
     if (!dryRun) {
       ctx.fillStyle = '#F9F7F4';
-      ctx.fillRect(padX, y, cardW, 26);
-      drawText(ctx, t.navDutyPayment.toUpperCase(), padX + 12, y + 13, {
-        size: 11,
+      ctx.fillRect(padX, y, cardW, 38);
+      drawText(ctx, t.navDutyPayment.toUpperCase(), padX + 20, y + 19, {
+        size: 16,
         weight: '900',
         color: '#560B0B',
       });
       drawText(
         ctx,
         formatCurrency2(summary.totalDutyPayments),
-        padX + cardW - 12,
-        y + 13,
-        { size: 11.5, weight: '900', color: '#560B0B', align: 'right' }
+        padX + cardW - 20,
+        y + 19,
+        { size: 17, weight: '900', color: '#560B0B', align: 'right' }
       );
     }
-    y += 26;
+    y += 38;
 
     if (groupedDuty.length === 0) {
       if (!dryRun) {
-        drawText(ctx, '—', padX + 12, y + 12, { size: 11, color: '#7A6B6B' });
+        drawText(ctx, '—', padX + 20, y + 18, { size: 16, color: '#7A6B6B' });
       }
-      y += 24;
+      y += 36;
     } else {
       for (const [name, total] of groupedDuty) {
         if (!dryRun) {
-          drawText(ctx, name, padX + 12, y + 13, {
-            size: 11.5,
+          drawText(ctx, name, padX + 20, y + 20, {
+            size: 17,
             weight: '700',
             color: '#2A0E0E',
-            maxWidth: cardW - 115,
+            maxWidth: cardW - 210,
           });
-          drawText(ctx, formatCurrency2(total), padX + cardW - 12, y + 13, {
-            size: 11.5,
+          drawText(ctx, formatCurrency2(total), padX + cardW - 20, y + 20, {
+            size: 17,
             weight: '800',
             color: '#2A0E0E',
             align: 'right',
           });
         }
-        y += 25;
+        y += 40;
         drawDivider();
       }
     }
@@ -714,14 +718,14 @@ function renderReportToCanvas(
     if (!dryRun) ctx.restore();
     drawCardFrameEnd(startY);
   }
-  y += 12;
+  y += 20;
 
   // --- CARD 5: FINAL SALES CALCULATION ---
   {
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.finalSalesCalculation);
@@ -751,7 +755,7 @@ function renderReportToCanvas(
     ];
 
     for (const row of calcRows) {
-      const h = row.tone === 'gross' || row.tone === 'net' ? 30 : 25;
+      const h = row.tone === 'gross' || row.tone === 'net' ? 46 : 40;
       if (!dryRun) {
         if (row.tone === 'gross') {
           ctx.fillStyle = '#EAD2AC';
@@ -760,14 +764,14 @@ function renderReportToCanvas(
           ctx.fillStyle = '#F4F1EC';
           ctx.fillRect(padX, y, cardW, h);
         }
-        drawText(ctx, row.label, padX + 12, y + h / 2, {
-          size: row.tone === 'gross' || row.tone === 'net' ? 12 : 11.5,
+        drawText(ctx, row.label, padX + 20, y + h / 2, {
+          size: row.tone === 'gross' || row.tone === 'net' ? 18 : 17,
           weight: row.tone === 'gross' || row.tone === 'net' ? '900' : '600',
           color: row.tone === 'gross' ? '#560B0B' : '#2A0E0E',
-          maxWidth: cardW - 115,
+          maxWidth: cardW - 220,
         });
-        drawText(ctx, formatCurrency2(row.val), padX + cardW - 12, y + h / 2, {
-          size: row.tone === 'gross' || row.tone === 'net' ? 12.5 : 11.5,
+        drawText(ctx, formatCurrency2(row.val), padX + cardW - 20, y + h / 2, {
+          size: row.tone === 'gross' || row.tone === 'net' ? 19 : 17.5,
           weight: '900',
           color:
             row.tone === 'deduct'
@@ -782,40 +786,39 @@ function renderReportToCanvas(
       if (row.tone === 'normal' || row.tone === 'deduct') drawDivider();
     }
 
-    // FINAL NET SALES highlight bar
     if (!dryRun) {
       ctx.fillStyle = '#560B0B';
-      ctx.fillRect(padX, y, cardW, 44);
-      drawText(ctx, t.finalNetSales, padX + 12, y + 16, {
-        size: 12.5,
+      ctx.fillRect(padX, y, cardW, 68);
+      drawText(ctx, t.finalNetSales, padX + 20, y + 24, {
+        size: 19.5,
         weight: '900',
         color: '#EAD2AC',
       });
-      drawText(ctx, t.expectedCashInHand, padX + 12, y + 32, {
-        size: 10,
+      drawText(ctx, t.expectedCashInHand, padX + 20, y + 48, {
+        size: 14.5,
         weight: '600',
         color: '#E6E0D6',
       });
       drawText(
         ctx,
         formatCurrency2(summary.finalNetSales),
-        padX + cardW - 12,
-        y + 22,
-        { size: 16, weight: '900', color: '#EAD2AC', align: 'right' }
+        padX + cardW - 20,
+        y + 34,
+        { size: 26, weight: '900', color: '#EAD2AC', align: 'right' }
       );
       ctx.restore();
     }
-    y += 44;
+    y += 68;
     drawCardFrameEnd(startY);
   }
-  y += 12;
+  y += 20;
 
   // --- CARD 6: SAVED CASH DENOMINATION ---
   {
     const startY = drawCardFrameStart();
     if (!dryRun) {
       ctx.save();
-      drawRoundedRect(ctx, padX, startY, cardW, 20000, 12);
+      drawRoundedRect(ctx, padX, startY, cardW, 40000, 16);
       ctx.clip();
     }
     y += drawCardHeader(t.savedCashDenomination);
@@ -832,42 +835,40 @@ function renderReportToCanvas(
         const noteLabel = row.key === 'coins' ? t.coins : row.label;
         const leftText =
           row.multiplier !== null ? `${noteLabel}  ×  ${count}` : noteLabel;
-        drawText(ctx, leftText, padX + 12, y + 13, {
-          size: 11.5,
+        drawText(ctx, leftText, padX + 20, y + 20, {
+          size: 17,
           weight: '700',
           color: '#2A0E0E',
         });
-        drawText(ctx, formatCurrency2(rowTotal), padX + cardW - 12, y + 13, {
-          size: 11.5,
+        drawText(ctx, formatCurrency2(rowTotal), padX + cardW - 20, y + 20, {
+          size: 17.5,
           weight: '800',
           color: '#2A0E0E',
           align: 'right',
         });
       }
-      y += 25;
+      y += 38;
       drawDivider();
     }
 
-    // Total Cash in Hand bar
     if (!dryRun) {
       ctx.fillStyle = '#560B0B';
-      ctx.fillRect(padX, y, cardW, 34);
-      drawText(ctx, t.totalCashInHand, padX + 12, y + 17, {
-        size: 11,
+      ctx.fillRect(padX, y, cardW, 52);
+      drawText(ctx, t.totalCashInHand, padX + 20, y + 26, {
+        size: 17,
         weight: '800',
         color: '#FFFFFF',
       });
       drawText(
         ctx,
         formatCurrency2(summary.totalCashInHand),
-        padX + cardW - 12,
-        y + 17,
-        { size: 14, weight: '900', color: '#EAD2AC', align: 'right' }
+        padX + cardW - 20,
+        y + 26,
+        { size: 21, weight: '900', color: '#EAD2AC', align: 'right' }
       );
     }
-    y += 34;
+    y += 52;
 
-    // Difference banner
     const isExact = Math.abs(summary.difference) < 0.01;
     const isExcess = summary.difference > 0.01;
     const diffTitle = isExact
@@ -883,35 +884,35 @@ function renderReportToCanvas(
 
     if (!dryRun) {
       ctx.fillStyle = isExact ? '#EAD2AC' : isExcess ? '#3B0606' : '#FEF2F2';
-      ctx.fillRect(padX, y, cardW, 36);
-      drawText(ctx, diffTitle, padX + 12, y + 18, {
-        size: 11.5,
+      ctx.fillRect(padX, y, cardW, 54);
+      drawText(ctx, diffTitle, padX + 20, y + 27, {
+        size: 17.5,
         weight: '900',
         color: isExact ? '#560B0B' : isExcess ? '#EAD2AC' : '#DC2626',
       });
-      drawText(ctx, diffDisplay, padX + cardW - 12, y + 18, {
-        size: 13.5,
+      drawText(ctx, diffDisplay, padX + cardW - 20, y + 27, {
+        size: 21,
         weight: '900',
         color: isExact ? '#560B0B' : isExcess ? '#EAD2AC' : '#DC2626',
         align: 'right',
       });
       ctx.restore();
     }
-    y += 36;
+    y += 54;
     drawCardFrameEnd(startY);
   }
 
   // Footer
-  y += 14;
+  y += 22;
   if (!dryRun) {
-    drawText(ctx, 'Fuel Hub • https://fuelhub-one.vercel.app', width / 2, y + 6, {
-      size: 10,
+    drawText(ctx, 'Fuel Hub • https://fuelhub-one.vercel.app', width / 2, y + 8, {
+      size: 14,
       weight: '700',
       color: '#7A6B6B',
       align: 'center',
     });
   }
-  y += 22;
+  y += 32;
 
   return y;
 }
@@ -926,15 +927,16 @@ export async function exportShiftReportPhoto(
   if (typeof document === 'undefined') return false;
 
   const t = getStrings(options.language || 'en');
-  const logicalWidth = 420;
-  const pixelRatio = 3;
+  // Fixed 800px wide crisp layout rendered at pixelRatio = 4 => 3200px Ultra-HD 4K PNG
+  const logicalWidth = 800;
+  const pixelRatio = 4;
   const filename = `FuelHub-Shift-${buildFilenameDate(
     options.reportDate || new Date()
   )}.png`;
 
   const logoImg = await loadLogoImage('/maroon-logo.png');
 
-  // Pass 1: Measure full receipt height accurately
+  // Pass 1: Measure full vertical height with zero scroll clipping
   const measureCanvas = document.createElement('canvas');
   measureCanvas.width = logicalWidth;
   measureCanvas.height = 100;
@@ -945,13 +947,15 @@ export async function exportShiftReportPhoto(
     renderReportToCanvas(measureCtx, logicalWidth, data, t, logoImg, true)
   );
 
-  // Pass 2: Render razor-sharp 3x HD receipt PNG
+  // Pass 2: Render razor-sharp 4x Ultra-HD PNG
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = logicalWidth * pixelRatio;
   exportCanvas.height = totalHeight * pixelRatio;
   const ctx = exportCanvas.getContext('2d');
   if (!ctx) return false;
 
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.scale(pixelRatio, pixelRatio);
   renderReportToCanvas(ctx, logicalWidth, data, t, logoImg, false);
 
@@ -960,7 +964,6 @@ export async function exportShiftReportPhoto(
   );
   if (!blob) return false;
 
-  // Trigger direct PNG download to phone gallery / downloads
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -970,7 +973,6 @@ export async function exportShiftReportPhoto(
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 
-  // Also trigger mobile Web Share with image file when supported
   try {
     const file = new File([blob], filename, { type: 'image/png' });
     if (
@@ -985,7 +987,6 @@ export async function exportShiftReportPhoto(
       });
     }
   } catch (err) {
-    // Ignore user cancellation; download already completed
     void err;
   }
 

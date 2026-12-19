@@ -874,13 +874,9 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                       <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
                         {t.pricePerLitre}
                       </span>
-                      <input
-                        type="number"
-                        readOnly
-                        tabIndex={-1}
-                        value={draft.pricePerLitre || ''}
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-black tabular-nums text-[#560B0B] cursor-not-allowed"
-                      />
+                      <div className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-black tabular-nums text-[#560B0B] pointer-events-none select-none flex items-center">
+                        {draft.pricePerLitre > 0 ? formatCurrency2(draft.pricePerLitre) : '₹0.00'}
+                      </div>
                     </div>
                   </div>
 
