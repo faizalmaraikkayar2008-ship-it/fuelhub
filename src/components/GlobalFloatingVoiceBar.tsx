@@ -186,6 +186,12 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
 
       if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
         const candidate = parseVoiceCommand(combined, latestStateRef.current, 'auto');
+        if (candidate?.kind === 'unrecognized') {
+          autoSubmittedRef.current = true;
+          stopListening();
+          setErrorMsg('Name not recognized — please try again');
+          return;
+        }
         if (candidate && isCommandReadyForAutoSave(candidate)) {
           autoSubmittedRef.current = true;
           const ok = saveCommand(candidate);
@@ -289,6 +295,8 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
         return t.navExpenses;
       case 'denomination':
         return t.navDenomination;
+      case 'unrecognized':
+        return 'Unrecognized';
     }
   };
 
@@ -329,6 +337,8 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
         return `${cmd.category} • ${formatCurrency2(cmd.amount)}`;
       case 'denomination':
         return `Denomination (${Object.keys(cmd.updates).length} items)`;
+      case 'unrecognized':
+        return 'Name not recognized — please try again';
     }
   };
 
@@ -437,7 +447,7 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
           )}
 
           <div className="flex items-center justify-between gap-2">
-            {parsedDraft ? (
+            {parsedDraft && parsedDraft.kind !== 'unrecognized' ? (
               <>
                 <span className="text-[11px] font-extrabold text-[#560B0B] truncate">
                   {getPreviewSummary(parsedDraft)}
@@ -454,6 +464,10 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
                   <span>சேமி</span>
                 </button>
               </>
+            ) : parsedDraft?.kind === 'unrecognized' ? (
+              <span className="text-[11px] font-bold text-[#DC2626]">
+                Name not recognized — please try again
+              </span>
             ) : (
               <span className="text-[10px] font-semibold text-[#7A6B6B]">
                 சேமிக்க: &ldquo;என்ட்ரி&rdquo;, &ldquo;சேவ்&rdquo; அல்லது &ldquo;ஓகே&rdquo; எனக் கூறவும்

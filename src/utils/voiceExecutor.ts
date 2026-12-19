@@ -76,6 +76,8 @@ export function isCommandReadyForAutoSave(cmd: ParsedVoiceCommand): boolean {
     case 'expense':
     case 'outstanding':
       return cmd.amount > 0;
+    case 'unrecognized':
+      return false;
   }
 }
 
@@ -311,6 +313,13 @@ export function executeParsedVoiceCommand(
       toastMessage: `Saved to Expenses: ${entry.category} - ${formatCurrency2(
         entry.amount
       )}`,
+    };
+  }
+
+  if (entry.kind === 'unrecognized') {
+    return {
+      ok: false,
+      errorMessage: 'Name not recognized — please try again',
     };
   }
 

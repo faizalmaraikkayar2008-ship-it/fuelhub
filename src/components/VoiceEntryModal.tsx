@@ -214,6 +214,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
           latestStateRef.current,
           latestContextRef.current
         );
+        if (candidate?.kind === 'unrecognized') {
+          autoSubmittedRef.current = true;
+          stopListening();
+          setErrorMsg('Name not recognized — please try again');
+          return;
+        }
         if (candidate && isCommandReadyForAutoSave(candidate)) {
           autoSubmittedRef.current = true;
           const saved = executeSaveEntry(candidate);
@@ -326,6 +332,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         return t.navExpenses;
       case 'denomination':
         return t.navDenomination;
+      case 'unrecognized':
+        return 'பெயர் பொருந்தவில்லை / Alert';
     }
   };
 
@@ -1044,14 +1052,22 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={handleConfirmSave}
-                className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>உறுதி செய்து சேமி</span>
-              </button>
+              {draft.kind === 'unrecognized' && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-[#DC2626]">
+                  Name not recognized — please try again
+                </div>
+              )}
+
+              {draft.kind !== 'unrecognized' && (
+                <button
+                  type="button"
+                  onClick={handleConfirmSave}
+                  className="w-full py-3 px-4 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>உறுதி செய்து சேமி</span>
+                </button>
+              )}
             </div>
           )}
         </div>
