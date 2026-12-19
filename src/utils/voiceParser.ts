@@ -1,12 +1,33 @@
 import type {
   AppState,
+  Denominations,
   DutyPaymentRecipient,
   FuelType,
   LorryAccountTemplate,
 } from '../types/fuelHub';
 import { round2, toNum } from './calculations';
 
-export type VoicePreferredContext = 'auto' | 'accounts' | 'expenses';
+export type VoicePreferredContext =
+  | 'auto'
+  | 'home'
+  | 'accounts'
+  | 'oil'
+  | 'water'
+  | 'dutyPayment'
+  | 'paytm'
+  | 'outstanding'
+  | 'expenses'
+  | 'denomination';
+
+export interface ParsedPumpVoice {
+  kind: 'pump';
+  pumpId: string;
+  fuelType: FuelType;
+  pumpNumber: number;
+  openingMeter?: string;
+  closingMeter?: string;
+  testingDeduction?: boolean;
+}
 
 export interface ParsedAccountVoice {
   kind: 'account';
@@ -20,10 +41,26 @@ export interface ParsedAccountVoice {
   vehicleNumber: string;
 }
 
-export interface ParsedExpenseVoice {
-  kind: 'expense';
-  category: string;
-  amount: number;
+export interface ParsedOilVoice {
+  kind: 'oil';
+  oilName: string;
+  bottles: number;
+  pricePerBottle: number;
+  totalAmount: number;
+}
+
+export interface ParsedDutyOilVoice {
+  kind: 'dutyOil';
+  openingReading?: string;
+  closingReading?: string;
+  pricePerLitre?: string;
+}
+
+export interface ParsedWaterVoice {
+  kind: 'water';
+  bottles: number;
+  pricePerBottle: number;
+  totalAmount: number;
 }
 
 export interface ParsedDutyPaymentVoice {
@@ -33,16 +70,40 @@ export interface ParsedDutyPaymentVoice {
   amount: number;
 }
 
+export interface ParsedPaytmVoice {
+  kind: 'paytm';
+  nightPaytm?: string;
+  yesterdayPaytm?: string;
+  extraPaytm?: string;
+}
+
 export interface ParsedOutstandingVoice {
   kind: 'outstanding';
   amount: number;
 }
 
+export interface ParsedExpenseVoice {
+  kind: 'expense';
+  category: string;
+  amount: number;
+}
+
+export interface ParsedDenominationVoice {
+  kind: 'denomination';
+  updates: Partial<Denominations>;
+}
+
 export type ParsedVoiceCommand =
+  | ParsedPumpVoice
   | ParsedAccountVoice
-  | ParsedExpenseVoice
+  | ParsedOilVoice
+  | ParsedDutyOilVoice
+  | ParsedWaterVoice
   | ParsedDutyPaymentVoice
-  | ParsedOutstandingVoice;
+  | ParsedPaytmVoice
+  | ParsedOutstandingVoice
+  | ParsedExpenseVoice
+  | ParsedDenominationVoice;
 
 const LORRY_ALIASES: Record<string, string[]> = {
   'imayam banana': [
@@ -147,6 +208,13 @@ const EXPENSE_ALIASES: Record<string, string[]> = {
   cleaning: ['cleaning', 'clean', 'சுத்தம்', 'துப்புரவு'],
 };
 
+const OIL_ALIASES: Record<string, string[]> = {
+  '4t oil': ['4t oil', '4t', '4 t', '4டி ஆயில்', '4டி', 'ஃபோர் டி'],
+  '2t oil': ['2t oil', '2t', '2 t', '2டி ஆயில்', '2டி', 'டூ டி'],
+  servo: ['servo', 'செர்வோ', 'சர்வோ'],
+  castrol: ['castrol', 'கேஸ்ட்ரால்', 'காஸ்ட்ரால்'],
+};
+
 const TAMIL_NUMBER_WORDS: [RegExp, string][] = [
   [/ஐயாயிரம்/g, '5000'],
   [/நாலாயிரம்/g, '4000'],
@@ -180,21 +248,15 @@ const OUTSTANDING_KEYWORDS = [
 
 const EXPENSE_KEYWORDS = ['expense', 'expenses', 'செலவு', 'செலவுகள்'];
 
-const TAMIL_VOICE_TRIGGERS = ['என்ட்ரி', 'எண்ட்ரி', 'சேவ்', 'சேமி'];
+const WATER_KEYWORDS = [
+  'distilled water',
+  'water',
+  'வாட்டர்',
+  'தண்ணீர்',
+  'டிஸ்டில்ட் வாட்டர்',
+];
 
-export function detectVoiceSubmitTrigger(rawTranscript: string): boolean {
-  const lower = rawTranscript.toLowerCase();
-  if (/\b(entry|save)\b/i.test(lower)) return true;
-  return TAMIL_VOICE_TRIGGERS.some((tok) => lower.includes(tok));
-}
-
-export function stripVoiceSubmitTrigger(rawTranscript: string): string {
-  let cleaned = rawTranscript.replace(/\b(entry|save)\b/gi, ' ');
-  for (const tok of TAMIL_VOICE_TRIGGERS) {
-    cleaned = cleaned.split(tok).join(' ');
-  }
-  return cleaned.replace(/\s+/g, ' ').trim();
-}
+const PAYTM_KEYWORDS = ['paytm', 'பேடிஎம்', 'night paytm', 'yesterday paytm', 'extra paytm'];
 
 const FUEL_KEYWORDS: { type: FuelType; tokens: string[] }[] = [
   {
@@ -210,6 +272,22 @@ const FUEL_KEYWORDS: { type: FuelType; tokens: string[] }[] = [
     tokens: ['petrol', 'பெட்ரோல்'],
   },
 ];
+
+const TAMIL_VOICE_TRIGGERS = ['என்ட்ரி', 'எண்ட்ரி', 'சேவ்', 'சேமி'];
+
+export function detectVoiceSubmitTrigger(rawTranscript: string): boolean {
+  const lower = rawTranscript.toLowerCase();
+  if (/\b(entry|save)\b/i.test(lower)) return true;
+  return TAMIL_VOICE_TRIGGERS.some((tok) => lower.includes(tok));
+}
+
+export function stripVoiceSubmitTrigger(rawTranscript: string): string {
+  let cleaned = rawTranscript.replace(/\b(entry|save)\b/gi, ' ');
+  for (const tok of TAMIL_VOICE_TRIGGERS) {
+    cleaned = cleaned.split(tok).join(' ');
+  }
+  return cleaned.replace(/\s+/g, ' ').trim();
+}
 
 function normalizeTranscript(raw: string): string {
   let normalized = stripVoiceSubmitTrigger(raw).toLowerCase().replace(/,/g, '').trim();
@@ -236,7 +314,6 @@ function matchLorry(
     if (normalized.includes(key)) return lorry;
     const aliases = LORRY_ALIASES[key] || [];
     if (aliases.some((alias) => normalized.includes(alias))) return lorry;
-    // Partial word match (>= 4 chars) for custom user-added accounts
     const words = key.split(/\s+/).filter((w) => w.length >= 4);
     if (words.some((w) => normalized.includes(w))) return lorry;
   }
@@ -280,6 +357,22 @@ function matchExpenseCategory(
   return null;
 }
 
+function matchOilName(normalized: string, savedOilNames: string[]): string | null {
+  for (const oil of savedOilNames) {
+    const key = oil.trim().toLowerCase();
+    if (normalized.includes(key)) return oil;
+    const aliases = OIL_ALIASES[key] || [];
+    if (aliases.some((alias) => normalized.includes(alias))) return oil;
+  }
+  for (const [key, aliases] of Object.entries(OIL_ALIASES)) {
+    if (aliases.some((alias) => normalized.includes(alias))) {
+      const existing = savedOilNames.find((o) => o.toLowerCase() === key);
+      return existing || key.toUpperCase();
+    }
+  }
+  return null;
+}
+
 function detectFuelType(normalized: string): FuelType | null {
   for (const item of FUEL_KEYWORDS) {
     if (item.tokens.some((tok) => normalized.includes(tok))) {
@@ -306,16 +399,211 @@ function resolvePumpAndPrice(
       ? matching.find((p) => p.pumpNumber === preferredPumpNum)
       : undefined) || matching[0];
   const pumpNum = chosenPump?.pumpNumber ?? 1;
-  const savedRate = toNum(state.fuelPrices[fuelType]);
-  const pumpRate = toNum(chosenPump?.pricePerLitre || '');
-  const fallbackRate = toNum(
-    matching.find((p) => toNum(p.pricePerLitre) > 0)?.pricePerLitre || ''
-  );
-  const pricePerLitre = savedRate > 0 ? savedRate : pumpRate > 0 ? pumpRate : fallbackRate;
+  // Sync strictly from Fuel Price settings
+  const pricePerLitre = round2(toNum(state.fuelPrices[fuelType]));
 
   return {
     pumpLabel: `${fuelLabel} Pump ${pumpNum}`,
-    pricePerLitre: round2(pricePerLitre),
+    pricePerLitre,
+  };
+}
+
+function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice | null {
+  const fuelType = detectFuelType(normalized) || 'petrol';
+  const pumpMatch = normalized.match(/(?:pump|பம்ப்)\s*(\d+)/);
+  const requestedNum = pumpMatch ? parseInt(pumpMatch[1], 10) : 1;
+
+  const targetPump =
+    state.pumps.find((p) => p.fuelType === fuelType && p.pumpNumber === requestedNum) ||
+    state.pumps.find((p) => p.fuelType === fuelType) ||
+    state.pumps[0];
+
+  if (!targetPump) return null;
+
+  const openMatch = normalized.match(
+    /(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஆரம்பம்?)\s*(?:meter|reading|மீட்டர்|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+  );
+  const closeMatch = normalized.match(
+    /(?:closing|close|குளோசிங்|க்ளோசிங்|இறுதி)\s*(?:meter|reading|மீட்டர்|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+  );
+  const testingMentioned = /(?:testing|test|-5\s*l|டெஸ்டிங்)/.test(normalized);
+
+  if (!openMatch && !closeMatch && !testingMentioned) return null;
+
+  return {
+    kind: 'pump',
+    pumpId: targetPump.id,
+    fuelType: targetPump.fuelType,
+    pumpNumber: targetPump.pumpNumber,
+    openingMeter: openMatch?.[1],
+    closingMeter: closeMatch?.[1],
+    testingDeduction: testingMentioned ? true : undefined,
+  };
+}
+
+function parseDenominationCommand(normalized: string): ParsedDenominationVoice | null {
+  const updates: Partial<Denominations> = {};
+  const denomKeys: Record<number, keyof Denominations> = {
+    500: 'n500',
+    200: 'n200',
+    100: 'n100',
+    50: 'n50',
+    20: 'n20',
+    10: 'n10',
+  };
+
+  // Format A: "500 rupees 10 notes" / "500 நோட்டு 10"
+  const forwardRegex =
+    /(?:^|[\s,])(500|200|100|50|20|10)\s*(?:rupees?|rs|inr|ரூபாய்|ரூபா|ரூ|நோட்டு|note|notes)?\s*(?:×|x|into)?\s*(\d+)\s*(?:notes?|நோட்டு)?(?=$|[\s,])/g;
+  let m: RegExpExecArray | null;
+  while ((m = forwardRegex.exec(normalized)) !== null) {
+    const note = parseInt(m[1], 10);
+    const count = parseInt(m[2], 10);
+    const key = denomKeys[note];
+    if (key && Number.isFinite(count) && count >= 0) {
+      updates[key] = String(count);
+    }
+  }
+
+  // Format B: "10 notes of 500"
+  const reverseRegex =
+    /(\d+)\s*(?:notes?|நோட்டு)\s*(?:of)?\s*(500|200|100|50|20|10)\b/g;
+  while ((m = reverseRegex.exec(normalized)) !== null) {
+    const count = parseInt(m[1], 10);
+    const note = parseInt(m[2], 10);
+    const key = denomKeys[note];
+    if (key && Number.isFinite(count) && count >= 0) {
+      updates[key] = String(count);
+    }
+  }
+
+  const coinsMatch = normalized.match(
+    /(?:coins?|சில்லறை|நாணயம்)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:coins?|சில்லறை|நாணயம்)/
+  );
+  if (coinsMatch) {
+    const val = coinsMatch[1] || coinsMatch[2];
+    if (val) updates.coins = val;
+  }
+
+  if (Object.keys(updates).length === 0) return null;
+  return { kind: 'denomination', updates };
+}
+
+function parsePaytmCommand(normalized: string): ParsedPaytmVoice | null {
+  const nightMatch = normalized.match(
+    /(?:night|நைட்|இரவு)\s*(?:paytm|பேடிஎம்)?\s*(\d+(?:\.\d+)?)/
+  );
+  const yesterdayMatch = normalized.match(
+    /(?:yesterday|எஸ்டர்டே|நேற்று|நேற்றைய)\s*(?:paytm|பேடிஎம்)?\s*(\d+(?:\.\d+)?)/
+  );
+  const extraMatch = normalized.match(
+    /(?:extra|add|எக்ஸ்ட்ரா|கூடுதல்)\s*(?:paytm|பேடிஎம்)?\s*(\d+(?:\.\d+)?)/
+  );
+
+  if (nightMatch || yesterdayMatch || extraMatch) {
+    return {
+      kind: 'paytm',
+      nightPaytm: nightMatch?.[1],
+      yesterdayPaytm: yesterdayMatch?.[1],
+      extraPaytm: extraMatch?.[1],
+    };
+  }
+
+  // Single number when explicitly on Paytm tab
+  const nums = extractNumbers(normalized);
+  if (nums.length > 0) {
+    return { kind: 'paytm', nightPaytm: String(nums[0]) };
+  }
+  return null;
+}
+
+function parseOilOrDutyOilCommand(
+  normalized: string,
+  state: AppState
+): ParsedOilVoice | ParsedDutyOilVoice | null {
+  const isDutyOil = /(?:duty\s*oil|ட்யூட்டி\s*ஆயில்|loose|லூஸ்|opening|closing|ஓப்பனிங்|குளோசிங்)/.test(
+    normalized
+  );
+
+  if (isDutyOil) {
+    const openMatch = normalized.match(
+      /(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஆரம்பம்?)\s*(?:reading|meter|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+    );
+    const closeMatch = normalized.match(
+      /(?:closing|close|குளோசிங்|க்ளோசிங்|இறுதி)\s*(?:reading|meter|ரீடிங்)?\s*(\d+(?:\.\d+)?)/
+    );
+    const priceMatch = normalized.match(
+      /(?:price|rate|விலை|ரேட்)\s*(\d+(?:\.\d+)?)/
+    );
+    if (openMatch || closeMatch || priceMatch) {
+      return {
+        kind: 'dutyOil',
+        openingReading: openMatch?.[1],
+        closingReading: closeMatch?.[1],
+        pricePerLitre: priceMatch?.[1],
+      };
+    }
+  }
+
+  const matchedOil = matchOilName(normalized, state.savedOilNames);
+  const defaultOil = matchedOil || state.savedOilNames[0] || '4T Oil';
+  // Strip oil name digits like "4T" or "2T" before extracting bottles & amount
+  const cleanedForNumbers = normalized
+    .replace(/\b[24]\s*t\b/g, ' ')
+    .replace(/[24]டி/g, ' ');
+  const nums = extractNumbers(cleanedForNumbers);
+  if (nums.length === 0) return null;
+
+  const bottles = nums[0] > 0 ? round2(nums[0]) : 1;
+  const secondNum = nums[1] ?? 0;
+  const isPerBottleCue = /(?:each|per\s*bottle|price|rate|விலை|ரேட்|@)/.test(normalized);
+
+  let pricePerBottle = 0;
+  let totalAmount = 0;
+  if (secondNum > 0) {
+    if (isPerBottleCue) {
+      pricePerBottle = round2(secondNum);
+      totalAmount = round2(bottles * pricePerBottle);
+    } else {
+      totalAmount = round2(secondNum);
+      pricePerBottle = bottles > 0 ? round2(totalAmount / bottles) : 0;
+    }
+  }
+
+  return {
+    kind: 'oil',
+    oilName: defaultOil,
+    bottles,
+    pricePerBottle,
+    totalAmount,
+  };
+}
+
+function parseWaterCommand(normalized: string): ParsedWaterVoice | null {
+  const nums = extractNumbers(normalized);
+  if (nums.length === 0) return null;
+
+  const bottles = nums[0] > 0 ? round2(nums[0]) : 1;
+  const secondNum = nums[1] ?? 0;
+  const isPerBottleCue = /(?:each|per\s*bottle|price|rate|விலை|ரேட்|@)/.test(normalized);
+
+  let pricePerBottle = 0;
+  let totalAmount = 0;
+  if (secondNum > 0) {
+    if (isPerBottleCue) {
+      pricePerBottle = round2(secondNum);
+      totalAmount = round2(bottles * pricePerBottle);
+    } else {
+      totalAmount = round2(secondNum);
+      pricePerBottle = bottles > 0 ? round2(totalAmount / bottles) : 0;
+    }
+  }
+
+  return {
+    kind: 'water',
+    bottles,
+    pricePerBottle,
+    totalAmount,
   };
 }
 
@@ -327,10 +615,67 @@ export function parseVoiceCommand(
   const normalized = normalizeTranscript(rawTranscript);
   if (!normalized) return null;
 
+  // --- Context-Locked Routing when launched directly from a specific page ---
+  if (preferredContext === 'home') {
+    const pump = parsePumpCommand(normalized, state);
+    if (pump) return pump;
+  }
+
+  if (preferredContext === 'denomination') {
+    const denom = parseDenominationCommand(normalized);
+    if (denom) return denom;
+  }
+
+  if (preferredContext === 'paytm') {
+    const paytm = parsePaytmCommand(normalized);
+    if (paytm) return paytm;
+  }
+
+  if (preferredContext === 'water') {
+    const water = parseWaterCommand(normalized);
+    if (water) return water;
+  }
+
+  if (preferredContext === 'oil') {
+    const oil = parseOilOrDutyOilCommand(normalized, state);
+    if (oil) return oil;
+  }
+
+  // --- Global Signal Detection across all 9 modules ---
+  // 1. Pump Reading (opening / closing meter cues)
+  if (/(?:opening|closing|ஓப்பனிங்|ஓபனிங்|குளோசிங்|க்ளோசிங்|ஆரம்ப|இறுதி)/.test(normalized) && !/duty\s*oil|ட்யூட்டி\s*ஆயில்/.test(normalized)) {
+    const pump = parsePumpCommand(normalized, state);
+    if (pump) return pump;
+  }
+
+  // 2. Denomination (note counts / coins)
+  if (/(?:notes?|நோட்டு|coins?|சில்லறை|நாணயம்)/.test(normalized)) {
+    const denom = parseDenominationCommand(normalized);
+    if (denom) return denom;
+  }
+
+  // 3. Paytm
+  if (PAYTM_KEYWORDS.some((kw) => normalized.includes(kw))) {
+    const paytm = parsePaytmCommand(normalized);
+    if (paytm) return paytm;
+  }
+
+  // 4. Oil & Duty Oil
+  const matchedOilName = matchOilName(normalized, state.savedOilNames);
+  if (matchedOilName || /(?:oil|ஆயில்|duty\s*oil|ட்யூட்டி\s*ஆயில்)/.test(normalized)) {
+    const oil = parseOilOrDutyOilCommand(normalized, state);
+    if (oil) return oil;
+  }
+
+  // 5. Distilled Water
+  if (WATER_KEYWORDS.some((kw) => normalized.includes(kw))) {
+    const water = parseWaterCommand(normalized);
+    if (water) return water;
+  }
+
   const numbers = extractNumbers(normalized);
   const primaryNumber = numbers[0] ?? 0;
 
-  // Check if a pump number was specifically mentioned ("pump 2" / "பம்ப் 2")
   const pumpMatch = normalized.match(/(?:pump|பம்ப்)\s*(\d+)/);
   const explicitPumpNum = pumpMatch ? parseInt(pumpMatch[1], 10) : undefined;
   const nonPumpNumbers = pumpMatch
@@ -338,11 +683,11 @@ export function parseVoiceCommand(
     : numbers;
   const valueNum = nonPumpNumbers[0] ?? primaryNumber;
 
+  // 6. Account Credit
   const matchedLorry = matchLorry(normalized, state.savedLorries);
   const matchedFuel = detectFuelType(normalized);
   const hasLitreWord = /(?:litres?|liters?|ltrs?|லிட்டர்|\d+\s*l\b)/i.test(normalized);
 
-  // 1. Account Credit detection (Explicit account name, OR fuel/litre cue, OR opened from Accounts tab)
   if (
     matchedLorry ||
     matchedFuel ||
@@ -361,10 +706,7 @@ export function parseVoiceCommand(
         explicitPumpNum
       );
       const litres = valueNum > 0 ? round2(valueNum) : 0;
-      const explicitPrice =
-        nonPumpNumbers.length >= 2 && nonPumpNumbers[1] > 0 ? nonPumpNumbers[1] : null;
-      const finalPrice = explicitPrice !== null ? round2(explicitPrice) : pricePerLitre;
-      const amount = litres > 0 && finalPrice > 0 ? round2(litres * finalPrice) : 0;
+      const amount = litres > 0 && pricePerLitre > 0 ? round2(litres * pricePerLitre) : 0;
 
       return {
         kind: 'account',
@@ -373,19 +715,19 @@ export function parseVoiceCommand(
         fuelType,
         pumpLabel,
         litres,
-        pricePerLitre: finalPrice,
+        pricePerLitre,
         amount,
         vehicleNumber: '',
       };
     }
   }
 
-  // 2. Duty Payment detection ("Owner GPay 5000", "MD Cash 2000", etc.)
+  // 7. Duty Payment
   const matchedRecipient = matchRecipient(normalized, state.savedRecipients);
   const hasUpiWord = /(?:gpay|g pay|upi|ஜிபே|யுபிஐ|duty|ட்யூட்டி)/.test(normalized);
-  if (matchedRecipient || hasUpiWord) {
+  if (matchedRecipient || hasUpiWord || preferredContext === 'dutyPayment') {
     const targetRecipient = matchedRecipient || state.savedRecipients[0];
-    if (targetRecipient) {
+    if (targetRecipient && valueNum > 0) {
       return {
         kind: 'dutyPayment',
         recipientId: targetRecipient.id,
@@ -395,15 +737,20 @@ export function parseVoiceCommand(
     }
   }
 
-  // 3. Outstanding detection ("Outstanding 2000", "அவுட்ஸ்டாண்டிங் 2000")
-  if (OUTSTANDING_KEYWORDS.some((kw) => normalized.includes(kw))) {
-    return {
-      kind: 'outstanding',
-      amount: round2(valueNum),
-    };
+  // 8. Outstanding
+  if (
+    OUTSTANDING_KEYWORDS.some((kw) => normalized.includes(kw)) ||
+    preferredContext === 'outstanding'
+  ) {
+    if (valueNum > 0) {
+      return {
+        kind: 'outstanding',
+        amount: round2(valueNum),
+      };
+    }
   }
 
-  // 4. Expense detection ("Tea 100 rupees", "டீ 100 ரூபாய்", etc.)
+  // 9. Expense
   const matchedCategory = matchExpenseCategory(normalized, state.savedExpenseCategories);
   if (
     matchedCategory ||

@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
-import type { ActiveTab, FuelType } from '../types/fuelHub';
+import type { ActiveTab, Denominations, FuelType } from '../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../utils/calculations';
 import { getStrings } from '../utils/i18n';
 import {
@@ -62,6 +62,28 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+function isCommandReadyForAutoSave(cmd: ParsedVoiceCommand): boolean {
+  switch (cmd.kind) {
+    case 'pump':
+      return Boolean(cmd.openingMeter || cmd.closingMeter);
+    case 'account':
+      return cmd.litres > 0 || cmd.amount > 0;
+    case 'oil':
+    case 'water':
+      return cmd.bottles > 0 && cmd.pricePerBottle > 0;
+    case 'dutyOil':
+      return Boolean(cmd.openingReading || cmd.closingReading || cmd.pricePerLitre);
+    case 'paytm':
+      return Boolean(cmd.nightPaytm || cmd.yesterdayPaytm || cmd.extraPaytm);
+    case 'denomination':
+      return Object.keys(cmd.updates).length > 0;
+    case 'dutyPayment':
+    case 'expense':
+    case 'outstanding':
+      return cmd.amount > 0;
+  }
+}
+
 interface VoiceEntryModalProps {
   isOpen: boolean;
   preferredContext?: VoicePreferredContext;
@@ -79,10 +101,17 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 }) => {
   const {
     state,
+    updatePumpReading,
+    togglePumpTesting,
     addAccountEntry,
-    addExpense,
+    addOilSale,
+    updateDutyOil,
+    addWaterSale,
     addDutyPayment,
+    updatePaytm,
     addOutstanding,
+    addExpense,
+    saveDenominations,
   } = useFuelHub();
   const t = getStrings(state.language);
 
@@ -93,8 +122,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   const [transcript, setTranscript] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
-
-  // Editable draft of the parsed command so the worker can tweak before saving
   const [draft, setDraft] = useState<ParsedVoiceCommand | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -126,7 +153,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
     try {
       recognitionRef.current?.stop();
     } catch {
-      // Ignore already-stopped instances
+      // Ignore
     }
     setIsListening(false);
   }, []);
@@ -160,19 +187,42 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   const executeSaveEntry = useCallback(
     (entry: ParsedVoiceCommand): boolean => {
       const activeLang = latestSpeechLangRef.current;
+      const currState = latestStateRef.current;
+      let summaryText = '';
 
-      if (entry.kind === 'account') {
+      if (entry.kind === 'pump') {
+        const pump = currState.pumps.find((p) => p.id === entry.pumpId);
+        if (!pump) return false;
+        if (entry.openingMeter !== undefined) {
+          updatePumpReading(pump.id, 'openingMeter', entry.openingMeter);
+        }
+        if (entry.closingMeter !== undefined) {
+          updatePumpReading(pump.id, 'closingMeter', entry.closingMeter);
+        }
+        if (entry.testingDeduction && !pump.testingDeduction) {
+          togglePumpTesting(pump.id);
+        }
+        const fuelName =
+          pump.fuelType === 'petrol'
+            ? t.petrol
+            : pump.fuelType === 'diesel'
+            ? t.diesel
+            : t.powerPetrol;
+        summaryText = `Voice Entry Saved: ${fuelName} ${t.pumpWord} ${pump.pumpNumber}`;
+        onSavedNavigate?.('home');
+      } else if (entry.kind === 'account') {
         if (entry.litres <= 0 && entry.amount <= 0) return false;
+        const syncedRate = round2(toNum(currState.fuelPrices[entry.fuelType]));
         const finalAmount =
           entry.amount > 0
             ? round2(entry.amount)
-            : round2(entry.litres * entry.pricePerLitre);
+            : round2(entry.litres * syncedRate);
 
         if (finalAmount <= 0) {
           setErrorMsg(
             activeLang === 'ta-IN'
-              ? 'தொகை ₹0 ஆக உள்ளது. லிட்டர் அல்லது விலை/லிட்டரை உள்ளிடவும்.'
-              : 'Amount is ₹0. Please set Fuel Price or enter Price / Litre before saving.'
+              ? 'தொகை ₹0 ஆக உள்ளது. முதலில் எரிபொருள் விலையை அமைக்கவும்.'
+              : 'Amount is ₹0. Please set Fuel Price in Fuel Price settings first.'
           );
           return false;
         }
@@ -180,29 +230,64 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         addAccountEntry({
           lorryId: entry.lorryId,
           lorryName: entry.lorryName,
-          vehicleNumber: entry.vehicleNumber,
+          vehicleNumber: '',
           fuelType: entry.fuelType,
           pumpLabel: entry.pumpLabel,
           litres: entry.litres > 0 ? String(entry.litres) : '',
           amount: finalAmount,
         });
-
-        const summaryText =
+        summaryText =
           entry.litres > 0
             ? `Voice Entry Saved: ${entry.lorryName} - ${entry.litres} L`
             : `Voice Entry Saved: ${entry.lorryName} - ${formatCurrency2(finalAmount)}`;
-        setSavedNotice(summaryText);
-        onSavedToast?.(summaryText);
         onSavedNavigate?.('accounts');
-      } else if (entry.kind === 'expense') {
-        if (entry.amount <= 0) return false;
-        addExpense(entry.category, entry.amount);
-        const summaryText = `Voice Entry Saved: ${entry.category} - ${formatCurrency2(
-          entry.amount
+      } else if (entry.kind === 'oil') {
+        if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
+          setErrorMsg(
+            activeLang === 'ta-IN'
+              ? 'பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.'
+              : 'Please specify Oil bottles and amount.'
+          );
+          return false;
+        }
+        addOilSale({
+          oilName: entry.oilName,
+          bottles: entry.bottles,
+          pricePerBottle: entry.pricePerBottle,
+        });
+        summaryText = `Voice Entry Saved: ${entry.oilName} (${entry.bottles}) - ${formatCurrency2(
+          round2(entry.bottles * entry.pricePerBottle)
         )}`;
-        setSavedNotice(summaryText);
-        onSavedToast?.(summaryText);
-        onSavedNavigate?.('expenses');
+        onSavedNavigate?.('oil');
+      } else if (entry.kind === 'dutyOil') {
+        if (entry.openingReading !== undefined) {
+          updateDutyOil('openingReading', entry.openingReading);
+        }
+        if (entry.closingReading !== undefined) {
+          updateDutyOil('closingReading', entry.closingReading);
+        }
+        if (entry.pricePerLitre !== undefined) {
+          updateDutyOil('pricePerLitre', entry.pricePerLitre);
+        }
+        summaryText = `Voice Entry Saved: ${t.dutyOilTitle}`;
+        onSavedNavigate?.('oil');
+      } else if (entry.kind === 'water') {
+        if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
+          setErrorMsg(
+            activeLang === 'ta-IN'
+              ? 'பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.'
+              : 'Please specify Water quantity and amount.'
+          );
+          return false;
+        }
+        addWaterSale({
+          bottles: entry.bottles,
+          pricePerBottle: entry.pricePerBottle,
+        });
+        summaryText = `Voice Entry Saved: ${t.navWater} (${entry.bottles}) - ${formatCurrency2(
+          round2(entry.bottles * entry.pricePerBottle)
+        )}`;
+        onSavedNavigate?.('water');
       } else if (entry.kind === 'dutyPayment') {
         if (entry.amount <= 0) return false;
         addDutyPayment({
@@ -210,23 +295,50 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
           recipientName: entry.recipientName,
           amount: entry.amount,
         });
-        const summaryText = `Voice Entry Saved: ${entry.recipientName} - ${formatCurrency2(
+        summaryText = `Voice Entry Saved: ${entry.recipientName} - ${formatCurrency2(
           entry.amount
         )}`;
-        setSavedNotice(summaryText);
-        onSavedToast?.(summaryText);
         onSavedNavigate?.('dutyPayment');
+      } else if (entry.kind === 'paytm') {
+        if (entry.nightPaytm !== undefined) {
+          updatePaytm('nightPaytm', entry.nightPaytm);
+        }
+        if (entry.yesterdayPaytm !== undefined) {
+          updatePaytm('yesterdayPaytm', entry.yesterdayPaytm);
+        }
+        if (entry.extraPaytm !== undefined) {
+          updatePaytm('extraPaytm', entry.extraPaytm);
+        }
+        summaryText = `Voice Entry Saved: ${t.navPaytm}`;
+        onSavedNavigate?.('paytm');
       } else if (entry.kind === 'outstanding') {
         if (entry.amount <= 0) return false;
         addOutstanding(entry.amount);
-        const summaryText = `Voice Entry Saved: Outstanding - ${formatCurrency2(
+        summaryText = `Voice Entry Saved: ${t.navOutstanding} - ${formatCurrency2(
           entry.amount
         )}`;
-        setSavedNotice(summaryText);
-        onSavedToast?.(summaryText);
         onSavedNavigate?.('outstanding');
+      } else if (entry.kind === 'expense') {
+        if (entry.amount <= 0) return false;
+        addExpense(entry.category, entry.amount);
+        summaryText = `Voice Entry Saved: ${entry.category} - ${formatCurrency2(
+          entry.amount
+        )}`;
+        onSavedNavigate?.('expenses');
+      } else if (entry.kind === 'denomination') {
+        const merged: Denominations = {
+          ...currState.denominations,
+          ...entry.updates,
+        };
+        saveDenominations(merged);
+        summaryText = `Voice Entry Saved: ${t.navDenomination}`;
+        onSavedNavigate?.('denomination');
       }
 
+      if (!summaryText) return false;
+
+      setSavedNotice(summaryText);
+      onSavedToast?.(summaryText);
       stopListening();
       setTranscript('');
       committedTranscriptRef.current = '';
@@ -243,11 +355,19 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
       addAccountEntry,
       addDutyPayment,
       addExpense,
+      addOilSale,
       addOutstanding,
+      addWaterSale,
       onClose,
       onSavedNavigate,
       onSavedToast,
+      saveDenominations,
       stopListening,
+      t,
+      togglePumpTesting,
+      updateDutyOil,
+      updatePaytm,
+      updatePumpReading,
     ]
   );
 
@@ -283,25 +403,17 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
         setTranscript(combined);
 
-        // Live auto-submit when trigger word ("entry", "என்ட்ரி", "save", "சேவ்") is spoken
         if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
           const candidate = parseVoiceCommand(
             combined,
             latestStateRef.current,
             latestContextRef.current
           );
-          if (candidate) {
-            const hasPositiveMetric =
-              candidate.kind === 'account'
-                ? candidate.litres > 0 || candidate.amount > 0
-                : candidate.amount > 0;
-            if (hasPositiveMetric) {
-              autoSubmittedRef.current = true;
-              const saved = executeSaveEntry(candidate);
-              if (!saved) {
-                // Keep manual adjust open & stop mic cleanly if rate wasn't configured yet
-                stopListening();
-              }
+          if (candidate && isCommandReadyForAutoSave(candidate)) {
+            autoSubmittedRef.current = true;
+            const saved = executeSaveEntry(candidate);
+            if (!saved) {
+              stopListening();
             }
           }
         }
@@ -317,7 +429,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               : 'Microphone permission denied. Please allow mic access in browser settings.'
           );
         } else if (event.error === 'no-speech') {
-          // Continuous mode: ignore brief silence timeouts so onend can keep listening
+          // Continuous mode: ignore brief silence timeouts
         } else if (event.error !== 'aborted') {
           setErrorMsg(
             latestSpeechLangRef.current === 'ta-IN'
@@ -328,7 +440,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
       };
 
       recognition.onend = () => {
-        // Keep listening continuously across 1-2s speech pauses until user taps Stop Mic or triggers Entry/Save
         if (!userStoppedRef.current && !autoSubmittedRef.current) {
           committedTranscriptRef.current = [
             committedTranscriptRef.current,
@@ -400,6 +511,31 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
   const isTaSpeech = speechLang === 'ta-IN';
 
+  const getSectionBadgeLabel = (kind: ParsedVoiceCommand['kind']) => {
+    switch (kind) {
+      case 'pump':
+        return t.navHomeFull;
+      case 'account':
+        return t.navAccounts;
+      case 'oil':
+        return t.navOil;
+      case 'dutyOil':
+        return t.dutyOilTitle;
+      case 'water':
+        return t.navWater;
+      case 'dutyPayment':
+        return t.navDutyPayment;
+      case 'paytm':
+        return t.navPaytm;
+      case 'outstanding':
+        return t.navOutstanding;
+      case 'expense':
+        return t.navExpenses;
+      case 'denomination':
+        return t.navDenomination;
+    }
+  };
+
   return (
     <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
@@ -448,7 +584,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Language Toggle: தமிழ் (ta-IN) | English (en-IN) */}
+          {/* Language Toggle */}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -482,7 +618,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
             </button>
           </div>
 
-          {/* Interactive Mic Trigger + Manual Stop Mic button */}
+          {/* Mic + Stop Button */}
           <div className="flex flex-col items-center justify-center py-2 space-y-2.5">
             <button
               type="button"
@@ -522,12 +658,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-extrabold shadow-sm cursor-pointer"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
-                <span>{isTaSpeech ? 'மைக்கை நிறுத்து (Stop Mic)' : 'Stop Mic'}</span>
+                <span>{isTaSpeech ? 'நிறுத்து (Stop)' : 'Stop'}</span>
               </button>
             )}
           </div>
 
-          {/* Live Transcript Preview + Quick Editable Input */}
+          {/* Live Transcript Preview */}
           <div>
             <label
               htmlFor="voice-transcript-box"
@@ -542,8 +678,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
               onChange={(e) => setTranscript(e.target.value)}
               placeholder={
                 isTaSpeech
-                  ? 'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி" • "டீ 100 ரூபாய் சேவ்"'
-                  : 'e.g. "Blue Bird 50 litres diesel entry" • "Tea 100 rupees save"'
+                  ? 'உதாரணம்: "ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி" • "டீ 100 ரூபாய் என்ட்ரி"'
+                  : 'e.g. "Blue Bird 50 litres diesel entry" • "500 rupees 10 notes"'
               }
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-bold text-[#2A0E0E] placeholder:font-normal placeholder:text-[#7A6B6B] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70 resize-none"
             />
@@ -562,24 +698,89 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
             </div>
           )}
 
-          {/* Parsed Live Preview Card before Saving */}
+          {/* Parsed Live Preview Card Across All 9 Modules */}
           {draft && (
             <div className="rounded-[16px] bg-[#F9F7F4] border border-[#E6E0D6] p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#560B0B]">
                   <Sparkles className="w-3.5 h-3.5" />
-                  {draft.kind === 'account'
-                    ? t.navAccounts
-                    : draft.kind === 'expense'
-                    ? t.navExpenses
-                    : draft.kind === 'dutyPayment'
-                    ? t.navDutyPayment
-                    : t.navOutstanding}
+                  {getSectionBadgeLabel(draft.kind)}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B]">
                   {isTaSpeech ? 'சரிபார்த்து சேமிக்கவும்' : 'Verify & Confirm'}
                 </span>
               </div>
+
+              {draft.kind === 'pump' && (
+                <div className="space-y-2.5">
+                  <select
+                    value={draft.pumpId}
+                    onChange={(e) => {
+                      const p = state.pumps.find((x) => x.id === e.target.value);
+                      if (!p) return;
+                      setDraft((prev) =>
+                        prev && prev.kind === 'pump'
+                          ? {
+                              ...prev,
+                              pumpId: p.id,
+                              fuelType: p.fuelType,
+                              pumpNumber: p.pumpNumber,
+                            }
+                          : prev
+                      );
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-xs font-extrabold text-[#2A0E0E]"
+                  >
+                    {state.pumps.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {(p.fuelType === 'petrol'
+                          ? t.petrol
+                          : p.fuelType === 'diesel'
+                          ? t.diesel
+                          : t.powerPetrol) + ` ${t.pumpWord} ${p.pumpNumber}`}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                        {t.openingMeter}
+                      </span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.openingMeter ?? ''}
+                        onChange={(e) =>
+                          setDraft((prev) =>
+                            prev && prev.kind === 'pump'
+                              ? { ...prev, openingMeter: e.target.value }
+                              : prev
+                          )
+                        }
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                        {t.closingMeter}
+                      </span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.closingMeter ?? ''}
+                        onChange={(e) =>
+                          setDraft((prev) =>
+                            prev && prev.kind === 'pump'
+                              ? { ...prev, closingMeter: e.target.value }
+                              : prev
+                          )
+                        }
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {draft.kind === 'account' && (
                 <div className="space-y-2.5">
@@ -618,7 +819,7 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                         value={draft.fuelType}
                         onChange={(e) => {
                           const nextFuel = e.target.value as FuelType;
-                          const rate = toNum(state.fuelPrices[nextFuel]);
+                          const syncedRate = round2(toNum(state.fuelPrices[nextFuel]));
                           const label =
                             nextFuel === 'petrol'
                               ? 'Petrol Pump 1'
@@ -627,13 +828,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                               : 'Power Petrol Pump 1';
                           setDraft((prev) => {
                             if (!prev || prev.kind !== 'account') return prev;
-                            const nextPrice = rate > 0 ? rate : prev.pricePerLitre;
                             return {
                               ...prev,
                               fuelType: nextFuel,
                               pumpLabel: label,
-                              pricePerLitre: nextPrice,
-                              amount: round2(prev.litres * nextPrice),
+                              pricePerLitre: syncedRate,
+                              amount: round2(prev.litres * syncedRate),
                             };
                           });
                         }}
@@ -676,21 +876,10 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                       </span>
                       <input
                         type="number"
-                        step="any"
+                        readOnly
+                        tabIndex={-1}
                         value={draft.pricePerLitre || ''}
-                        onChange={(e) => {
-                          const p = Math.max(0, toNum(e.target.value));
-                          setDraft((prev) =>
-                            prev && prev.kind === 'account'
-                              ? {
-                                  ...prev,
-                                  pricePerLitre: p,
-                                  amount: round2(prev.litres * p),
-                                }
-                              : prev
-                          );
-                        }}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] text-sm font-black tabular-nums text-[#560B0B] cursor-not-allowed"
                       />
                     </div>
                   </div>
@@ -700,6 +889,168 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                     <span className="text-base font-black text-[#560B0B] tabular-nums">
                       {formatCurrency2(draft.amount)}
                     </span>
+                  </div>
+                </div>
+              )}
+
+              {draft.kind === 'oil' && (
+                <div className="space-y-2.5">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      {t.oilName}
+                    </span>
+                    <input
+                      type="text"
+                      value={draft.oilName}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'oil'
+                            ? { ...prev, oilName: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-xs font-extrabold text-[#2A0E0E]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                        {t.bottlesSold}
+                      </span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.bottles || ''}
+                        onChange={(e) => {
+                          const b = Math.max(0, toNum(e.target.value));
+                          setDraft((prev) =>
+                            prev && prev.kind === 'oil'
+                              ? {
+                                  ...prev,
+                                  bottles: b,
+                                  totalAmount: round2(b * prev.pricePerBottle),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                        {t.pricePerBottle}
+                      </span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={draft.pricePerBottle || ''}
+                        onChange={(e) => {
+                          const p = Math.max(0, toNum(e.target.value));
+                          setDraft((prev) =>
+                            prev && prev.kind === 'oil'
+                              ? {
+                                  ...prev,
+                                  pricePerBottle: p,
+                                  totalAmount: round2(prev.bottles * p),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {draft.kind === 'dutyOil' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      {t.openingReading}
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.openingReading ?? ''}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'dutyOil'
+                            ? { ...prev, openingReading: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      {t.closingReading}
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.closingReading ?? ''}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'dutyOil'
+                            ? { ...prev, closingReading: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {draft.kind === 'water' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      {t.quantity}
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.bottles || ''}
+                      onChange={(e) => {
+                        const b = Math.max(0, toNum(e.target.value));
+                        setDraft((prev) =>
+                          prev && prev.kind === 'water'
+                            ? {
+                                ...prev,
+                                bottles: b,
+                                totalAmount: round2(b * prev.pricePerBottle),
+                              }
+                            : prev
+                        );
+                      }}
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      {t.pricePerBottle}
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.pricePerBottle || ''}
+                      onChange={(e) => {
+                        const p = Math.max(0, toNum(e.target.value));
+                        setDraft((prev) =>
+                          prev && prev.kind === 'water'
+                            ? {
+                                ...prev,
+                                pricePerBottle: p,
+                                totalAmount: round2(prev.bottles * p),
+                              }
+                            : prev
+                        );
+                      }}
+                      className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#E6E0D6] text-sm font-black tabular-nums text-[#2A0E0E]"
+                    />
                   </div>
                 </div>
               )}
@@ -797,6 +1148,65 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 </div>
               )}
 
+              {draft.kind === 'paytm' && (
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      Night
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.nightPaytm ?? ''}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'paytm'
+                            ? { ...prev, nightPaytm: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2 py-2 rounded-xl bg-white border border-[#E6E0D6] text-xs font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      Yesterday
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.yesterdayPaytm ?? ''}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'paytm'
+                            ? { ...prev, yesterdayPaytm: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2 py-2 rounded-xl bg-white border border-[#E6E0D6] text-xs font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
+                      Extra
+                    </span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.extraPaytm ?? ''}
+                      onChange={(e) =>
+                        setDraft((prev) =>
+                          prev && prev.kind === 'paytm'
+                            ? { ...prev, extraPaytm: e.target.value }
+                            : prev
+                        )
+                      }
+                      className="w-full px-2 py-2 rounded-xl bg-white border border-[#E6E0D6] text-xs font-black tabular-nums text-[#2A0E0E]"
+                    />
+                  </div>
+                </div>
+              )}
+
               {draft.kind === 'outstanding' && (
                 <div>
                   <span className="block text-[10px] font-bold uppercase text-[#7A6B6B] mb-0.5">
@@ -818,6 +1228,32 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                 </div>
               )}
 
+              {draft.kind === 'denomination' && (
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['n500', '₹500'],
+                      ['n200', '₹200'],
+                      ['n100', '₹100'],
+                      ['n50', '₹50'],
+                      ['n20', '₹20'],
+                      ['n10', '₹10'],
+                      ['coins', t.coins],
+                    ] as [keyof Denominations, string][]
+                  )
+                    .filter(([k]) => draft.updates[k] !== undefined)
+                    .map(([k, label]) => (
+                      <div
+                        key={k}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-[#E6E0D6] text-xs font-extrabold text-[#2A0E0E]"
+                      >
+                        <span className="text-[#560B0B] mr-1">{label}:</span>
+                        <span>{draft.updates[k]}</span>
+                      </div>
+                    ))}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleConfirmSave}
@@ -828,33 +1264,6 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                   {isTaSpeech ? 'உறுதி செய்து சேமி' : 'Confirm & Save Entry'}
                 </span>
               </button>
-            </div>
-          )}
-
-          {/* Voice Tips */}
-          {!draft && (
-            <div className="rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] p-3 text-[11px] text-[#7A6B6B] space-y-1">
-              <div className="font-extrabold text-[#2A0E0E] uppercase tracking-wider text-[10px]">
-                {isTaSpeech
-                  ? 'உதாரணக் கட்டளைகள் (தானாகச் சேமிக்க "என்ட்ரி" கூறவும்)'
-                  : 'Sample Commands (Say "Entry" or "Save" to auto-submit)'}
-              </div>
-              <div>
-                •{' '}
-                {isTaSpeech
-                  ? '"ப்ளூ பேர்ட் 50 லிட்டர் டீசல் என்ட்ரி"'
-                  : '"Blue Bird 50 litres diesel entry"'}
-              </div>
-              <div>
-                •{' '}
-                {isTaSpeech ? '"டீ 100 ரூபாய் சேவ்"' : '"Tea 100 rupees save"'}
-              </div>
-              <div>
-                •{' '}
-                {isTaSpeech
-                  ? '"ஓனர் ஜிபே 5000 என்ட்ரி" / "அவுட்ஸ்டாண்டிங் 2000 என்ட்ரி"'
-                  : '"Owner GPay 5000 entry" / "Outstanding 2000 save"'}
-              </div>
             </div>
           )}
         </div>

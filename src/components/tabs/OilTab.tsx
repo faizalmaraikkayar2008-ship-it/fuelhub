@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Mic,
   Pencil,
   Plus,
   Settings2,
@@ -18,7 +19,9 @@ import {
 } from '../../utils/calculations';
 import { getStrings } from '../../utils/i18n';
 
-export const OilTab: React.FC = () => {
+export const OilTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const {
     state,
     summary,
@@ -137,6 +140,17 @@ export const OilTab: React.FC = () => {
               >
                 <Settings2 className="w-3.5 h-3.5" />
                 {isManageMode ? t.done : t.manage}
+              </button>
+            )}
+            {onOpenVoiceEntry && (
+              <button
+                type="button"
+                onClick={onOpenVoiceEntry}
+                aria-label={t.speakBtn}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold shadow-2xs cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>{t.speakBtn}</span>
               </button>
             )}
           </div>

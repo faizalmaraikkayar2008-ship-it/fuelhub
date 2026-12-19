@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Droplets, Flame, Fuel, Zap } from 'lucide-react';
+import { AlertTriangle, Droplets, Flame, Fuel, Mic, Zap } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { FuelType, PumpReading } from '../../types/fuelHub';
 import {
@@ -49,7 +49,9 @@ const FUEL_META: Record<
   },
 };
 
-export const HomeTab: React.FC = () => {
+export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const {
     state,
     summary,
@@ -324,32 +326,46 @@ export const HomeTab: React.FC = () => {
         </div>
       </section>
 
-      {/* Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-        {(
-          [
-            { id: 'all', label: t.allPumps },
-            { id: 'petrol', label: `${t.petrol} (${state.pumpCounts.petrol})` },
-            { id: 'diesel', label: `${t.diesel} (${state.pumpCounts.diesel})` },
-            { id: 'powerPetrol', label: `${t.powerPetrol} (${state.pumpCounts.powerPetrol})` },
-          ] as { id: FuelFilter; label: string }[]
-        ).map((item) => {
-          const active = filter === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFilter(item.id)}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
-                active
-                  ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
-                  : 'bg-white text-[#2A0E0E] border border-[#E6E0D6] hover:border-[#560B0B]/40'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+      {/* Filter Pills + Optional Voice Speak Pill */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar min-w-0">
+          {(
+            [
+              { id: 'all', label: t.allPumps },
+              { id: 'petrol', label: `${t.petrol} (${state.pumpCounts.petrol})` },
+              { id: 'diesel', label: `${t.diesel} (${state.pumpCounts.diesel})` },
+              { id: 'powerPetrol', label: `${t.powerPetrol} (${state.pumpCounts.powerPetrol})` },
+            ] as { id: FuelFilter; label: string }[]
+          ).map((item) => {
+            const active = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
+                    : 'bg-white text-[#2A0E0E] border border-[#E6E0D6] hover:border-[#560B0B]/40'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {onOpenVoiceEntry && (
+          <button
+            type="button"
+            onClick={onOpenVoiceEntry}
+            aria-label={t.speakBtn}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold shadow-2xs cursor-pointer shrink-0"
+          >
+            <Mic className="w-3.5 h-3.5" />
+            <span>{t.speakBtn}</span>
+          </button>
+        )}
       </div>
 
       {/* Pump Sections: PETROL, DIESEL, POWER PETROL */}

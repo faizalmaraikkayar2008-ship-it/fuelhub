@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Mic, Pencil, Trash2 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { OutstandingEntry } from '../../types/fuelHub';
 import { formatCurrency2, toNum } from '../../utils/calculations';
 import { getStrings } from '../../utils/i18n';
 
-export const OutstandingTab: React.FC = () => {
+export const OutstandingTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const {
     state,
     summary,
@@ -51,22 +53,35 @@ export const OutstandingTab: React.FC = () => {
 
       {/* Top Card: ADD OUTSTANDING */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             {editingId ? t.editOutstanding : t.addOutstanding}
           </h2>
-          {editingId && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingId(null);
-                setOutstandingAmount('');
-              }}
-              className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
-            >
-              {t.cancelEdit}
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setOutstandingAmount('');
+                }}
+                className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
+              >
+                {t.cancelEdit}
+              </button>
+            )}
+            {onOpenVoiceEntry && (
+              <button
+                type="button"
+                onClick={onOpenVoiceEntry}
+                aria-label={t.speakBtn}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold shadow-2xs cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>{t.speakBtn}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleSave} className="space-y-3">

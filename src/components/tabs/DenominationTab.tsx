@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Banknote, CheckCircle2, Pencil, RotateCcw } from 'lucide-react';
+import { Banknote, CheckCircle2, Mic, Pencil, RotateCcw } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
 import type { Denominations } from '../../types/fuelHub';
 import {
@@ -35,7 +35,9 @@ const EMPTY_DRAFT: Denominations = {
   coins: '',
 };
 
-export const DenominationTab: React.FC = () => {
+export const DenominationTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
+  onOpenVoiceEntry,
+}) => {
   const { state, summary, saveDenominations, deleteDenominations } = useFuelHub();
   const t = getStrings(state.language);
 
@@ -99,6 +101,23 @@ export const DenominationTab: React.FC = () => {
         onSubmit={handleSave}
         className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden"
       >
+        <div className="px-4 py-2.5 border-b border-[#E6E0D6] flex items-center justify-between gap-2">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+            {t.navDenomination}
+          </span>
+          {onOpenVoiceEntry && (
+            <button
+              type="button"
+              onClick={onOpenVoiceEntry}
+              aria-label={t.speakBtn}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold shadow-2xs cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>{t.speakBtn}</span>
+            </button>
+          )}
+        </div>
+
         <div className="grid grid-cols-[84px_1fr_112px] sm:grid-cols-[100px_1fr_132px] items-center gap-2 px-4 py-2.5 bg-[#F4F1EC] border-b border-[#E6E0D6] text-[10px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
           <span>{t.note}</span>
           <span className="text-center">{t.count}</span>

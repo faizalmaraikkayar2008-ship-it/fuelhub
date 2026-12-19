@@ -96,7 +96,7 @@ export interface AppStrings {
   fuelType: string;
   pump: string;
   pricePerLitre: string;
-  autoFilledOverride: string;
+  syncedFromFuelPrice: string;
   addEntry: string;
   updateEntry: string;
   noTransactionsAccount: string;
@@ -253,6 +253,7 @@ export interface AppStrings {
   calculatorDesc: string;
   voiceEntry: string;
   voiceEntryDesc: string;
+  speakBtn: string;
   deletedToastPrefix: string;
   undo: string;
 }
@@ -347,7 +348,7 @@ const EN_STRINGS: AppStrings = {
   fuelType: 'FUEL TYPE',
   pump: 'PUMP',
   pricePerLitre: 'PRICE / LITRE',
-  autoFilledOverride: 'Auto-filled, override allowed',
+  syncedFromFuelPrice: 'Synced from Fuel Price settings',
   addEntry: 'ADD ENTRY',
   updateEntry: 'UPDATE ENTRY',
   noTransactionsAccount: 'No transactions for this account in the current shift.',
@@ -495,6 +496,7 @@ const EN_STRINGS: AppStrings = {
   calculatorDesc: 'Quick math (+, −, ×, ÷, %)',
   voiceEntry: 'Voice Entry',
   voiceEntryDesc: 'Speak in Tamil or English',
+  speakBtn: 'Speak',
   deletedToastPrefix: 'Deleted',
   undo: 'UNDO',
 };
@@ -589,7 +591,7 @@ const TA_STRINGS: AppStrings = {
   fuelType: 'எரிபொருள் வகை',
   pump: 'பம்ப்',
   pricePerLitre: 'விலை / லிட்டர்',
-  autoFilledOverride: 'தானாக நிரப்பப்பட்டது, மாற்றலாம்',
+  syncedFromFuelPrice: 'எரிபொருள் விலை அமைப்பிலிருந்து பெறப்பட்டது',
   addEntry: 'பதிவு சேர்',
   updateEntry: 'பதிவை புதுப்பி',
   noTransactionsAccount: 'இந்த ஷிப்டில் இக்கணக்கிற்கு பதிவுகள் இல்லை.',
@@ -737,6 +739,7 @@ const TA_STRINGS: AppStrings = {
   calculatorDesc: 'உடனடி கணித கணக்கீடு',
   voiceEntry: 'குரல் பதிவு (Voice)',
   voiceEntryDesc: 'தமிழ் அல்லது ஆங்கிலத்தில் பேசுங்கள்',
+  speakBtn: 'பேசு',
   deletedToastPrefix: 'நீக்கப்பட்டது',
   undo: 'மீட்டெடு',
 };

@@ -46,19 +46,9 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     other: FUEL_TYPE_LABELS.other,
   };
 
-  const resolveFuelRate = (targetFuel: FuelType | 'other', targetPump: string): string => {
+  const resolveFuelPrice = (targetFuel: FuelType | 'other'): string => {
     if (targetFuel === 'other') return '';
-    const saved = state.fuelPrices[targetFuel]?.trim();
-    if (saved && toNum(saved) > 0) return saved;
-
-    const matching = state.pumps.filter((p) => p.fuelType === targetFuel);
-    const chosenNum = parseInt(targetPump.replace(/\D/g, ''), 10);
-    const chosenPump = matching.find((p) => p.pumpNumber === chosenNum);
-    const fallback =
-      chosenPump?.pricePerLitre?.trim() ||
-      matching.find((p) => toNum(p.pricePerLitre) > 0)?.pricePerLitre?.trim() ||
-      '';
-    return fallback;
+    return state.fuelPrices[targetFuel]?.trim() || '';
   };
 
   const getDefaultPumpLabel = (targetFuel: FuelType | 'other'): string => {
@@ -75,12 +65,11 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [fuelType, setFuelType] = useState<FuelType | 'other'>('petrol');
   const [pumpLabel, setPumpLabel] = useState(() => getDefaultPumpLabel('petrol'));
   const [litres, setLitres] = useState('');
-  const [pricePerLitre, setPricePerLitre] = useState(() =>
-    resolveFuelRate('petrol', getDefaultPumpLabel('petrol'))
-  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingFallbackAmount, setEditingFallbackAmount] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const pricePerLitre = resolveFuelPrice(fuelType);
 
   // Manage Accounts modal state
   const [isManageOpen, setIsManageOpen] = useState(false);
@@ -88,16 +77,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteLorry, setConfirmDeleteLorry] =
     useState<LorryAccountTemplate | null>(null);
-
-  useEffect(() => {
-    if (!editingId) {
-      const rate = resolveFuelRate(fuelType, pumpLabel);
-      if (rate) {
-        setPricePerLitre(rate);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.fuelPrices, state.pumps]);
 
   // Ensure selectedLorryId stays valid if lorries are added/removed
   useEffect(() => {
@@ -226,20 +205,14 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setFuelType(nextFuel);
     const nextPump = getDefaultPumpLabel(nextFuel);
     setPumpLabel(nextPump);
-    setPricePerLitre(resolveFuelRate(nextFuel, nextPump));
   };
 
   const handlePumpChange = (nextPump: string) => {
     setPumpLabel(nextPump);
-    const nextRate = resolveFuelRate(fuelType, nextPump);
-    if (nextRate) {
-      setPricePerLitre(nextRate);
-    }
   };
 
   const resetForm = () => {
     setLitres('');
-    setPricePerLitre(resolveFuelRate(fuelType, pumpLabel));
     setEditingId(null);
     setEditingFallbackAmount(0);
     setErrorMsg('');
@@ -265,7 +238,11 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     }
 
     if (calculatedAmount <= 0) {
-      setErrorMsg('Enter Litres and Price / Litre to calculate Amount.');
+      setErrorMsg(
+        numericPrice <= 0
+          ? 'Please set Fuel Price in Fuel Price settings first.'
+          : 'Enter Litres to calculate Amount.'
+      );
       return;
     }
 
@@ -293,12 +270,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setFuelType(entry.fuelType);
     setPumpLabel(entry.pumpLabel);
     setLitres(entry.litres);
-    const l = toNum(entry.litres);
-    if (l > 0) {
-      setPricePerLitre(String(round2(entry.amount / l)));
-    } else {
-      setPricePerLitre(resolveFuelRate(entry.fuelType, entry.pumpLabel));
-    }
     setEditingFallbackAmount(entry.amount);
     setErrorMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -318,18 +289,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {onOpenVoiceEntry && (
-            <button
-              type="button"
-              onClick={onOpenVoiceEntry}
-              aria-label={t.voiceEntry}
-              title={t.voiceEntry}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#560B0B] hover:bg-[#3B0606] text-xs font-extrabold text-[#EAD2AC] shadow-2xs cursor-pointer"
-            >
-              <Mic className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t.voiceEntry}</span>
-            </button>
-          )}
           {state.savedLorries.length > 0 && (
             <button
               type="button"
@@ -353,15 +312,28 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
             {editingId ? t.editAccountEntry : t.quickAccountEntry}
           </h2>
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
-            >
-              {t.cancelEdit}
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs font-bold text-[#7A6B6B] hover:text-[#2A0E0E] px-2.5 py-1 rounded-lg bg-[#F4F1EC] cursor-pointer"
+              >
+                {t.cancelEdit}
+              </button>
+            )}
+            {onOpenVoiceEntry && (
+              <button
+                type="button"
+                onClick={onOpenVoiceEntry}
+                aria-label={t.speakBtn}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-xs font-extrabold shadow-2xs cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>{t.speakBtn}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* 2-Column Grid of Rounded Pill Buttons for Saved Accounts */}
@@ -472,7 +444,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             </select>
           </div>
 
-          {/* 5. PRICE / LITRE */}
+          {/* 5. PRICE / LITRE (Strictly Read-Only from Fuel Price Settings) */}
           <div>
             <label
               htmlFor="account-price"
@@ -484,15 +456,15 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
               id="account-price"
               type="number"
               inputMode="decimal"
-              step="any"
-              min="0"
+              readOnly
+              aria-readonly="true"
+              tabIndex={-1}
               placeholder="0.00"
               value={pricePerLitre}
-              onChange={(e) => setPricePerLitre(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-base font-extrabold tabular-nums text-[#560B0B] cursor-not-allowed select-none focus:outline-none"
             />
             <span className="block text-[11px] font-medium text-[#7A6B6B] mt-1">
-              {t.autoFilledOverride}
+              {t.syncedFromFuelPrice}
             </span>
           </div>
 

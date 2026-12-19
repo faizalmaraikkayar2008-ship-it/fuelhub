@@ -65,21 +65,33 @@ const FuelHubShell: React.FC = () => {
         onOpenFuelPrice={() => setActiveTab('fuelPrice')}
         onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
         onOpenSettings={() => setActiveTab('settings')}
-        onOpenVoiceEntry={() =>
+        onOpenVoiceEntry={() => {
+          const ctxMap: Partial<Record<ActiveTab, VoicePreferredContext>> = {
+            home: 'home',
+            accounts: 'accounts',
+            oil: 'oil',
+            water: 'water',
+            dutyPayment: 'dutyPayment',
+            paytm: 'paytm',
+            outstanding: 'outstanding',
+            expenses: 'expenses',
+            denomination: 'denomination',
+          };
           setVoiceModal({
             isOpen: true,
-            context:
-              activeTab === 'accounts'
-                ? 'accounts'
-                : activeTab === 'expenses'
-                ? 'expenses'
-                : 'auto',
-          })
-        }
+            context: ctxMap[activeTab] || 'auto',
+          });
+        }}
       />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
-        {activeTab === 'home' && <HomeTab />}
+        {activeTab === 'home' && (
+          <HomeTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'home' })
+            }
+          />
+        )}
         {activeTab === 'fuelPrice' && <FuelPriceTab />}
         {activeTab === 'accounts' && (
           <AccountsTab
@@ -88,11 +100,41 @@ const FuelHubShell: React.FC = () => {
             }
           />
         )}
-        {activeTab === 'oil' && <OilTab />}
-        {activeTab === 'water' && <WaterTab />}
-        {activeTab === 'dutyPayment' && <DutyPaymentTab />}
-        {activeTab === 'paytm' && <PaytmTab />}
-        {activeTab === 'outstanding' && <OutstandingTab />}
+        {activeTab === 'oil' && (
+          <OilTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'oil' })
+            }
+          />
+        )}
+        {activeTab === 'water' && (
+          <WaterTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'water' })
+            }
+          />
+        )}
+        {activeTab === 'dutyPayment' && (
+          <DutyPaymentTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'dutyPayment' })
+            }
+          />
+        )}
+        {activeTab === 'paytm' && (
+          <PaytmTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'paytm' })
+            }
+          />
+        )}
+        {activeTab === 'outstanding' && (
+          <OutstandingTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'outstanding' })
+            }
+          />
+        )}
         {activeTab === 'expenses' && (
           <ExpensesTab
             onOpenVoiceEntry={() =>
@@ -100,7 +142,13 @@ const FuelHubShell: React.FC = () => {
             }
           />
         )}
-        {activeTab === 'denomination' && <DenominationTab />}
+        {activeTab === 'denomination' && (
+          <DenominationTab
+            onOpenVoiceEntry={() =>
+              setVoiceModal({ isOpen: true, context: 'denomination' })
+            }
+          />
+        )}
         {activeTab === 'settings' && <SettingsTab />}
         {activeTab === 'settle' && (
           <SettleTab
