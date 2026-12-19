@@ -9,6 +9,7 @@ import type {
   PaytmCalculation,
   PumpCounts,
   PumpReading,
+  ThemeMode,
 } from '../types/fuelHub';
 import { calculateShiftSummary, reconcilePumpsWithCounts } from './calculations';
 
@@ -17,6 +18,7 @@ export const DEVICE_ID_KEY = 'fuel_hub_device_id_v1';
 export const STORAGE_KEY_PREFIX = 'fuel_hub_state_device_';
 export const PERMANENT_FUEL_PRICES_KEY = 'fuel_hub_permanent_fuel_prices_v1';
 export const SHIFT_ACTIVE_STORAGE_KEY = 'fuelhub_shift_active';
+export const THEME_MODE_STORAGE_KEY = 'fuelhub_theme_mode_v1';
 
 function getSafeStorage(): Storage | null {
   try {
@@ -163,6 +165,30 @@ export function saveShiftActiveFlag(isActive: boolean): void {
   if (!storage) return;
   try {
     storage.setItem(SHIFT_ACTIVE_STORAGE_KEY, isActive ? 'true' : 'false');
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
+export function loadThemeMode(): ThemeMode {
+  const storage = getSafeStorage();
+  if (!storage) return 'light';
+  try {
+    const raw = storage.getItem(THEME_MODE_STORAGE_KEY);
+    if (raw === 'dark' || raw === 'light' || raw === 'system') {
+      return raw;
+    }
+    return 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function saveThemeMode(mode: ThemeMode): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(THEME_MODE_STORAGE_KEY, mode);
   } catch {
     // Ignore storage quota errors silently
   }

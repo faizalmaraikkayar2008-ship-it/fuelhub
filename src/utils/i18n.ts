@@ -243,6 +243,14 @@ export interface AppStrings {
   settingsSubtitle: string;
   languageTitle: string;
   languageDesc: string;
+  themeTitle: string;
+  themeDesc: string;
+  themeLight: string;
+  themeDark: string;
+  themeSystem: string;
+  appStatusLabel: string;
+  statusOnlineReady: string;
+  statusOfflineReady: string;
   qrShareTitle: string;
   qrShareCaption: string;
   shareLink: string;
@@ -484,9 +492,17 @@ const EN_STRINGS: AppStrings = {
     'Saves the full shift report to Shift History and completely resets all active shift data (including Opening & Closing Meters) so the next shift starts clean from scratch.',
   saveAndComplete: 'Save & Complete',
 
-  settingsSubtitle: 'Language & QR app sharing',
+  settingsSubtitle: 'Language, theme, offline status & QR sharing',
   languageTitle: 'LANGUAGE',
   languageDesc: 'Choose app language (saved on this device)',
+  themeTitle: 'APP THEME',
+  themeDesc: 'Choose Light, Dark, or follow your device System setting',
+  themeLight: 'Light Mode',
+  themeDark: 'Dark Mode',
+  themeSystem: 'System Default',
+  appStatusLabel: 'APP STATUS',
+  statusOnlineReady: 'Online • Offline Ready',
+  statusOfflineReady: 'Offline Mode • Ready',
   qrShareTitle: 'Share Fuel Hub App (QR Code)',
   qrShareCaption: 'Scan with any phone camera to open & install Fuel Hub instantly',
   shareLink: 'Share Link',
@@ -727,9 +743,17 @@ const TA_STRINGS: AppStrings = {
     'முழு அறிக்கையும் ஷிப்ட் வரலாற்றில் சேமிக்கப்பட்டு, ஆரம்ப & இறுதி மீட்டர்கள் உட்பட அனைத்து பதிவுகளும் அடுத்த ஷிப்டுக்காக புதிதாக மீட்டமைக்கப்படும்.',
   saveAndComplete: 'சேமித்து முடி',
 
-  settingsSubtitle: 'மொழி & QR செயலி பகிர்வு',
+  settingsSubtitle: 'மொழி, தீம், ஆஃப்லைன் நிலை & QR பகிர்வு',
   languageTitle: 'மொழி (LANGUAGE)',
   languageDesc: 'செயலி மொழியைத் தேர்ந்தெடுக்கவும் (சாதனத்தில் சேமிக்கப்படும்)',
+  themeTitle: 'செயலி தீம் (APP THEME)',
+  themeDesc: 'லைட், டார்க் அல்லது சிஸ்டம் தீமைத் தேர்ந்தெடுக்கவும்',
+  themeLight: 'லைட் (Light)',
+  themeDark: 'டார்க் (Dark)',
+  themeSystem: 'சிஸ்டம் (System)',
+  appStatusLabel: 'செயலி நிலை',
+  statusOnlineReady: 'ஆன்லைன் • ஆஃப்லைன் தயார்',
+  statusOfflineReady: 'ஆஃப்லைன் • தயாராக உள்ளது',
   qrShareTitle: 'Fuel Hub செயலியைப் பகிர் (QR Code)',
   qrShareCaption: 'உடனடியாகத் திறந்து நிறுவ எந்த போன் கேமராவாலும் ஸ்கேன் செய்யவும்',
   shareLink: 'லிங்க் பகிர்',

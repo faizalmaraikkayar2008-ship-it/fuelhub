@@ -2,6 +2,8 @@ export type FuelType = 'petrol' | 'diesel' | 'powerPetrol';
 
 export type AppLanguage = 'en' | 'ta';
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
 export type ActiveTab =
   | 'home'
   | 'fuelPrice'

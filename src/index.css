@@ -77,6 +77,88 @@
   scrollbar-width: none;
 }
 
+@media screen {
+  html[data-theme="dark"],
+  html[data-theme="dark"] body,
+  html[data-theme="dark"] #root {
+    background-color: #121214 !important;
+    color: #F4F4F5;
+  }
+
+  /* Page background shell */
+  html[data-theme="dark"] .bg-\[\#F9F7F4\],
+  html[data-theme="dark"] .bg-\[\#F9F7F4\]\/60 {
+    background-color: #121214 !important;
+  }
+
+  /* Inner cards & modals */
+  html[data-theme="dark"] .bg-white:not(.qr-keep-white),
+  html[data-theme="dark"] .bg-\[\#FFFFFF\] {
+    background-color: #1E1E22 !important;
+  }
+
+  /* Secondary rows, summary sub-boxes, inputs */
+  html[data-theme="dark"] .bg-\[\#F4F1EC\],
+  html[data-theme="dark"] .bg-\[\#FAF8F5\],
+  html[data-theme="dark"] .bg-\[\#F3F0EA\] {
+    background-color: #27272A !important;
+  }
+
+  html[data-theme="dark"] .bg-\[\#F4F1EC\] input,
+  html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea {
+    background-color: #27272A !important;
+    color: #FFFFFF !important;
+    border-color: #3F3F46 !important;
+  }
+
+  /* Subtle dark borders */
+  html[data-theme="dark"] [class*="border-[#E6E0D6]"] {
+    border-color: #323238 !important;
+  }
+
+  /* Primary dark text -> Crisp white (excluding Header silver bar & Cream badges) */
+  html[data-theme="dark"] :not(header):not(header *):not([class*="bg-[#EAD2AC]"]) > .text-\[\#2A0E0E\],
+  html[data-theme="dark"] .text-\[\#2A0E0E\]:not([class*="bg-[#EAD2AC]"]),
+  html[data-theme="dark"] .text-\[\#4B3636\],
+  html[data-theme="dark"] .text-\[\#6B5A5A\],
+  html[data-theme="dark"] .text-\[\#0F172A\],
+  html[data-theme="dark"] .text-slate-800 {
+    color: #F4F4F5 !important;
+  }
+
+  /* Muted label text -> Cool silver */
+  html[data-theme="dark"] .text-\[\#7A6B6B\],
+  html[data-theme="dark"] .text-\[\#6B5B5B\] {
+    color: #A1A1AA !important;
+  }
+
+  /* Maroon text sitting on dark card surfaces -> Warm Champagne Cream for high contrast */
+  html[data-theme="dark"] .bg-white:not(.qr-keep-white) .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
+  html[data-theme="dark"] .bg-\[\#F4F1EC\] .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
+  html[data-theme="dark"] .bg-\[\#F9F7F4\] .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
+  html[data-theme="dark"] main > div > .text-\[\#560B0B\] {
+    color: #EAD2AC !important;
+  }
+
+  /* Keep explicit Warm Cream buttons/pills readable with Maroon ink */
+  html[data-theme="dark"] [class*="bg-[#EAD2AC]"],
+  html[data-theme="dark"] [class*="bg-[#EAD2AC]"] .text-\[\#560B0B\] {
+    color: #560B0B !important;
+  }
+
+  /* Bottom Navigation dark bar */
+  html[data-theme="dark"] nav[aria-label="Primary Navigation"] {
+    background-color: #18181B !important;
+    border-top-color: #2E2E35 !important;
+  }
+
+  html[data-theme="dark"] nav[aria-label="Primary Navigation"] .text-\[\#560B0B\] {
+    color: #EAD2AC !important;
+  }
+}
+
 @media print {
   @page {
     size: A4 portrait;

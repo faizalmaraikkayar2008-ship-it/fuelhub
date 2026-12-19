@@ -1,25 +1,46 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   ChevronRight,
   Globe,
   Info,
+  Monitor,
+  Moon,
+  Palette,
   QrCode,
   Share2,
+  Sun,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useFuelHub } from '../../context/FuelHubContext';
-import type { AppLanguage } from '../../types/fuelHub';
+import type { AppLanguage, ThemeMode } from '../../types/fuelHub';
 import { getStrings } from '../../utils/i18n';
 import { generateQrMatrix } from '../../utils/qrCode';
 
 const APP_SHARE_URL = 'https://fuelhub-one.vercel.app';
 
 export const SettingsTab: React.FC = () => {
-  const { state, setLanguage } = useFuelHub();
+  const { state, setLanguage, themeMode, setThemeMode } = useFuelHub();
   const t = getStrings(state.language);
   const [linkCopied, setLinkCopied] = useState(false);
   const [showAboutView, setShowAboutView] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const qrMatrix = useMemo(() => generateQrMatrix(APP_SHARE_URL), []);
   const qrSize = qrMatrix.length;
@@ -64,6 +85,16 @@ export const SettingsTab: React.FC = () => {
   const languageOptions: { id: AppLanguage; label: string; native: string }[] = [
     { id: 'en', label: 'English', native: 'EN' },
     { id: 'ta', label: 'தமிழ் (Tamil)', native: 'த' },
+  ];
+
+  const themeOptions: {
+    id: ThemeMode;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }[] = [
+    { id: 'light', label: t.themeLight, icon: Sun },
+    { id: 'dark', label: t.themeDark, icon: Moon },
+    { id: 'system', label: t.themeSystem, icon: Monitor },
   ];
 
   if (showAboutView) {
@@ -147,14 +178,32 @@ export const SettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Page Title */}
-      <div className="px-0.5">
-        <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
-          {t.settings}
-        </h1>
-        <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
-          {t.settingsSubtitle}
-        </p>
+      {/* Page Title + Subtle Online / Offline Ready Status Pill */}
+      <div className="px-0.5 flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-black text-[#2A0E0E] tracking-tight">
+            {t.settings}
+          </h1>
+          <p className="text-xs font-medium text-[#7A6B6B] mt-0.5">
+            {t.settingsSubtitle}
+          </p>
+        </div>
+
+        <div
+          aria-label={t.appStatusLabel}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-extrabold shrink-0 ${
+            isOnline
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-[#EAD2AC]/45 border-[#560B0B]/25 text-[#560B0B]'
+          }`}
+        >
+          {isOnline ? (
+            <Wifi className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+          )}
+          <span>{isOnline ? t.statusOnlineReady : t.statusOfflineReady}</span>
+        </div>
       </div>
 
       {/* 1. One-Tap Language Switcher (English / தமிழ்) */}
@@ -210,6 +259,51 @@ export const SettingsTab: React.FC = () => {
         </div>
       </section>
 
+      {/* 2. App Theme Selector (Light Mode / Dark Mode / System Default) */}
+      <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
+            <Palette className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
+              {t.themeTitle}
+            </h2>
+            <p className="text-xs text-[#7A6B6B] font-medium">
+              {t.themeDesc}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {themeOptions.map((opt) => {
+            const Icon = opt.icon;
+            const active = themeMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setThemeMode(opt.id)}
+                className={`px-2.5 py-3 rounded-[14px] border flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#560B0B] border-[#3B0606] text-[#EAD2AC] shadow-sm'
+                    : 'bg-[#F4F1EC] border-[#E6E0D6] text-[#2A0E0E] hover:border-[#560B0B]/45'
+                }`}
+              >
+                <Icon
+                  className={`w-4.5 h-4.5 shrink-0 ${
+                    active ? 'text-[#EAD2AC]' : 'text-[#560B0B]'
+                  }`}
+                />
+                <span className="text-[11px] sm:text-xs font-extrabold leading-tight">
+                  {opt.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 2. In-App QR Code Share Card */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] p-4 sm:p-5 shadow-[0_2px_10px_rgba(86,11,11,0.04)] space-y-4">
         <div className="flex items-center gap-2.5">
@@ -222,7 +316,7 @@ export const SettingsTab: React.FC = () => {
         </div>
 
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="bg-white p-4 rounded-[16px] border-2 border-[#EAD2AC] shadow-sm inline-block">
+          <div className="qr-keep-white bg-white p-4 rounded-[16px] border-2 border-[#EAD2AC] shadow-sm inline-block">
             <svg
               width={200}
               height={200}

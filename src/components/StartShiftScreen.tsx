@@ -492,13 +492,13 @@ export const StartShiftScreen: React.FC = () => {
           </span>
         </button>
 
-        {/* Subtle SEO Landing Description */}
-        <footer className="mt-8 max-w-sm text-center px-2">
-          <h1 className="text-[11px] font-bold tracking-wide text-[#EAD2AC]/80">
+        {/* Clean Footer Below Start Shift Button */}
+        <footer className="mt-8 max-w-sm text-center px-2 space-y-1">
+          <h1 className="text-[11px] font-bold tracking-wide text-[#EAD2AC]/85">
             Fuel Calculator &amp; Petrol Pump Shift Management App
           </h1>
-          <p className="mt-1 text-[10px] leading-relaxed text-[#A3A8A2]/80">
-            Free petrol &amp; diesel meter reading, lorry credit accounts, oil sales, Paytm, expenses &amp; cash denomination calculator in English &amp; தமிழ்.
+          <p className="text-[11px] font-semibold tracking-wide text-[#A3A8A2]/90">
+            Developed by Mohammed Faizal M
           </p>
         </footer>
       </div>

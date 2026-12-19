@@ -15,6 +15,7 @@ import type {
   PumpCounts,
   PumpReading,
   ShiftSummarySnapshot,
+  ThemeMode,
 } from '../types/fuelHub';
 import {
   calculateShiftSummary,
@@ -28,9 +29,11 @@ import {
   completeShiftInState,
   generateId,
   loadAppState,
+  loadThemeMode,
   saveAppState,
   savePermanentFuelPrices,
   saveShiftActiveFlag,
+  saveThemeMode,
 } from '../utils/storage';
 
 const UNDO_WINDOW_MS = 5000;
@@ -51,6 +54,9 @@ export interface ActiveUndoNotice {
 interface FuelHubContextValue {
   state: AppState;
   summary: ShiftSummarySnapshot;
+  themeMode: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
+  setThemeMode: (mode: ThemeMode) => void;
   setLanguage: (language: AppLanguage) => void;
   startShift: () => void;
   updatePumpReading: (
@@ -179,10 +185,43 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
     saveAppState(state);
   }, [state]);
 
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => loadThemeMode());
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemPrefersDark(e.matches);
+    };
+    setSystemPrefersDark(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
+
+  const resolvedTheme: 'light' | 'dark' =
+    themeMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themeMode;
+
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.removeAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', resolvedTheme);
     }
+  }, [resolvedTheme]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    saveThemeMode(mode);
+    setThemeModeState(mode);
   }, []);
 
   const setLanguage = useCallback((language: AppLanguage) => {
@@ -930,6 +969,9 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const value: FuelHubContextValue = {
     state,
     summary,
+    themeMode,
+    resolvedTheme,
+    setThemeMode,
     setLanguage,
     startShift,
     updatePumpReading,
