@@ -115,7 +115,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
       ? editingFallbackAmount
       : 0;
 
-  // Build dedicated account cards: one per saved lorry + any extra custom entries
+  // Build dedicated account cards: active accounts first (by earliest shift entry timestamp ascending),
+  // followed by accounts with zero shift entries in their default saved order.
   const accountCards = useMemo(() => {
     const entriesByLorry = new Map<string, AccountEntry[]>();
     for (const entry of state.accountEntries) {
@@ -130,9 +131,24 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
       entries: AccountEntry[];
       totalLitres: number;
       totalAmount: number;
+      firstEntryMs: number;
+      defaultOrder: number;
     }[] = [];
 
     const seenIds = new Set<string>();
+    let orderIdx = 0;
+
+    const toEarliestMs = (entries: AccountEntry[]): number => {
+      if (entries.length === 0) return Number.POSITIVE_INFINITY;
+      let minMs = Number.POSITIVE_INFINITY;
+      for (const e of entries) {
+        const ms = Date.parse(e.createdAt);
+        if (Number.isFinite(ms) && ms < minMs) {
+          minMs = ms;
+        }
+      }
+      return minMs;
+    };
 
     for (const lorry of state.savedLorries) {
       seenIds.add(lorry.id);
@@ -147,6 +163,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         entries,
         totalLitres,
         totalAmount,
+        firstEntryMs: toEarliestMs(entries),
+        defaultOrder: orderIdx++,
       });
     }
 
@@ -163,8 +181,20 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         entries,
         totalLitres,
         totalAmount,
+        firstEntryMs: toEarliestMs(entries),
+        defaultOrder: orderIdx++,
       });
     }
+
+    cards.sort((a, b) => {
+      const aActive = a.entries.length > 0;
+      const bActive = b.entries.length > 0;
+      if (aActive !== bActive) return aActive ? -1 : 1;
+      if (aActive && bActive && a.firstEntryMs !== b.firstEntryMs) {
+        return a.firstEntryMs - b.firstEntryMs;
+      }
+      return a.defaultOrder - b.defaultOrder;
+    });
 
     return cards;
   }, [state.savedLorries, state.accountEntries]);
