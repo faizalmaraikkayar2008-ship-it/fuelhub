@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -42,7 +42,13 @@ export const SettleTab: React.FC<{
   suppressPrint?: boolean;
   onOpenHistory: () => void;
   onNavigateTab: (tab: ActiveTab) => void;
-}> = ({ suppressPrint = false, onOpenHistory, onNavigateTab }) => {
+  voiceActionTrigger?: { kind: 'edit' | 'completeShift'; seq: number } | null;
+}> = ({
+  suppressPrint = false,
+  onOpenHistory,
+  onNavigateTab,
+  voiceActionTrigger = null,
+}) => {
   const { state, summary, completeShift } = useFuelHub();
   const t = getStrings(state.language);
 
@@ -63,6 +69,17 @@ export const SettleTab: React.FC<{
   const [showQuickEdit, setShowQuickEdit] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [photoStatus, setPhotoStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+
+  useEffect(() => {
+    if (!voiceActionTrigger) return;
+    if (voiceActionTrigger.kind === 'edit') {
+      setShowConfirmComplete(false);
+      setShowQuickEdit(true);
+    } else if (voiceActionTrigger.kind === 'completeShift') {
+      setShowQuickEdit(false);
+      setShowConfirmComplete(true);
+    }
+  }, [voiceActionTrigger]);
 
   const isExact = Math.abs(summary.difference) < 0.01;
   const isExcess = summary.difference > 0.01;

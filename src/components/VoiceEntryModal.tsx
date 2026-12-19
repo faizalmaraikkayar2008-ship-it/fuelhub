@@ -23,6 +23,8 @@ import {
   detectVoiceSubmitTrigger,
   parseVoiceCommand,
   type ParsedVoiceCommand,
+  type VoiceActionType,
+  type VoiceNavTarget,
   type VoicePreferredContext,
 } from '../utils/voiceParser';
 
@@ -32,6 +34,8 @@ interface VoiceEntryModalProps {
   onClose: () => void;
   onSavedNavigate?: (tab: ActiveTab) => void;
   onSavedToast?: (message: string) => void;
+  onVoiceAction?: (action: VoiceActionType) => void;
+  onVoiceNavigate?: (target: VoiceNavTarget) => void;
 }
 
 export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
@@ -40,6 +44,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   onClose,
   onSavedNavigate,
   onSavedToast,
+  onVoiceAction,
+  onVoiceNavigate,
 }) => {
   const {
     state,
@@ -122,6 +128,26 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
   const executeSaveEntry = useCallback(
     (entry: ParsedVoiceCommand): boolean => {
+      if (entry.kind === 'action') {
+        stopListening();
+        setTranscript('');
+        committedTranscriptRef.current = '';
+        sessionTranscriptRef.current = '';
+        onClose();
+        onVoiceAction?.(entry.action);
+        return true;
+      }
+
+      if (entry.kind === 'navigate') {
+        stopListening();
+        setTranscript('');
+        committedTranscriptRef.current = '';
+        sessionTranscriptRef.current = '';
+        onClose();
+        onVoiceNavigate?.(entry.target);
+        return true;
+      }
+
       const currState = latestStateRef.current;
       const result = executeParsedVoiceCommand(entry, currState, t, {
         updatePumpReading,
@@ -167,6 +193,8 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
       onClose,
       onSavedNavigate,
       onSavedToast,
+      onVoiceAction,
+      onVoiceNavigate,
       saveDenominations,
       stopListening,
       t,
@@ -193,8 +221,12 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let sessionText = '';
+      let hasFinalSegment = false;
       for (let i = 0; i < event.results.length; i++) {
         sessionText += event.results[i][0].transcript + ' ';
+        if (i >= event.resultIndex && event.results[i].isFinal) {
+          hasFinalSegment = true;
+        }
       }
       sessionTranscriptRef.current = sessionText.trim();
 
@@ -208,12 +240,25 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
 
       setTranscript(combined);
 
-      if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
-        const candidate = parseVoiceCommand(
-          combined,
-          latestStateRef.current,
-          latestContextRef.current
-        );
+      if (autoSubmittedRef.current) return;
+
+      const candidate = parseVoiceCommand(
+        combined,
+        latestStateRef.current,
+        latestContextRef.current
+      );
+      const hasTrigger = detectVoiceSubmitTrigger(combined);
+
+      if (
+        (candidate?.kind === 'action' || candidate?.kind === 'navigate') &&
+        (hasFinalSegment || hasTrigger)
+      ) {
+        autoSubmittedRef.current = true;
+        executeSaveEntry(candidate);
+        return;
+      }
+
+      if (hasTrigger) {
         if (candidate?.kind === 'unrecognized') {
           autoSubmittedRef.current = true;
           stopListening();
@@ -332,6 +377,10 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
         return t.navExpenses;
       case 'denomination':
         return t.navDenomination;
+      case 'action':
+        return 'Shift Action';
+      case 'navigate':
+        return 'Navigation';
       case 'unrecognized':
         return 'பெயர் பொருந்தவில்லை / Alert';
     }
@@ -1049,6 +1098,18 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
                         <span>{draft.updates[k]}</span>
                       </div>
                     ))}
+                </div>
+              )}
+
+              {draft.kind === 'action' && (
+                <div className="p-3 rounded-xl bg-white border border-[#E6E0D6] text-xs font-extrabold text-[#560B0B]">
+                  {draft.label}
+                </div>
+              )}
+
+              {draft.kind === 'navigate' && (
+                <div className="p-3 rounded-xl bg-white border border-[#E6E0D6] text-xs font-extrabold text-[#560B0B]">
+                  {draft.target.label}
                 </div>
               )}
 

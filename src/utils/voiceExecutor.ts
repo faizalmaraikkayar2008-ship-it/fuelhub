@@ -76,6 +76,9 @@ export function isCommandReadyForAutoSave(cmd: ParsedVoiceCommand): boolean {
     case 'expense':
     case 'outstanding':
       return cmd.amount > 0;
+    case 'action':
+    case 'navigate':
+      return true;
     case 'unrecognized':
       return false;
   }
@@ -313,6 +316,14 @@ export function executeParsedVoiceCommand(
       toastMessage: `Saved to Expenses: ${entry.category} - ${formatCurrency2(
         entry.amount
       )}`,
+    };
+  }
+
+  if (entry.kind === 'action' || entry.kind === 'navigate') {
+    return {
+      ok: true,
+      targetTab: 'home',
+      toastMessage: '',
     };
   }
 

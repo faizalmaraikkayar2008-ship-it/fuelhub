@@ -1,4 +1,5 @@
 import type {
+  ActiveTab,
   AppState,
   Denominations,
   FuelType,
@@ -100,6 +101,30 @@ export interface ParsedUnrecognizedVoice {
   spokenName: string;
 }
 
+export type VoiceActionType =
+  | 'shareWhatsApp'
+  | 'copySummary'
+  | 'savePhoto'
+  | 'savePdf'
+  | 'editShift'
+  | 'completeShift';
+
+export interface ParsedActionVoice {
+  kind: 'action';
+  action: VoiceActionType;
+  label: string;
+}
+
+export type VoiceNavTarget =
+  | { kind: 'tab'; tab: ActiveTab; label: string }
+  | { kind: 'calculator'; label: string }
+  | { kind: 'history'; label: string };
+
+export interface ParsedNavigateVoice {
+  kind: 'navigate';
+  target: VoiceNavTarget;
+}
+
 export type ParsedVoiceCommand =
   | ParsedPumpVoice
   | ParsedAccountVoice
@@ -111,6 +136,8 @@ export type ParsedVoiceCommand =
   | ParsedOutstandingVoice
   | ParsedExpenseVoice
   | ParsedDenominationVoice
+  | ParsedActionVoice
+  | ParsedNavigateVoice
   | ParsedUnrecognizedVoice;
 
 /**
@@ -604,11 +631,178 @@ interface CrossModuleTarget {
   name: string;
 }
 
+function parseVoiceActionCommand(rawLower: string): ParsedActionVoice | null {
+  if (
+    /(?:ஷேர்\s*வாட்ஸ்அப்|வாட்ஸ்அப்|வாட்சப்|வாட்ஸப்|share\s*whatsapp|\bwhatsapp\b)/i.test(
+      rawLower
+    )
+  ) {
+    return { kind: 'action', action: 'shareWhatsApp', label: 'WhatsApp' };
+  }
+
+  if (
+    /(?:சேவ்\s*போட்டோ|போட்டோ\s*சேவ்|ஹெச்டி\s*போட்டோ|போட்டோ|save\s*photo|\bphoto\b)/i.test(
+      rawLower
+    )
+  ) {
+    return { kind: 'action', action: 'savePhoto', label: 'Save Photo (HD)' };
+  }
+
+  if (
+    /(?:சேவ்\s*பிடிஎஃப்|சேவ்\s*பிடிஎப்|பிடிஎஃப்|பிடிஎப்|பி\s*டி\s*எப்|பி\s*டி\s*எஃப்|save\s*pdf|\bpdf\b)/i.test(
+      rawLower
+    )
+  ) {
+    return { kind: 'action', action: 'savePdf', label: 'Save PDF' };
+  }
+
+  if (
+    /(?:காப்பி\s*பண்ணு|காப்பி|கப்பி|copy\s*summary|\bcopy\b)/i.test(rawLower)
+  ) {
+    return { kind: 'action', action: 'copySummary', label: 'Copy Summary' };
+  }
+
+  if (
+    /(?:கம்ப்ளீட்\s*ஷிப்ட்|ஷிப்ட்\s*முடி|complete\s*shift)/i.test(rawLower)
+  ) {
+    return { kind: 'action', action: 'completeShift', label: 'Complete Shift' };
+  }
+
+  // Only match Edit/Change when there are no numbers (so data entries aren't interrupted)
+  if (
+    !/\d/.test(rawLower) &&
+    /(?:^|\s)(?:எடிட்|மாற்று)(?=\s|$)|\bedit\b/i.test(rawLower)
+  ) {
+    return { kind: 'action', action: 'editShift', label: 'Edit Shift' };
+  }
+
+  return null;
+}
+
+function parseVoiceNavigationCommand(normalized: string): ParsedNavigateVoice | null {
+  // Navigation triggers ONLY when there are no numbers or meter keywords
+  if (/\d/.test(normalized)) return null;
+
+  if (/(?:கால்குலேட்டர்|\bcalculator\b|\bcalc\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'calculator', label: 'Calculator' },
+    };
+  }
+
+  if (/(?:ஷிப்ட்\s*ஹிஸ்டரி|ஹிஸ்டரி|shift\s*history|\bhistory\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'history', label: 'Shift History' },
+    };
+  }
+
+  if (/(?:செட்டில்மென்ட்|செட்டில்|கணக்கு\s*முடி|settlement|\bsettle\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'settle', label: 'Settle' },
+    };
+  }
+
+  if (/(?:ஹோம்|பம்ப்\s*ரீடிங்|pump\s*reading|\bhome\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'home', label: 'Home (Pump Reading)' },
+    };
+  }
+
+  if (/(?:டியூட்டி\s*பேமெண்ட்|ட்யூட்டி\s*பேமெண்ட்|duty\s*payment)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'dutyPayment', label: 'Duty Payment' },
+    };
+  }
+
+  if (/(?:எரிபொருள்\s*விலை|fuel\s*price)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'fuelPrice', label: 'Fuel Price' },
+    };
+  }
+
+  if (/(?:செட்டிங்ஸ்|\bsettings\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'settings', label: 'Settings' },
+    };
+  }
+
+  if (/(?:டெமோ|\bdemo\b)/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'demo', label: 'Demo / Guide' },
+    };
+  }
+
+  if (/(?:^|\s)(?:அக்கவுண்ட்|அக்கவுண்ட்ஸ்|அக்கௌன்ட்)(?=\s|$)|\baccounts?\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'accounts', label: 'Accounts' },
+    };
+  }
+
+  if (/(?:^|\s)ஆயில்(?=\s|$)|\boil\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'oil', label: 'Oil & Duty Oil' },
+    };
+  }
+
+  if (/(?:^|\s)பேடிஎம்(?=\s|$)|\bpaytm\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'paytm', label: 'Paytm' },
+    };
+  }
+
+  if (/(?:^|\s)(?:செலவு|செலவுகள்)(?=\s|$)|\bexpenses?\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'expenses', label: 'Expenses' },
+    };
+  }
+
+  if (/(?:^|\s)(?:பணம்|டினாமினேஷன்)(?=\s|$)|\bdenomination\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'denomination', label: 'Denomination' },
+    };
+  }
+
+  if (/(?:^|\s)வாட்டர்(?=\s|$)|\bwater\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'water', label: 'Distilled Water' },
+    };
+  }
+
+  if (/(?:^|\s)அவுட்ஸ்டாண்டிங்(?=\s|$)|\boutstanding\b/i.test(normalized)) {
+    return {
+      kind: 'navigate',
+      target: { kind: 'tab', tab: 'outstanding', label: 'Outstanding' },
+    };
+  }
+
+  return null;
+}
+
 export function parseVoiceCommand(
   rawTranscript: string,
   state: AppState,
   preferredContext: VoicePreferredContext = 'auto'
 ): ParsedVoiceCommand | null {
+  const rawLower = rawTranscript.toLowerCase().trim();
+  if (!rawLower) return null;
+
+  // --- PRIORITY 0: Immediate Shift Actions & Sharing ("WhatsApp", "Copy", "Save Photo", "Save PDF", "Edit", "Complete Shift") ---
+  const actionCmd = parseVoiceActionCommand(rawLower);
+  if (actionCmd) return actionCmd;
+
   const normalized = normalizeTranscript(rawTranscript);
   if (!normalized) return null;
 
@@ -635,6 +829,12 @@ export function parseVoiceCommand(
   ) {
     const pump = parsePumpCommand(normalized, state, true);
     if (pump) return pump;
+  }
+
+  // --- PRIORITY 2.5: Voice Navigation (only when NO numbers, NO meter cues, and pure screen command) ---
+  if (!hasOpenOrCloseCue && !hasPumpWord) {
+    const navCmd = parseVoiceNavigationCommand(normalized);
+    if (navCmd) return navCmd;
   }
 
   // --- PRIORITY 3: Dedicated Utility Modules (Denomination, Paytm, Water, Outstanding) ---

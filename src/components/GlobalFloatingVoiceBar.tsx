@@ -15,14 +15,20 @@ import {
   detectVoiceSubmitTrigger,
   parseVoiceCommand,
   type ParsedVoiceCommand,
+  type VoiceActionType,
+  type VoiceNavTarget,
 } from '../utils/voiceParser';
 
 interface GlobalFloatingVoiceBarProps {
   onSavedToast: (message: string) => void;
+  onVoiceAction?: (action: VoiceActionType) => void;
+  onVoiceNavigate?: (target: VoiceNavTarget) => void;
 }
 
 export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
   onSavedToast,
+  onVoiceAction,
+  onVoiceNavigate,
 }) => {
   const {
     state,
@@ -112,6 +118,18 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
 
   const saveCommand = useCallback(
     (entry: ParsedVoiceCommand): boolean => {
+      if (entry.kind === 'action') {
+        closeBar();
+        onVoiceAction?.(entry.action);
+        return true;
+      }
+
+      if (entry.kind === 'navigate') {
+        closeBar();
+        onVoiceNavigate?.(entry.target);
+        return true;
+      }
+
       const result = executeParsedVoiceCommand(entry, latestStateRef.current, t, {
         updatePumpReading,
         togglePumpTesting,
@@ -144,6 +162,8 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
       addWaterSale,
       closeBar,
       onSavedToast,
+      onVoiceAction,
+      onVoiceNavigate,
       saveDenominations,
       t,
       togglePumpTesting,
@@ -169,8 +189,12 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let sessionText = '';
+      let hasFinalSegment = false;
       for (let i = 0; i < event.results.length; i++) {
         sessionText += event.results[i][0].transcript + ' ';
+        if (i >= event.resultIndex && event.results[i].isFinal) {
+          hasFinalSegment = true;
+        }
       }
       sessionTranscriptRef.current = sessionText.trim();
 
@@ -184,8 +208,21 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
 
       setTranscript(combined);
 
-      if (!autoSubmittedRef.current && detectVoiceSubmitTrigger(combined)) {
-        const candidate = parseVoiceCommand(combined, latestStateRef.current, 'auto');
+      if (autoSubmittedRef.current) return;
+
+      const candidate = parseVoiceCommand(combined, latestStateRef.current, 'auto');
+      const hasTrigger = detectVoiceSubmitTrigger(combined);
+
+      if (
+        (candidate?.kind === 'action' || candidate?.kind === 'navigate') &&
+        (hasFinalSegment || hasTrigger)
+      ) {
+        autoSubmittedRef.current = true;
+        saveCommand(candidate);
+        return;
+      }
+
+      if (hasTrigger) {
         if (candidate?.kind === 'unrecognized') {
           autoSubmittedRef.current = true;
           stopListening();
@@ -295,6 +332,10 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
         return t.navExpenses;
       case 'denomination':
         return t.navDenomination;
+      case 'action':
+        return 'Action';
+      case 'navigate':
+        return 'Navigate';
       case 'unrecognized':
         return 'Unrecognized';
     }
@@ -337,6 +378,10 @@ export const GlobalFloatingVoiceBar: React.FC<GlobalFloatingVoiceBarProps> = ({
         return `${cmd.category} • ${formatCurrency2(cmd.amount)}`;
       case 'denomination':
         return `Denomination (${Object.keys(cmd.updates).length} items)`;
+      case 'action':
+        return `Run Action: ${cmd.label}`;
+      case 'navigate':
+        return `Go to: ${cmd.target.label}`;
       case 'unrecognized':
         return 'Name not recognized — please try again';
     }
