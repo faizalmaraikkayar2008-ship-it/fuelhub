@@ -19,6 +19,7 @@
   #root {
     overscroll-behavior-y: none;
     overscroll-behavior: contain;
+    background-color: #F9F7F4;
   }
 
   html {

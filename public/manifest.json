@@ -5,8 +5,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#560B0B",
-  "theme_color": "#560B0B",
+  "background_color": "#F9F7F4",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "/maroon-logo.png",

@@ -29,7 +29,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
   return (
     <nav
       aria-label="Primary Navigation"
-      className="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E0D6] shadow-[0_-4px_20px_rgba(86,11,11,0.08)] safe-pb"
+      className="no-print fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#E6E0D6] shadow-[0_-4px_20px_rgba(86,11,11,0.08)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-3xl mx-auto grid grid-cols-5">
         {navItems.map(({ id, label, ariaLabel, icon: Icon }) => {
