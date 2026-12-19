@@ -1,7 +1,31 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 import { getStrings } from '../utils/i18n';
+import { WelcomeOnboardingModal } from './WelcomeOnboardingModal';
+
+const WELCOME_FLAG_KEY = 'fuelhub_has_welcomed_v1';
+
+function hasCompletedFirstWelcome(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.localStorage.getItem(WELCOME_FLAG_KEY) === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markFirstWelcomeDone(): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(WELCOME_FLAG_KEY, 'true');
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
 
 interface FuelBubble {
   x: number;
@@ -30,6 +54,21 @@ export const StartShiftScreen: React.FC = () => {
   const { state, startShift } = useFuelHub();
   const t = getStrings(state.language);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+
+  const handleStartShiftClick = () => {
+    if (!hasCompletedFirstWelcome()) {
+      setShowWelcomeModal(true);
+      return;
+    }
+    startShift();
+  };
+
+  const handleAgreeWelcome = () => {
+    markFirstWelcomeDone();
+    setShowWelcomeModal(false);
+    startShift();
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -444,7 +483,7 @@ export const StartShiftScreen: React.FC = () => {
         {/* Sleek Warm Cream (#EAD2AC) Button with Deep Maroon (#560B0B) Bold Text */}
         <button
           type="button"
-          onClick={startShift}
+          onClick={handleStartShiftClick}
           className="mt-3 w-full max-w-xs py-4 px-6 rounded-2xl bg-gradient-to-r from-[#EAD2AC] via-[#F2DFBE] to-[#EAD2AC] hover:brightness-105 active:scale-[0.985] text-[#560B0B] font-black text-lg tracking-wide border border-white/40 shadow-[0_12px_32px_rgba(0,0,0,0.35),0_0_24px_rgba(234,210,172,0.3)] transition-all flex items-center justify-center gap-3 cursor-pointer"
         >
           <span>{t.startShift}</span>
@@ -463,6 +502,12 @@ export const StartShiftScreen: React.FC = () => {
           </p>
         </footer>
       </div>
+
+      {/* First-Time-Only Onboarding Modal */}
+      <WelcomeOnboardingModal
+        isOpen={showWelcomeModal}
+        onAgreeAndContinue={handleAgreeWelcome}
+      />
     </div>
   );
 };
