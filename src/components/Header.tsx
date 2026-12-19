@@ -56,15 +56,15 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isDropdownOpen]);
 
   return (
-    <header className="no-print sticky top-0 z-30 bg-[#560B0B] text-[#EAD2AC] border-b border-[#3B0606] shadow-md">
+    <header className="no-print sticky top-0 z-30 bg-[#A3A8A2] text-[#111827] border-b border-[#8C918B] shadow-md">
       <div className="max-w-3xl mx-auto px-4 h-15 grid grid-cols-[44px_1fr_44px] items-center gap-2">
-        {/* Left: Menu Button (☰) in Warm Cream (#EAD2AC) */}
+        {/* Left: Menu Button (☰) in crisp Charcoal (#111827) */}
         <div className="flex items-center justify-start">
           <button
             type="button"
             onClick={onOpenMenu}
             aria-label="Open all features menu"
-            className="p-2 -ml-2 rounded-xl text-[#EAD2AC] hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
+            className="p-2 -ml-2 rounded-xl text-[#111827] hover:bg-black/10 active:bg-black/15 transition-colors cursor-pointer"
           >
             <Menu className="w-6 h-6" />
           </button>
@@ -75,9 +75,9 @@ export const Header: React.FC<HeaderProps> = ({
           <img
             src="/maroon-logo.png"
             alt="Fuel Hub"
-            className="w-9 h-9 rounded-xl bg-[#560B0B] object-cover ring-1 ring-[#EAD2AC]/50 shadow-xs shrink-0"
+            className="w-9 h-9 rounded-xl bg-[#560B0B] object-cover ring-1 ring-[#111827]/25 shadow-xs shrink-0"
           />
-          <span className="text-lg sm:text-xl font-black tracking-tight text-[#EAD2AC] uppercase truncate">
+          <span className="text-lg sm:text-xl font-black tracking-tight text-[#111827] uppercase truncate">
             FUEL HUB
           </span>
         </div>
@@ -91,8 +91,8 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={isDropdownOpen}
             className={`p-2 -mr-2 rounded-xl transition-colors cursor-pointer ${
               isDropdownOpen
-                ? 'bg-[#3B0606] text-[#EAD2AC] ring-1 ring-[#EAD2AC]/60 shadow-xs'
-                : 'text-[#EAD2AC] hover:bg-white/10 active:bg-white/15'
+                ? 'bg-black/15 text-[#111827] ring-1 ring-[#111827]/30 shadow-xs'
+                : 'text-[#111827] hover:bg-black/10 active:bg-black/15'
             }`}
           >
             <MoreVertical className="w-6 h-6" />
