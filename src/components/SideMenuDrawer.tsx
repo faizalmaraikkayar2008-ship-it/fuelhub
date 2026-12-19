@@ -1,23 +1,23 @@
-import React from 'react';
-import {
-  Banknote,
-  BookOpen,
-  Calculator,
-  Check,
-  Clock,
-  Droplet,
-  Fuel,
-  GlassWater,
-  History,
-  Receipt,
-  Smartphone,
-  Truck,
-  Wallet,
-  X,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, X } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 import type { ActiveTab } from '../types/fuelHub';
 import { getStrings } from '../utils/i18n';
+import {
+  AnimatedBookIcon,
+  AnimatedCalculatorIcon,
+  AnimatedClockIcon,
+  AnimatedHistoryIcon,
+  AnimatedNotesIcon,
+  AnimatedOilIcon,
+  AnimatedPaytmIcon,
+  AnimatedPumpIcon,
+  AnimatedReceiptIcon,
+  AnimatedTruckIcon,
+  AnimatedWalletIcon,
+  AnimatedWaterIcon,
+  type AnimatedIconProps,
+} from './AnimatedMicroIcons';
 
 interface SideMenuDrawerProps {
   isOpen: boolean;
@@ -38,23 +38,28 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
 }) => {
   const { state } = useFuelHub();
   const t = getStrings(state.language);
+  const [tapPulse, setTapPulse] = useState<Record<string, number>>({});
 
   if (!isOpen) return null;
+
+  const bumpPulse = (key: string) => {
+    setTapPulse((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
+  };
 
   const featureTabs: {
     id: ActiveTab;
     label: string;
-    icon: React.FC<{ className?: string }>;
+    icon: React.FC<AnimatedIconProps>;
   }[] = [
-    { id: 'home', label: t.navHomeFull, icon: Fuel },
-    { id: 'accounts', label: t.navAccounts, icon: Truck },
-    { id: 'oil', label: t.navOilFull, icon: Droplet },
-    { id: 'water', label: t.navWater, icon: GlassWater },
-    { id: 'dutyPayment', label: t.navDutyPayment, icon: Wallet },
-    { id: 'paytm', label: t.navPaytm, icon: Smartphone },
-    { id: 'outstanding', label: t.navOutstanding, icon: Clock },
-    { id: 'expenses', label: t.navExpenses, icon: Receipt },
-    { id: 'denomination', label: t.navDenomination, icon: Banknote },
+    { id: 'home', label: t.navHomeFull, icon: AnimatedPumpIcon },
+    { id: 'accounts', label: t.navAccounts, icon: AnimatedTruckIcon },
+    { id: 'oil', label: t.navOilFull, icon: AnimatedOilIcon },
+    { id: 'water', label: t.navWater, icon: AnimatedWaterIcon },
+    { id: 'dutyPayment', label: t.navDutyPayment, icon: AnimatedWalletIcon },
+    { id: 'paytm', label: t.navPaytm, icon: AnimatedPaytmIcon },
+    { id: 'outstanding', label: t.navOutstanding, icon: AnimatedClockIcon },
+    { id: 'expenses', label: t.navExpenses, icon: AnimatedReceiptIcon },
+    { id: 'denomination', label: t.navDenomination, icon: AnimatedNotesIcon },
   ];
 
   return (
@@ -104,11 +109,13 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               <button
                 key={id}
                 type="button"
+                onPointerDown={() => bumpPulse(id)}
                 onClick={() => {
+                  bumpPulse(id);
                   onSelectTab(id);
                   onClose();
                 }}
-                className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99] ${
                   isActive
                     ? 'bg-[#560B0B] text-[#EAD2AC] shadow-xs'
                     : 'text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B]'
@@ -116,9 +123,11 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon
-                    className={`w-4.5 h-4.5 shrink-0 ${
-                      isActive ? 'text-[#EAD2AC]' : 'text-[#7A6B6B]'
+                    className={`w-5 h-5 shrink-0 ${
+                      isActive ? 'text-[#EAD2AC]' : 'text-[#560B0B]'
                     }`}
+                    active={isActive}
+                    trigger={tapPulse[id] || 0}
                   />
                   <span
                     className={`text-sm truncate ${
@@ -140,14 +149,19 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           {/* Calculator (moved from Top-Right menu) */}
           <button
             type="button"
+            onPointerDown={() => bumpPulse('calculator')}
             onClick={() => {
+              bumpPulse('calculator');
               onClose();
               onOpenCalculator();
             }}
-            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer"
+            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer active:scale-[0.99]"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <Calculator className="w-4.5 h-4.5 shrink-0 text-[#560B0B]" />
+              <AnimatedCalculatorIcon
+                className="w-5 h-5 shrink-0 text-[#560B0B]"
+                trigger={tapPulse.calculator || 0}
+              />
               <span className="text-sm font-semibold truncate">
                 {t.calculator}
               </span>
@@ -157,14 +171,19 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           {/* Shift History (moved from Top-Right menu) */}
           <button
             type="button"
+            onPointerDown={() => bumpPulse('history')}
             onClick={() => {
+              bumpPulse('history');
               onClose();
               onOpenHistory();
             }}
-            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer"
+            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer active:scale-[0.99]"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <History className="w-4.5 h-4.5 shrink-0 text-[#560B0B]" />
+              <AnimatedHistoryIcon
+                className="w-5 h-5 shrink-0 text-[#560B0B]"
+                trigger={tapPulse.history || 0}
+              />
               <span className="text-sm font-semibold truncate">
                 {t.shiftHistory}
               </span>
@@ -179,21 +198,25 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           {/* Demo / Guide (directly below Shift History) */}
           <button
             type="button"
+            onPointerDown={() => bumpPulse('demo')}
             onClick={() => {
+              bumpPulse('demo');
               onSelectTab('demo');
               onClose();
             }}
-            className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+            className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99] ${
               activeTab === 'demo'
                 ? 'bg-[#560B0B] text-[#EAD2AC] font-bold shadow-xs'
                 : 'text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B]'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <BookOpen
-                className={`w-4.5 h-4.5 shrink-0 ${
+              <AnimatedBookIcon
+                className={`w-5 h-5 shrink-0 ${
                   activeTab === 'demo' ? 'text-[#EAD2AC]' : 'text-[#560B0B]'
                 }`}
+                active={activeTab === 'demo'}
+                trigger={tapPulse.demo || 0}
               />
               <span className="text-sm font-semibold truncate">
                 {t.navDemo}

@@ -1,15 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ChevronRight,
-  Menu,
-  Mic,
-  MoreVertical,
-  Settings,
-  SlidersHorizontal,
-  Tag,
-} from 'lucide-react';
+import { ChevronRight, Menu, MoreVertical } from 'lucide-react';
 import { useFuelHub } from '../context/FuelHubContext';
 import { getStrings } from '../utils/i18n';
+import {
+  AnimatedGearIcon,
+  AnimatedMicIcon,
+  AnimatedTagIcon,
+} from './AnimatedMicroIcons';
 
 interface HeaderProps {
   onOpenMenu: () => void;
@@ -29,7 +26,12 @@ export const Header: React.FC<HeaderProps> = ({
   const { state } = useFuelHub();
   const t = getStrings(state.language);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [tapPulse, setTapPulse] = useState<Record<string, number>>({});
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const bumpPulse = (key: string) => {
+    setTapPulse((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
+  };
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -112,15 +114,21 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onPointerDown={() => bumpPulse('fuelPrice')}
                 onClick={() => {
+                  bumpPulse('fuelPrice');
                   setIsDropdownOpen(false);
                   onOpenFuelPrice();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
-                    <Tag className="w-4.5 h-4.5" />
+                    <AnimatedTagIcon
+                      className="w-5 h-5"
+                      active={isDropdownOpen}
+                      trigger={tapPulse.fuelPrice || 0}
+                    />
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
@@ -140,15 +148,21 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onPointerDown={() => bumpPulse('pumpSetup')}
                 onClick={() => {
+                  bumpPulse('pumpSetup');
                   setIsDropdownOpen(false);
                   onOpenPumpSettings();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#3B0606] text-[#EAD2AC] flex items-center justify-center shrink-0">
-                    <SlidersHorizontal className="w-4.5 h-4.5" />
+                    <AnimatedGearIcon
+                      className="w-5 h-5"
+                      active={isDropdownOpen}
+                      trigger={tapPulse.pumpSetup || 0}
+                    />
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
@@ -168,15 +182,21 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onPointerDown={() => bumpPulse('settings')}
                 onClick={() => {
+                  bumpPulse('settings');
                   setIsDropdownOpen(false);
                   onOpenSettings();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#560B0B] text-[#EAD2AC] flex items-center justify-center shrink-0">
-                    <Settings className="w-4.5 h-4.5" />
+                    <AnimatedGearIcon
+                      className="w-5 h-5"
+                      active={isDropdownOpen}
+                      trigger={tapPulse.settings || 0}
+                    />
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">
@@ -195,15 +215,21 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onPointerDown={() => bumpPulse('voice')}
                 onClick={() => {
+                  bumpPulse('voice');
                   setIsDropdownOpen(false);
                   onOpenVoiceEntry();
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/35 transition-colors text-left cursor-pointer group active:scale-[0.99]"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#EAD2AC] text-[#560B0B] flex items-center justify-center shrink-0">
-                    <Mic className="w-4.5 h-4.5" />
+                    <AnimatedMicIcon
+                      className="w-5 h-5"
+                      active={isDropdownOpen}
+                      trigger={tapPulse.voice || 0}
+                    />
                   </div>
                   <div>
                     <div className="font-bold text-[#2A0E0E] text-sm">

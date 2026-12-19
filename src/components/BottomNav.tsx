@@ -1,8 +1,15 @@
-import React from 'react';
-import { CheckCircle2, Droplet, Fuel, Smartphone, Truck } from 'lucide-react';
+import React, { useState } from 'react';
 import { useFuelHub } from '../context/FuelHubContext';
 import type { ActiveTab } from '../types/fuelHub';
 import { getStrings } from '../utils/i18n';
+import {
+  AnimatedOilIcon,
+  AnimatedPaytmIcon,
+  AnimatedPumpIcon,
+  AnimatedSettleIcon,
+  AnimatedTruckIcon,
+  type AnimatedIconProps,
+} from './AnimatedMicroIcons';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
@@ -12,19 +19,25 @@ interface BottomNavProps {
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
   const { state } = useFuelHub();
   const t = getStrings(state.language);
+  const [tapPulse, setTapPulse] = useState<Record<string, number>>({});
 
   const navItems: {
     id: ActiveTab;
     label: string;
     ariaLabel: string;
-    icon: React.FC<{ className?: string }>;
+    icon: React.FC<AnimatedIconProps>;
   }[] = [
-    { id: 'home', label: t.navHome, ariaLabel: t.navHomeFull, icon: Fuel },
-    { id: 'accounts', label: t.navAccounts, ariaLabel: t.navAccounts, icon: Truck },
-    { id: 'oil', label: t.navOil, ariaLabel: t.navOil, icon: Droplet },
-    { id: 'paytm', label: t.navPaytm, ariaLabel: t.navPaytm, icon: Smartphone },
-    { id: 'settle', label: t.navSettle, ariaLabel: t.navSettle, icon: CheckCircle2 },
+    { id: 'home', label: t.navHome, ariaLabel: t.navHomeFull, icon: AnimatedPumpIcon },
+    { id: 'accounts', label: t.navAccounts, ariaLabel: t.navAccounts, icon: AnimatedTruckIcon },
+    { id: 'oil', label: t.navOil, ariaLabel: t.navOil, icon: AnimatedOilIcon },
+    { id: 'paytm', label: t.navPaytm, ariaLabel: t.navPaytm, icon: AnimatedPaytmIcon },
+    { id: 'settle', label: t.navSettle, ariaLabel: t.navSettle, icon: AnimatedSettleIcon },
   ];
+
+  const handleTap = (id: ActiveTab) => {
+    setTapPulse((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+    onSelectTab(id);
+  };
 
   return (
     <nav
@@ -39,8 +52,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
               key={id}
               type="button"
               aria-label={ariaLabel}
-              onClick={() => onSelectTab(id)}
-              className={`relative flex flex-col items-center justify-center py-2 px-0.5 transition-colors cursor-pointer ${
+              onClick={() => handleTap(id)}
+              className={`relative flex flex-col items-center justify-center py-2 px-0.5 transition-colors cursor-pointer active:scale-95 ${
                 isActive
                   ? 'text-[#560B0B]'
                   : 'text-[#7A6B6B] hover:text-[#2A0E0E]'
@@ -56,7 +69,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
                     : ''
                 }`}
               >
-                <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
+                <Icon
+                  className="w-5 h-5"
+                  active={isActive}
+                  trigger={tapPulse[id] || 0}
+                />
               </div>
               <span
                 className={`text-[10px] sm:text-[11px] mt-0.5 leading-tight text-center tracking-tight ${
