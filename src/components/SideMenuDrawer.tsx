@@ -1,16 +1,15 @@
 import React from 'react';
 import {
   Banknote,
+  Calculator,
   Check,
-  CheckCircle2,
   Clock,
   Droplet,
   Fuel,
   GlassWater,
+  History,
   Receipt,
-  Settings,
   Smartphone,
-  Tag,
   Truck,
   Wallet,
   X,
@@ -24,6 +23,8 @@ interface SideMenuDrawerProps {
   activeTab: ActiveTab;
   onClose: () => void;
   onSelectTab: (tab: ActiveTab) => void;
+  onOpenCalculator: () => void;
+  onOpenHistory: () => void;
 }
 
 export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
@@ -31,13 +32,15 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
   activeTab,
   onClose,
   onSelectTab,
+  onOpenCalculator,
+  onOpenHistory,
 }) => {
   const { state } = useFuelHub();
   const t = getStrings(state.language);
 
   if (!isOpen) return null;
 
-  const allFeatures: {
+  const featureTabs: {
     id: ActiveTab;
     label: string;
     icon: React.FC<{ className?: string }>;
@@ -51,9 +54,6 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
     { id: 'outstanding', label: t.navOutstanding, icon: Clock },
     { id: 'expenses', label: t.navExpenses, icon: Receipt },
     { id: 'denomination', label: t.navDenomination, icon: Banknote },
-    { id: 'fuelPrice', label: t.navFuelPrice, icon: Tag },
-    { id: 'settle', label: t.navSettleFull, icon: CheckCircle2 },
-    { id: 'settings', label: t.navSettings, icon: Settings },
   ];
 
   return (
@@ -97,7 +97,7 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
           aria-label="All Features Navigation"
           className="p-3 space-y-1 flex-1 overflow-y-auto"
         >
-          {allFeatures.map(({ id, label, icon: Icon }) => {
+          {featureTabs.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
             return (
               <button
@@ -133,6 +133,47 @@ export const SideMenuDrawer: React.FC<SideMenuDrawerProps> = ({
               </button>
             );
           })}
+
+          <div className="my-1.5 border-t border-[#E6E0D6]" />
+
+          {/* Calculator (moved from Top-Right menu) */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenCalculator();
+            }}
+            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Calculator className="w-4.5 h-4.5 shrink-0 text-[#560B0B]" />
+              <span className="text-sm font-semibold truncate">
+                {t.calculator}
+              </span>
+            </div>
+          </button>
+
+          {/* Shift History (moved from Top-Right menu) */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenHistory();
+            }}
+            className="w-full px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-left transition-colors text-[#2A0E0E] hover:bg-[#F4F1EC] hover:text-[#560B0B] cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <History className="w-4.5 h-4.5 shrink-0 text-[#560B0B]" />
+              <span className="text-sm font-semibold truncate">
+                {t.shiftHistory}
+              </span>
+            </div>
+            {state.shiftHistory.length > 0 && (
+              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B] tabular-nums shrink-0">
+                {state.shiftHistory.length}
+              </span>
+            )}
+          </button>
         </nav>
 
         <div className="p-4 border-t border-[#E6E0D6] text-center text-xs text-[#7A6B6B] font-medium shrink-0">

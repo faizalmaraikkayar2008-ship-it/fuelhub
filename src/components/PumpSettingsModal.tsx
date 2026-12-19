@@ -9,12 +9,6 @@ interface PumpSettingsModalProps {
   onClose: () => void;
 }
 
-const FUEL_ROWS: { key: keyof PumpCounts; label: string; badgeClass: string }[] = [
-  { key: 'petrol', label: 'Petrol Pumps', badgeClass: 'bg-[#560B0B] text-[#EAD2AC]' },
-  { key: 'diesel', label: 'Diesel Pumps', badgeClass: 'bg-[#EAD2AC] text-[#560B0B]' },
-  { key: 'powerPetrol', label: 'Power Petrol Pumps', badgeClass: 'bg-[#A3A8A2]/25 text-[#2A0E0E]' },
-];
-
 export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
   isOpen,
   onClose,
@@ -27,40 +21,52 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
     key: keyof PumpCounts;
     shortLabel: string;
     label: string;
+    min: number;
+    max: number;
     badgeClass: string;
   }[] = [
     {
       key: 'petrol',
       shortLabel: t.petrol,
       label: `${t.petrol} ${t.pumpWord}`,
+      min: 1,
+      max: 8,
       badgeClass: 'bg-[#560B0B] text-[#EAD2AC]',
     },
     {
       key: 'diesel',
       shortLabel: t.diesel,
       label: `${t.diesel} ${t.pumpWord}`,
+      min: 1,
+      max: 8,
       badgeClass: 'bg-[#EAD2AC] text-[#560B0B]',
     },
     {
       key: 'powerPetrol',
       shortLabel: t.powerPetrol,
       label: `${t.powerPetrol} ${t.pumpWord}`,
+      min: 0,
+      max: 4,
       badgeClass: 'bg-[#A3A8A2]/25 text-[#2A0E0E]',
     },
   ];
 
   useEffect(() => {
     if (isOpen) {
-      setCounts(state.pumpCounts);
+      setCounts({
+        petrol: Math.max(1, Math.min(8, state.pumpCounts.petrol)),
+        diesel: Math.max(1, Math.min(8, state.pumpCounts.diesel)),
+        powerPetrol: Math.max(0, Math.min(4, state.pumpCounts.powerPetrol)),
+      });
     }
   }, [isOpen, state.pumpCounts]);
 
   if (!isOpen) return null;
 
-  const adjust = (key: keyof PumpCounts, delta: number) => {
+  const adjust = (key: keyof PumpCounts, delta: number, min: number, max: number) => {
     setCounts((prev) => ({
       ...prev,
-      [key]: Math.max(0, Math.min(20, prev[key] + delta)),
+      [key]: Math.max(min, Math.min(max, prev[key] + delta)),
     }));
   };
 
@@ -86,15 +92,13 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
               <h3 className="text-base font-extrabold text-[#2A0E0E]">
                 {t.pumpCountSettings}
               </h3>
-              <p className="text-xs text-[#7A6B6B]">
-                Customize active nozzles (default 4 each)
-              </p>
+              <p className="text-xs text-[#7A6B6B]">{t.pumpSetupDesc}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label="Close pump setup"
             className="p-2 rounded-xl text-[#7A6B6B] hover:text-[#2A0E0E] hover:bg-[#F4F1EC] cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -102,7 +106,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
         </div>
 
         <div className="p-5 space-y-3.5">
-          {fuelRows.map(({ key, shortLabel, label, badgeClass }) => (
+          {fuelRows.map(({ key, shortLabel, label, min, max, badgeClass }) => (
             <div
               key={key}
               className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]"
@@ -111,7 +115,7 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                 <span
                   className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1 ${badgeClass}`}
                 >
-                  {shortLabel}
+                  {shortLabel} ({min}–{max})
                 </span>
                 <div className="font-bold text-[#2A0E0E] text-sm">{label}</div>
               </div>
@@ -119,9 +123,10 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => adjust(key, -1)}
+                  onClick={() => adjust(key, -1, min, max)}
+                  disabled={counts[key] <= min}
                   aria-label={`Decrease ${label}`}
-                  className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D6] shadow-xs flex items-center justify-center text-[#2A0E0E] hover:bg-[#F9F7F4] active:scale-95 cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-white border border-[#E6E0D6] shadow-xs flex items-center justify-center text-[#2A0E0E] hover:bg-[#F9F7F4] active:scale-95 disabled:opacity-40 cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
@@ -130,9 +135,10 @@ export const PumpSettingsModal: React.FC<PumpSettingsModalProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => adjust(key, 1)}
+                  onClick={() => adjust(key, 1, min, max)}
+                  disabled={counts[key] >= max}
                   aria-label={`Increase ${label}`}
-                  className="w-10 h-10 rounded-xl bg-[#560B0B] text-[#EAD2AC] shadow-xs flex items-center justify-center hover:bg-[#3B0606] active:scale-95 cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-[#560B0B] text-[#EAD2AC] shadow-xs flex items-center justify-center hover:bg-[#3B0606] active:scale-95 disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>

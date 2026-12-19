@@ -62,9 +62,9 @@ const FuelHubShell: React.FC = () => {
     <div className="min-h-dvh bg-[#F9F7F4] text-[#2A0E0E] flex flex-col">
       <Header
         onOpenMenu={() => setIsMenuOpen(true)}
-        onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenFuelPrice={() => setActiveTab('fuelPrice')}
-        onOpenCalculator={() => setIsCalculatorOpen(true)}
+        onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
+        onOpenSettings={() => setActiveTab('settings')}
         onOpenVoiceEntry={() =>
           setVoiceModal({
             isOpen: true,
@@ -76,8 +76,6 @@ const FuelHubShell: React.FC = () => {
                 : 'auto',
           })
         }
-        onOpenPumpSettings={() => setIsPumpSettingsOpen(true)}
-        onOpenSettings={() => setActiveTab('settings')}
       />
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24">
@@ -120,6 +118,8 @@ const FuelHubShell: React.FC = () => {
         activeTab={activeTab}
         onClose={() => setIsMenuOpen(false)}
         onSelectTab={setActiveTab}
+        onOpenCalculator={() => setIsCalculatorOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
       />
 
       <ShiftHistoryModal

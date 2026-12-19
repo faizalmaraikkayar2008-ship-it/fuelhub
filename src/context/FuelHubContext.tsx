@@ -5,7 +5,6 @@ import type {
   AppState,
   CompletedShiftRecord,
   Denominations,
-  DisplayMode,
   DistilledWaterEntry,
   DutyOilReading,
   DutyPaymentEntry,
@@ -51,9 +50,7 @@ export interface ActiveUndoNotice {
 interface FuelHubContextValue {
   state: AppState;
   summary: ShiftSummarySnapshot;
-  resolvedTheme: 'day' | 'night';
   setLanguage: (language: AppLanguage) => void;
-  setDisplayMode: (mode: DisplayMode) => void;
   startShift: () => void;
   updatePumpReading: (
     id: string,
@@ -113,19 +110,11 @@ interface FuelHubContextValue {
 
 const FuelHubContext = createContext<FuelHubContextValue | null>(null);
 
-export function resolveDisplayTheme(mode: DisplayMode, now = new Date()): 'day' | 'night' {
-  if (mode === 'day') return 'day';
-  if (mode === 'night') return 'night';
-  const hour = now.getHours();
-  return hour >= 6 && hour < 18 ? 'day' : 'night';
-}
-
 export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const stateRef = useRef<AppState>(state);
   stateRef.current = state;
 
-  const [clockTick, setClockTick] = useState(() => Date.now());
   const [undoQueue, setUndoQueue] = useState<InternalUndoRecord[]>([]);
 
   const pushUndo = useCallback(
@@ -190,30 +179,13 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [state]);
 
   useEffect(() => {
-    if (state.displayMode !== 'auto') return;
-    const timer = window.setInterval(() => {
-      setClockTick(Date.now());
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [state.displayMode]);
-
-  const resolvedTheme = useMemo(
-    () => resolveDisplayTheme(state.displayMode, new Date(clockTick)),
-    [state.displayMode, clockTick]
-  );
-
-  useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('data-theme', resolvedTheme);
+      document.documentElement.removeAttribute('data-theme');
     }
-  }, [resolvedTheme]);
+  }, []);
 
   const setLanguage = useCallback((language: AppLanguage) => {
     setState((prev) => ({ ...prev, language }));
-  }, []);
-
-  const setDisplayMode = useCallback((displayMode: DisplayMode) => {
-    setState((prev) => ({ ...prev, displayMode }));
   }, []);
 
   const summary = useMemo(() => calculateShiftSummary(state), [state]);
@@ -278,9 +250,9 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updatePumpCounts = useCallback((counts: PumpCounts) => {
     const clamped: PumpCounts = {
-      petrol: Math.max(0, Math.min(20, Math.floor(counts.petrol))),
-      diesel: Math.max(0, Math.min(20, Math.floor(counts.diesel))),
-      powerPetrol: Math.max(0, Math.min(20, Math.floor(counts.powerPetrol))),
+      petrol: Math.max(1, Math.min(8, Math.floor(counts.petrol))),
+      diesel: Math.max(1, Math.min(8, Math.floor(counts.diesel))),
+      powerPetrol: Math.max(0, Math.min(4, Math.floor(counts.powerPetrol))),
     };
     setState((prev) => ({
       ...prev,
@@ -954,9 +926,7 @@ export const FuelHubProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const value: FuelHubContextValue = {
     state,
     summary,
-    resolvedTheme,
     setLanguage,
-    setDisplayMode,
     startShift,
     updatePumpReading,
     togglePumpTesting,

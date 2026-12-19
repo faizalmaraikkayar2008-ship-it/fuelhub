@@ -2,8 +2,6 @@ export type FuelType = 'petrol' | 'diesel' | 'powerPetrol';
 
 export type AppLanguage = 'en' | 'ta';
 
-export type DisplayMode = 'auto' | 'day' | 'night';
-
 export type ActiveTab =
   | 'home'
   | 'fuelPrice'
@@ -173,7 +171,6 @@ export interface AppState {
   isShiftActive: boolean;
   shiftStartedAt: string | null;
   language: AppLanguage;
-  displayMode: DisplayMode;
   pumpCounts: PumpCounts;
   fuelPrices: FuelPrices;
   pumps: PumpReading[];

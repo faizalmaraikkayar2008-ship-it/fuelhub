@@ -8,9 +8,11 @@ export interface AppStrings {
   startShift: string;
   quickActions: string;
   settings: string;
+  settingsDesc: string;
   fuelPrice: string;
   shiftHistory: string;
   pumpCountSettings: string;
+  pumpSetupDesc: string;
   noCompletedShifts: string;
   completedShiftsCount: (n: number) => string;
 
@@ -241,15 +243,6 @@ export interface AppStrings {
   settingsSubtitle: string;
   languageTitle: string;
   languageDesc: string;
-  displayModeTitle: string;
-  displayModeDesc: string;
-  autoModeLabel: string;
-  autoModeHint: string;
-  dayModeLabel: string;
-  dayModeHint: string;
-  nightModeLabel: string;
-  nightModeHint: string;
-  currentlyActive: string;
   qrShareTitle: string;
   qrShareCaption: string;
   shareLink: string;
@@ -271,9 +264,11 @@ const EN_STRINGS: AppStrings = {
   startShift: 'Start Shift',
   quickActions: 'Quick Actions & Settings',
   settings: 'Settings',
+  settingsDesc: 'Language & QR Share',
   fuelPrice: 'Fuel Price',
   shiftHistory: 'Shift History',
-  pumpCountSettings: 'Pump Count Settings',
+  pumpCountSettings: 'Pump Setup',
+  pumpSetupDesc: 'Set number of pumps',
   noCompletedShifts: 'No completed shifts yet',
   completedShiftsCount: (n) => `${n} completed shift${n === 1 ? '' : 's'}`,
 
@@ -488,18 +483,9 @@ const EN_STRINGS: AppStrings = {
     'Saves the full shift report to Shift History and completely resets all active shift data (including Opening & Closing Meters) so the next shift starts clean from scratch.',
   saveAndComplete: 'Save & Complete',
 
-  settingsSubtitle: 'Language, Sunlight/Night display mode & app sharing',
+  settingsSubtitle: 'Language & QR app sharing',
   languageTitle: 'LANGUAGE',
   languageDesc: 'Choose app language (saved on this device)',
-  displayModeTitle: 'DISPLAY MODE',
-  displayModeDesc: 'Auto switches between Sunlight Day (6 AM–6 PM) and Night Shift Dark (6 PM–6 AM)',
-  autoModeLabel: 'Auto (Time-Based)',
-  autoModeHint: '6 AM – 6 PM Day • 6 PM – 6 AM Night',
-  dayModeLabel: 'Sunlight Day Mode',
-  dayModeHint: 'Crisp white cards for bright outdoor sun',
-  nightModeLabel: 'Night Shift Dark Mode',
-  nightModeHint: 'Deep maroon-charcoal theme to protect eyes',
-  currentlyActive: 'Currently active',
   qrShareTitle: 'Share Fuel Hub App (QR Code)',
   qrShareCaption: 'Scan with any phone camera to open & install Fuel Hub instantly',
   shareLink: 'Share Link',
@@ -520,9 +506,11 @@ const TA_STRINGS: AppStrings = {
   startShift: 'ஷிப்ட் தொடங்கு',
   quickActions: 'விரைவு செயல்கள் & அமைப்புகள்',
   settings: 'அமைப்புகள்',
+  settingsDesc: 'மொழி & QR பகிர்வு',
   fuelPrice: 'எரிபொருள் விலை',
   shiftHistory: 'ஷிப்ட் வரலாறு',
-  pumpCountSettings: 'பம்ப் எண்ணிக்கை அமைப்பு',
+  pumpCountSettings: 'பம்ப் அமைப்பு',
+  pumpSetupDesc: 'பம்புகளின் எண்ணிக்கையை அமை',
   noCompletedShifts: 'முடிந்த ஷிப்டுகள் இன்னும் இல்லை',
   completedShiftsCount: (n) => `${n} முடிந்த ஷிப்ட்${n === 1 ? '' : 'ுகள்'}`,
 
@@ -737,18 +725,9 @@ const TA_STRINGS: AppStrings = {
     'முழு அறிக்கையும் ஷிப்ட் வரலாற்றில் சேமிக்கப்பட்டு, ஆரம்ப & இறுதி மீட்டர்கள் உட்பட அனைத்து பதிவுகளும் அடுத்த ஷிப்டுக்காக புதிதாக மீட்டமைக்கப்படும்.',
   saveAndComplete: 'சேமித்து முடி',
 
-  settingsSubtitle: 'மொழி, பகல்/இரவு காட்சி & செயலி பகிர்வு',
+  settingsSubtitle: 'மொழி & QR செயலி பகிர்வு',
   languageTitle: 'மொழி (LANGUAGE)',
   languageDesc: 'செயலி மொழியைத் தேர்ந்தெடுக்கவும் (சாதனத்தில் சேமிக்கப்படும்)',
-  displayModeTitle: 'காட்சி முறை (DISPLAY MODE)',
-  displayModeDesc: 'காலை 6–மாலை 6 சூரிய ஒளி பகல் முறை, மாலை 6–காலை 6 இரவு ஷிப்ட் கருப்பு முறை',
-  autoModeLabel: 'தானியங்கி (நேர அடிப்படையில்)',
-  autoModeHint: 'காலை 6 – மாலை 6 பகல் • மாலை 6 – காலை 6 இரவு',
-  dayModeLabel: 'சூரிய ஒளி பகல் முறை',
-  dayModeHint: 'வெளியில் வெயிலில் தெளிவாகத் தெரியும் வெள்ளை கார்டுகள்',
-  nightModeLabel: 'இரவு ஷிப்ட் கருப்பு முறை',
-  nightModeHint: 'இரவில் கண்களுக்கு இதமான அடர் மெரூன்-கருப்பு காட்சி',
-  currentlyActive: 'தற்போது செயலில்',
   qrShareTitle: 'Fuel Hub செயலியைப் பகிர் (QR Code)',
   qrShareCaption: 'உடனடியாகத் திறந்து நிறுவ எந்த போன் கேமராவாலும் ஸ்கேன் செய்யவும்',
   shareLink: 'லிங்க் பகிர்',

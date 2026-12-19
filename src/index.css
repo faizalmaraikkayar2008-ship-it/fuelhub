@@ -14,6 +14,13 @@
     --fh-text: #2A0E0E;
   }
 
+  html,
+  body,
+  #root {
+    overscroll-behavior-y: none;
+    overscroll-behavior: contain;
+  }
+
   html {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-tap-highlight-color: transparent;
@@ -45,97 +52,6 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* Night Shift Dark Mode (Active between 6 PM - 6 AM in Auto, or manually selected) */
-@media screen {
-  html[data-theme="dark"],
-  html[data-theme="dark"] body {
-    background-color: #140707 !important;
-    color: #F8F5F0 !important;
-  }
-
-  html[data-theme="dark"] .bg-\[\#F9F7F4\],
-  html[data-theme="dark"] .bg-\[\#F9F7F4\]\/60 {
-    background-color: #140707 !important;
-  }
-
-  html[data-theme="dark"] .bg-white:not([data-qr-frame="true"]),
-  html[data-theme="dark"] .bg-white\/95 {
-    background-color: #220B0B !important;
-  }
-
-  html[data-theme="dark"] .bg-\[\#F4F1EC\],
-  html[data-theme="dark"] .bg-\[\#F4F1EC\]\/60,
-  html[data-theme="dark"] .bg-\[\#F4F1EC\]\/70 {
-    background-color: #2E1010 !important;
-  }
-
-  html[data-theme="dark"] .bg-\[\#EAD2AC\]\/25,
-  html[data-theme="dark"] .bg-\[\#EAD2AC\]\/30 {
-    background-color: #321212 !important;
-  }
-
-  html[data-theme="dark"] .border-\[\#E6E0D6\],
-  html[data-theme="dark"] .border-\[\#E6E0D6\]\/70,
-  html[data-theme="dark"] .divide-\[\#E6E0D6\] > :not(:last-child),
-  html[data-theme="dark"] .divide-\[\#E6E0D6\]\/70 > :not(:last-child) {
-    border-color: #421818 !important;
-  }
-
-  html[data-theme="dark"] .border-\[\#560B0B\]\/20,
-  html[data-theme="dark"] .border-\[\#560B0B\]\/25 {
-    border-color: rgba(234, 210, 172, 0.25) !important;
-  }
-
-  html[data-theme="dark"] .text-\[\#2A0E0E\] {
-    color: #F8F5F0 !important;
-  }
-
-  html[data-theme="dark"] .text-\[\#7A6B6B\] {
-    color: #C9B8AE !important;
-  }
-
-  /* Keep Warm Cream buttons/pills dark maroon text, while lifting dark-on-light maroon text to Warm Cream */
-  html[data-theme="dark"] .bg-white.text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-\[\#F4F1EC\].text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-white:not(.bg-\[\#EAD2AC\]) .text-\[\#560B0B\]:not(.bg-\[\#EAD2AC\]):not(.bg-\[\#EAD2AC\] *),
-  html[data-theme="dark"] .bg-\[\#F4F1EC\] .text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-\[\#EAD2AC\]\/25 .text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-\[\#EAD2AC\]\/30 .text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-\[\#EAD2AC\]\/35 .text-\[\#560B0B\],
-  html[data-theme="dark"] nav .text-\[\#560B0B\],
-  html[data-theme="dark"] main > div > .text-\[\#560B0B\] {
-    color: #EAD2AC !important;
-  }
-
-  html[data-theme="dark"] .border-\[\#560B0B\] {
-    border-color: rgba(234, 210, 172, 0.45) !important;
-  }
-
-  html[data-theme="dark"] .bg-white .bg-\[\#EAD2AC\],
-  html[data-theme="dark"] .bg-\[\#EAD2AC\],
-  html[data-theme="dark"] .bg-white .bg-\[\#EAD2AC\] .text-\[\#560B0B\],
-  html[data-theme="dark"] .bg-\[\#EAD2AC\] .text-\[\#560B0B\] {
-    color: #560B0B !important;
-  }
-
-  html[data-theme="dark"] input,
-  html[data-theme="dark"] select,
-  html[data-theme="dark"] textarea {
-    color: #F8F5F0 !important;
-  }
-
-  html[data-theme="dark"] input:focus,
-  html[data-theme="dark"] select:focus,
-  html[data-theme="dark"] textarea:focus {
-    background-color: #361313 !important;
-  }
-
-  html[data-theme="dark"] option {
-    background-color: #220B0B;
-    color: #F8F5F0;
-  }
 }
 
 @media print {
