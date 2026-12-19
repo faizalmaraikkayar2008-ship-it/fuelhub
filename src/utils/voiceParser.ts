@@ -256,6 +256,16 @@ const OUTSTANDING_KEYWORDS = [
 
 const EXPENSE_KEYWORDS = ['expense', 'expenses', 'செலவு', 'செலவுகள்'];
 
+const ACCOUNT_KEYWORDS = [
+  'அக்கவுண்ட்',
+  'அக்கௌன்ட்',
+  'கடன்',
+  'லாரி',
+  'account',
+  'accounts',
+  'credit',
+];
+
 const WATER_KEYWORDS = [
   'distilled water',
   'water',
@@ -564,7 +574,7 @@ function parseOilOrDutyOilCommand(
   normalized: string,
   state: AppState
 ): ParsedOilVoice | ParsedDutyOilVoice | null {
-  const isDutyOil = /(?:duty\s*oil|ட்யூட்டி\s*ஆயில்|loose|லூஸ்|opening|closing|ஓப்பனிங்|குளோசிங்)/.test(
+  const isDutyOil = /(?:duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்|loose|லூஸ்|opening|closing|ஓப்பனிங்|குளோசிங்)/.test(
     normalized
   );
 
@@ -685,17 +695,17 @@ export function parseVoiceCommand(
   }
 
   // --- Global Signal Detection across all 9 modules ---
-  // 1. Pump Reading (opening / closing meter cues)
+  // 1. Pump Reading (opening / closing meter / testing cues)
   if (
-    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}`).test(normalized) &&
-    !/duty\s*oil|ட்யூட்டி\s*ஆயில்/.test(normalized)
+    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|டெஸ்டிங்|testing`).test(normalized) &&
+    !/duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்/.test(normalized)
   ) {
     const pump = parsePumpCommand(normalized, state);
     if (pump) return pump;
   }
 
-  // 2. Denomination (note counts / coins)
-  if (/(?:notes?|நோட்டு|coins?|சில்லறை|நாணயம்)/.test(normalized)) {
+  // 2. Denomination (note counts / coins / பணம்)
+  if (/(?:notes?|நோட்டு|coins?|சில்லறை|நாணயம்|பணம்)/.test(normalized)) {
     const denom = parseDenominationCommand(normalized);
     if (denom) return denom;
   }
@@ -708,7 +718,7 @@ export function parseVoiceCommand(
 
   // 4. Oil & Duty Oil
   const matchedOilName = matchOilName(normalized, state.savedOilNames);
-  if (matchedOilName || /(?:oil|ஆயில்|duty\s*oil|ட்யூட்டி\s*ஆயில்)/.test(normalized)) {
+  if (matchedOilName || /(?:oil|ஆயில்|duty\s*oil|டியூட்டி\s*ஆயில்|ட்யூட்டி\s*ஆயில்)/.test(normalized)) {
     const oil = parseOilOrDutyOilCommand(normalized, state);
     if (oil) return oil;
   }
@@ -732,12 +742,17 @@ export function parseVoiceCommand(
   // 6. Account Credit
   const matchedLorry = matchLorry(normalized, state.savedLorries);
   const matchedFuel = detectFuelType(normalized);
+  const hasAccountKeyword = ACCOUNT_KEYWORDS.some((kw) => normalized.includes(kw));
   const hasLitreWord = /(?:litres?|liters?|ltrs?|லிட்டர்|\d+\s*l\b)/i.test(normalized);
+  const hasExplicitExpenseKw = EXPENSE_KEYWORDS.some((kw) =>
+    normalized.includes(kw)
+  );
 
   if (
+    hasAccountKeyword ||
     matchedLorry ||
-    matchedFuel ||
     hasLitreWord ||
+    (matchedFuel && !hasExplicitExpenseKw) ||
     (preferredContext === 'accounts' &&
       !OUTSTANDING_KEYWORDS.some((k) => normalized.includes(k)) &&
       !matchRecipient(normalized, state.savedRecipients) &&
@@ -770,7 +785,9 @@ export function parseVoiceCommand(
 
   // 7. Duty Payment
   const matchedRecipient = matchRecipient(normalized, state.savedRecipients);
-  const hasUpiWord = /(?:gpay|g pay|upi|ஜிபே|யுபிஐ|duty|ட்யூட்டி)/.test(normalized);
+  const hasUpiWord = /(?:gpay|g pay|upi|ஜிபே|யுபிஐ|duty|டியூட்டி|ட்யூட்டி)/.test(
+    normalized
+  );
   if (matchedRecipient || hasUpiWord || preferredContext === 'dutyPayment') {
     const targetRecipient = matchedRecipient || state.savedRecipients[0];
     if (targetRecipient && valueNum > 0) {

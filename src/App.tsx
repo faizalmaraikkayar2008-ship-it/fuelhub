@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { CalculatorModal } from './components/CalculatorModal';
+import { GlobalFloatingVoiceBar } from './components/GlobalFloatingVoiceBar';
 import { Header } from './components/Header';
 import { PumpSettingsModal } from './components/PumpSettingsModal';
 import { ShiftHistoryModal } from './components/ShiftHistoryModal';
@@ -192,6 +193,15 @@ const FuelHubShell: React.FC = () => {
       <CalculatorModal
         isOpen={isCalculatorOpen}
         onClose={() => setIsCalculatorOpen(false)}
+      />
+
+      <GlobalFloatingVoiceBar
+        onSavedToast={(msg) => {
+          setVoiceSavedToast(msg);
+          window.setTimeout(() => {
+            setVoiceSavedToast((curr) => (curr === msg ? null : curr));
+          }, 3500);
+        }}
       />
 
       <VoiceEntryModal

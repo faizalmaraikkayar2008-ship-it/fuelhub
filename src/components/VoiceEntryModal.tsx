@@ -12,76 +12,19 @@ import type { ActiveTab, Denominations, FuelType } from '../types/fuelHub';
 import { formatCurrency2, round2, toNum } from '../utils/calculations';
 import { getStrings } from '../utils/i18n';
 import {
+  executeParsedVoiceCommand,
+  getSpeechRecognitionCtor,
+  isCommandReadyForAutoSave,
+  type SpeechRecognitionErrorEventLike,
+  type SpeechRecognitionEventLike,
+  type SpeechRecognitionLike,
+} from '../utils/voiceExecutor';
+import {
   detectVoiceSubmitTrigger,
   parseVoiceCommand,
   type ParsedVoiceCommand,
   type VoicePreferredContext,
 } from '../utils/voiceParser';
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  0: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error: string;
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  maxAlternatives: number;
-  onstart: (() => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
-}
-
-function isCommandReadyForAutoSave(cmd: ParsedVoiceCommand): boolean {
-  switch (cmd.kind) {
-    case 'pump':
-      return Boolean(cmd.openingMeter || cmd.closingMeter);
-    case 'account':
-      return cmd.litres > 0 || cmd.amount > 0;
-    case 'oil':
-    case 'water':
-      return cmd.bottles > 0 && cmd.pricePerBottle > 0;
-    case 'dutyOil':
-      return Boolean(cmd.openingReading || cmd.closingReading || cmd.pricePerLitre);
-    case 'paytm':
-      return Boolean(cmd.nightPaytm || cmd.yesterdayPaytm || cmd.extraPaytm);
-    case 'denomination':
-      return Object.keys(cmd.updates).length > 0;
-    case 'dutyPayment':
-    case 'expense':
-    case 'outstanding':
-      return cmd.amount > 0;
-  }
-}
 
 interface VoiceEntryModalProps {
   isOpen: boolean;
@@ -180,147 +123,28 @@ export const VoiceEntryModal: React.FC<VoiceEntryModalProps> = ({
   const executeSaveEntry = useCallback(
     (entry: ParsedVoiceCommand): boolean => {
       const currState = latestStateRef.current;
-      let summaryText = '';
+      const result = executeParsedVoiceCommand(entry, currState, t, {
+        updatePumpReading,
+        togglePumpTesting,
+        addAccountEntry,
+        addOilSale,
+        updateDutyOil,
+        addWaterSale,
+        addDutyPayment,
+        updatePaytm,
+        addOutstanding,
+        addExpense,
+        saveDenominations,
+      });
 
-      if (entry.kind === 'pump') {
-        const pump = currState.pumps.find((p) => p.id === entry.pumpId);
-        if (!pump) return false;
-        if (entry.openingMeter !== undefined) {
-          updatePumpReading(pump.id, 'openingMeter', entry.openingMeter);
-        }
-        if (entry.closingMeter !== undefined) {
-          updatePumpReading(pump.id, 'closingMeter', entry.closingMeter);
-        }
-        if (entry.testingDeduction && !pump.testingDeduction) {
-          togglePumpTesting(pump.id);
-        }
-        const fuelName =
-          pump.fuelType === 'petrol'
-            ? t.petrol
-            : pump.fuelType === 'diesel'
-            ? t.diesel
-            : t.powerPetrol;
-        summaryText = `Voice Entry Saved: ${fuelName} ${t.pumpWord} ${pump.pumpNumber}`;
-        onSavedNavigate?.('home');
-      } else if (entry.kind === 'account') {
-        if (entry.litres <= 0 && entry.amount <= 0) return false;
-        const syncedRate = round2(toNum(currState.fuelPrices[entry.fuelType]));
-        const finalAmount =
-          entry.amount > 0
-            ? round2(entry.amount)
-            : round2(entry.litres * syncedRate);
-
-        if (finalAmount <= 0) {
-          setErrorMsg(
-            'தொகை ₹0 ஆக உள்ளது. முதலில் எரிபொருள் விலையை அமைக்கவும்.'
-          );
-          return false;
-        }
-
-        addAccountEntry({
-          lorryId: entry.lorryId,
-          lorryName: entry.lorryName,
-          vehicleNumber: '',
-          fuelType: entry.fuelType,
-          pumpLabel: entry.pumpLabel,
-          litres: entry.litres > 0 ? String(entry.litres) : '',
-          amount: finalAmount,
-        });
-        summaryText =
-          entry.litres > 0
-            ? `Voice Entry Saved: ${entry.lorryName} - ${entry.litres} L`
-            : `Voice Entry Saved: ${entry.lorryName} - ${formatCurrency2(finalAmount)}`;
-        onSavedNavigate?.('accounts');
-      } else if (entry.kind === 'oil') {
-        if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
-          setErrorMsg('பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.');
-          return false;
-        }
-        addOilSale({
-          oilName: entry.oilName,
-          bottles: entry.bottles,
-          pricePerBottle: entry.pricePerBottle,
-        });
-        summaryText = `Voice Entry Saved: ${entry.oilName} (${entry.bottles}) - ${formatCurrency2(
-          round2(entry.bottles * entry.pricePerBottle)
-        )}`;
-        onSavedNavigate?.('oil');
-      } else if (entry.kind === 'dutyOil') {
-        if (entry.openingReading !== undefined) {
-          updateDutyOil('openingReading', entry.openingReading);
-        }
-        if (entry.closingReading !== undefined) {
-          updateDutyOil('closingReading', entry.closingReading);
-        }
-        if (entry.pricePerLitre !== undefined) {
-          updateDutyOil('pricePerLitre', entry.pricePerLitre);
-        }
-        summaryText = `Voice Entry Saved: ${t.dutyOilTitle}`;
-        onSavedNavigate?.('oil');
-      } else if (entry.kind === 'water') {
-        if (entry.bottles <= 0 || entry.pricePerBottle <= 0) {
-          setErrorMsg('பாட்டில் எண்ணிக்கை மற்றும் தொகையை உள்ளிடவும்.');
-          return false;
-        }
-        addWaterSale({
-          bottles: entry.bottles,
-          pricePerBottle: entry.pricePerBottle,
-        });
-        summaryText = `Voice Entry Saved: ${t.navWater} (${entry.bottles}) - ${formatCurrency2(
-          round2(entry.bottles * entry.pricePerBottle)
-        )}`;
-        onSavedNavigate?.('water');
-      } else if (entry.kind === 'dutyPayment') {
-        if (entry.amount <= 0) return false;
-        addDutyPayment({
-          recipientId: entry.recipientId,
-          recipientName: entry.recipientName,
-          amount: entry.amount,
-        });
-        summaryText = `Voice Entry Saved: ${entry.recipientName} - ${formatCurrency2(
-          entry.amount
-        )}`;
-        onSavedNavigate?.('dutyPayment');
-      } else if (entry.kind === 'paytm') {
-        if (entry.nightPaytm !== undefined) {
-          updatePaytm('nightPaytm', entry.nightPaytm);
-        }
-        if (entry.yesterdayPaytm !== undefined) {
-          updatePaytm('yesterdayPaytm', entry.yesterdayPaytm);
-        }
-        if (entry.extraPaytm !== undefined) {
-          updatePaytm('extraPaytm', entry.extraPaytm);
-        }
-        summaryText = `Voice Entry Saved: ${t.navPaytm}`;
-        onSavedNavigate?.('paytm');
-      } else if (entry.kind === 'outstanding') {
-        if (entry.amount <= 0) return false;
-        addOutstanding(entry.amount);
-        summaryText = `Voice Entry Saved: ${t.navOutstanding} - ${formatCurrency2(
-          entry.amount
-        )}`;
-        onSavedNavigate?.('outstanding');
-      } else if (entry.kind === 'expense') {
-        if (entry.amount <= 0) return false;
-        addExpense(entry.category, entry.amount);
-        summaryText = `Voice Entry Saved: ${entry.category} - ${formatCurrency2(
-          entry.amount
-        )}`;
-        onSavedNavigate?.('expenses');
-      } else if (entry.kind === 'denomination') {
-        const merged: Denominations = {
-          ...currState.denominations,
-          ...entry.updates,
-        };
-        saveDenominations(merged);
-        summaryText = `Voice Entry Saved: ${t.navDenomination}`;
-        onSavedNavigate?.('denomination');
+      if (!result.ok) {
+        setErrorMsg(result.errorMessage);
+        return false;
       }
 
-      if (!summaryText) return false;
-
-      setSavedNotice(summaryText);
-      onSavedToast?.(summaryText);
+      onSavedNavigate?.(result.targetTab);
+      setSavedNotice(result.toastMessage);
+      onSavedToast?.(result.toastMessage);
       stopListening();
       setTranscript('');
       committedTranscriptRef.current = '';
