@@ -479,7 +479,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               {t.pricePerLitre}
             </span>
-            <div className="w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-base font-extrabold tabular-nums text-[#560B0B] pointer-events-none select-none flex items-center">
+            <div className="fh-locked-box w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-base font-extrabold tabular-nums text-[#560B0B] pointer-events-none select-none flex items-center">
               {numericPrice > 0 ? formatCurrency2(numericPrice) : '₹0.00'}
             </div>
             <span className="block text-[11px] font-medium text-[#7A6B6B] mt-1">
@@ -494,7 +494,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           )}
 
           {/* 6. Light-gray rounded pill showing AMOUNT ₹0.00 */}
-          <div className="px-4 py-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
+          <div className="fh-locked-box px-4 py-3 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#7A6B6B]">
               {t.amount}
             </span>

@@ -85,26 +85,44 @@
     color: #F4F4F5;
   }
 
-  /* Page background shell */
-  html[data-theme="dark"] .bg-\[\#F9F7F4\],
-  html[data-theme="dark"] .bg-\[\#F9F7F4\]\/60 {
+  /* Page background shell & soft warm backgrounds */
+  html[data-theme="dark"] [class*="bg-[#F9F7F4]"] {
     background-color: #121214 !important;
   }
 
-  /* Inner cards & modals */
+  /* Main white cards, modals, drawers & containers */
   html[data-theme="dark"] .bg-white:not(.qr-keep-white),
   html[data-theme="dark"] .bg-\[\#FFFFFF\] {
     background-color: #1E1E22 !important;
   }
 
-  /* Secondary rows, summary sub-boxes, inputs */
-  html[data-theme="dark"] .bg-\[\#F4F1EC\],
-  html[data-theme="dark"] .bg-\[\#FAF8F5\],
-  html[data-theme="dark"] .bg-\[\#F3F0EA\] {
+  /* Secondary rows, locked boxes (PRICE / L, PRICE / LITRE, AMOUNT), tables & sub-cards */
+  html[data-theme="dark"] [class*="bg-[#F4F1EC]"],
+  html[data-theme="dark"] [class*="bg-[#FAF8F5]"],
+  html[data-theme="dark"] [class*="bg-[#F3F0EA]"],
+  html[data-theme="dark"] .fh-locked-box {
     background-color: #27272A !important;
+    border-color: #3F3F46 !important;
   }
 
-  html[data-theme="dark"] .bg-\[\#F4F1EC\] input,
+  /* Transparent Cream summary/highlight boxes (LITRES SOLD, FINAL NET SALES, banners) */
+  html[data-theme="dark"] [class*="bg-[#EAD2AC]/"],
+  html[data-theme="dark"] .fh-tinted-summary {
+    background-color: #27272A !important;
+    border-color: rgba(234, 210, 172, 0.35) !important;
+  }
+
+  html[data-theme="dark"] [class*="bg-[#EAD2AC]/"] [class*="text-[#560B0B]"],
+  html[data-theme="dark"] .fh-tinted-summary [class*="text-[#560B0B]"] {
+    color: #EAD2AC !important;
+  }
+
+  html[data-theme="dark"] [class*="bg-[#A3A8A2]/"] {
+    background-color: #27272A !important;
+    color: #F4F4F5 !important;
+  }
+
+  /* All editable inputs, dropdowns & textareas */
   html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
   html[data-theme="dark"] select,
   html[data-theme="dark"] textarea {
@@ -113,14 +131,66 @@
     border-color: #3F3F46 !important;
   }
 
-  /* Subtle dark borders */
-  html[data-theme="dark"] [class*="border-[#E6E0D6]"] {
+  html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):focus,
+  html[data-theme="dark"] select:focus,
+  html[data-theme="dark"] textarea:focus {
+    background-color: #18181B !important;
+    border-color: #EAD2AC !important;
+  }
+
+  html[data-theme="dark"] select option {
+    background-color: #27272A;
+    color: #FFFFFF;
+  }
+
+  html[data-theme="dark"] input::placeholder,
+  html[data-theme="dark"] textarea::placeholder {
+    color: #A1A1AA !important;
+    opacity: 1 !important;
+  }
+
+  /* Status & alert surfaces */
+  html[data-theme="dark"] .bg-red-50,
+  html[data-theme="dark"] .bg-red-100 {
+    background-color: rgba(220, 38, 38, 0.18) !important;
+  }
+
+  html[data-theme="dark"] .border-red-200 {
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+
+  html[data-theme="dark"] .text-red-900 {
+    color: #FCA5A5 !important;
+  }
+
+  html[data-theme="dark"] .bg-emerald-50 {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+  }
+
+  html[data-theme="dark"] .border-emerald-200 {
+    border-color: rgba(52, 211, 153, 0.35) !important;
+  }
+
+  html[data-theme="dark"] .text-emerald-700 {
+    color: #6EE7B7 !important;
+  }
+
+  /* Borders & table row dividers */
+  html[data-theme="dark"] [class*="border-[#E6E0D6]"],
+  html[data-theme="dark"] [class*="border-[#560B0B]/"] {
+    border-color: #3F3F46 !important;
+  }
+
+  html[data-theme="dark"] .border-\[\#560B0B\]:not(.bg-\[\#560B0B\]):not([class*="from-[#560B0B]"]) {
+    border-color: #EAD2AC !important;
+  }
+
+  html[data-theme="dark"] [class*="divide-[#E6E0D6]"] > :not([hidden]) ~ :not([hidden]) {
     border-color: #323238 !important;
   }
 
-  /* Primary dark text -> Crisp white (excluding Header silver bar & Cream badges) */
-  html[data-theme="dark"] :not(header):not(header *):not([class*="bg-[#EAD2AC]"]) > .text-\[\#2A0E0E\],
-  html[data-theme="dark"] .text-\[\#2A0E0E\]:not([class*="bg-[#EAD2AC]"]),
+  /* Primary dark text -> Crisp white (excluding Silver-Grey Header bar & solid Warm Cream pills) */
+  html[data-theme="dark"] .text-\[\#2A0E0E\],
   html[data-theme="dark"] .text-\[\#4B3636\],
   html[data-theme="dark"] .text-\[\#6B5A5A\],
   html[data-theme="dark"] .text-\[\#0F172A\],
@@ -128,24 +198,32 @@
     color: #F4F4F5 !important;
   }
 
-  /* Muted label text -> Cool silver */
+  /* Muted label text -> Readable light-zinc silver */
   html[data-theme="dark"] .text-\[\#7A6B6B\],
   html[data-theme="dark"] .text-\[\#6B5B5B\] {
     color: #A1A1AA !important;
   }
 
-  /* Maroon text sitting on dark card surfaces -> Warm Champagne Cream for high contrast */
-  html[data-theme="dark"] .bg-white:not(.qr-keep-white) .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
-  html[data-theme="dark"] .bg-\[\#F4F1EC\] .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
-  html[data-theme="dark"] .bg-\[\#F9F7F4\] .text-\[\#560B0B\]:not([class*="bg-[#EAD2AC]"]),
-  html[data-theme="dark"] main > div > .text-\[\#560B0B\] {
+  /* Maroon accent text on dark surfaces -> Warm Champagne Cream (#EAD2AC) for sharp contrast */
+  html[data-theme="dark"] .bg-white:not(.qr-keep-white) [class*="text-[#560B0B]"],
+  html[data-theme="dark"] [class*="bg-[#F4F1EC]"] [class*="text-[#560B0B]"],
+  html[data-theme="dark"] [class*="bg-[#F9F7F4]"] [class*="text-[#560B0B]"],
+  html[data-theme="dark"] .fh-locked-box,
+  html[data-theme="dark"] main > div > [class*="text-[#560B0B]"] {
     color: #EAD2AC !important;
   }
 
-  /* Keep explicit Warm Cream buttons/pills readable with Maroon ink */
-  html[data-theme="dark"] [class*="bg-[#EAD2AC]"],
-  html[data-theme="dark"] [class*="bg-[#EAD2AC]"] .text-\[\#560B0B\] {
+  /* Solid Warm Cream pills/buttons/cards keep Dark Maroon ink (higher specificity than dark-card overrides) */
+  html[data-theme="dark"] body .bg-\[\#EAD2AC\],
+  html[data-theme="dark"] body .bg-\[\#EAD2AC\] [class*="text-[#560B0B]"],
+  html[data-theme="dark"] body .bg-\[\#EAD2AC\] .text-\[\#2A0E0E\] {
     color: #560B0B !important;
+  }
+
+  /* Solid Maroon cards/buttons keep crisp Warm Cream / White text */
+  html[data-theme="dark"] .bg-\[\#560B0B\],
+  html[data-theme="dark"] [class*="from-[#560B0B]"] {
+    color: #EAD2AC !important;
   }
 
   /* Bottom Navigation dark bar */
@@ -156,6 +234,11 @@
 
   html[data-theme="dark"] nav[aria-label="Primary Navigation"] .text-\[\#560B0B\] {
     color: #EAD2AC !important;
+  }
+
+  /* Keep Header top bar (#A3A8A2) charcoal text & dark theme dropdown crisp */
+  html[data-theme="dark"] header {
+    background-color: #A3A8A2 !important;
   }
 }
 

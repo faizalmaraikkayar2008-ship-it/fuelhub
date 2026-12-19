@@ -194,7 +194,7 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               {t.pricePerL}
             </span>
-            <div className="w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-[#560B0B] font-extrabold text-base tabular-nums pointer-events-none select-none flex items-center">
+            <div className="fh-locked-box w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC]/85 border border-[#E6E0D6] text-[#560B0B] font-extrabold text-base tabular-nums pointer-events-none select-none flex items-center">
               {unitPrice > 0 ? formatCurrency2(unitPrice) : '₹0.00'}
             </div>
           </div>
@@ -203,7 +203,7 @@ export const HomeTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B] mb-1">
               {t.litresSold}
             </span>
-            <div className="w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
+            <div className="fh-tinted-summary w-full min-h-[46px] px-3 py-1.5 rounded-[12px] bg-[#EAD2AC]/25 border border-[#560B0B]/20 flex flex-col justify-center">
               <span className="text-sm font-black text-[#560B0B] tabular-nums leading-tight">
                 {formatLitres2(calc.litresSold)}
               </span>
