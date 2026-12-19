@@ -905,7 +905,7 @@ function renderReportToCanvas(
   // Footer
   y += 22;
   if (!dryRun) {
-    drawText(ctx, 'Fuel Hub • https://fuelhub-one.vercel.app', width / 2, y + 8, {
+    drawText(ctx, 'Your Business, Our Technology.', width / 2, y + 8, {
       size: 14,
       weight: '700',
       color: '#7A6B6B',

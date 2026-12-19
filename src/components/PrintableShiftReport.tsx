@@ -362,6 +362,11 @@ export const PrintableShiftReport: React.FC<{ data: PrintableShiftData }> = ({
           </div>
         </div>
       </div>
+
+      {/* Footer Tagline */}
+      <div className="pt-3 text-center text-[11px] font-bold text-[#7A6B6B]">
+        Your Business, Our Technology.
+      </div>
     </div>
   );
 };
