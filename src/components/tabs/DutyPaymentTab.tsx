@@ -59,21 +59,21 @@ export const DutyPaymentTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     return list;
   }, [state.savedRecipients, editingPaymentId, selectedRecipientId, state.dutyPayments]);
 
-  // Line-by-line recipient totals (saved recipients + any entry-only recipients from deleted names)
+  // Line-by-line recipient totals (Owner GPay, MD Cash, Matram GPay, Manager UPI + custom + any entry recipients)
   const recipientTotals = useMemo(() => {
-    const ordered: { id: string; name: string; isSaved: boolean }[] = [];
+    const ordered: { id: string; name: string }[] = [];
     const seen = new Set<string>();
 
     for (const r of state.savedRecipients) {
       if (!seen.has(r.id)) {
         seen.add(r.id);
-        ordered.push({ id: r.id, name: r.name, isSaved: true });
+        ordered.push({ id: r.id, name: r.name });
       }
     }
     for (const p of state.dutyPayments) {
       if (!seen.has(p.recipientId)) {
         seen.add(p.recipientId);
-        ordered.push({ id: p.recipientId, name: p.recipientName, isSaved: false });
+        ordered.push({ id: p.recipientId, name: p.recipientName });
       }
     }
 
@@ -88,7 +88,6 @@ export const DutyPaymentTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     return ordered.map((item) => ({
       id: item.id,
       name: item.name,
-      isSaved: item.isSaved,
       total: totalsMap.get(item.id) || 0,
     }));
   }, [state.savedRecipients, state.dutyPayments]);
@@ -181,6 +180,20 @@ export const DutyPaymentTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                 {t.cancelEdit}
               </button>
             )}
+            {state.savedRecipients.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteRcpt(null);
+                  setRenamingId(null);
+                  setIsManageOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-xs font-bold text-[#2A0E0E] hover:text-[#560B0B] cursor-pointer shrink-0"
+              >
+                <Settings2 className="w-3.5 h-3.5" />
+                <span>{t.manage}</span>
+              </button>
+            )}
             {onOpenVoiceEntry && (
               <button
                 type="button"
@@ -268,7 +281,7 @@ export const DutyPaymentTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         </div>
       </section>
 
-      {/* Card 2: RECIPIENT TOTALS (with direct Delete option for all recipients + 5s Undo) */}
+      {/* Card 2: RECIPIENT TOTALS */}
       <section className="bg-white rounded-[16px] border border-[#E6E0D6] shadow-[0_2px_10px_rgba(86,11,11,0.04)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E6E0D6]">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6B6B]">
@@ -287,33 +300,16 @@ export const DutyPaymentTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             recipientTotals.map((item) => (
               <div
                 key={item.id}
-                className="px-4 py-2.5 flex items-center justify-between gap-2 text-sm"
+                className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
               >
                 <span className="font-bold text-[#2A0E0E] truncate">{item.name}</span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`font-black tabular-nums ${
-                      item.total > 0 ? 'text-[#560B0B]' : 'text-[#7A6B6B]'
-                    }`}
-                  >
-                    {formatCurrency2(item.total)}
-                  </span>
-                  {item.isSaved && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selectedRecipientId === item.id) {
-                          setSelectedRecipientId('');
-                        }
-                        deleteRecipient(item.id);
-                      }}
-                      aria-label={`Delete recipient ${item.name}`}
-                      className="p-1.5 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#7A6B6B] hover:text-[#DC2626] transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <span
+                  className={`font-black tabular-nums shrink-0 ${
+                    item.total > 0 ? 'text-[#560B0B]' : 'text-[#7A6B6B]'
+                  }`}
+                >
+                  {formatCurrency2(item.total)}
+                </span>
               </div>
             ))
           )}
