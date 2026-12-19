@@ -106,7 +106,7 @@ export type VoiceExecuteResult =
 export function executeParsedVoiceCommand(
   entry: ParsedVoiceCommand,
   state: AppState,
-  t: AppStrings,
+  _t: AppStrings,
   actions: VoiceMutationActions
 ): VoiceExecuteResult {
   if (entry.kind === 'pump') {
@@ -125,19 +125,28 @@ export function executeParsedVoiceCommand(
     }
     const fuelName =
       pump.fuelType === 'petrol'
-        ? t.petrol
+        ? 'Petrol'
         : pump.fuelType === 'diesel'
-        ? t.diesel
-        : t.powerPetrol;
-    const parts: string[] = [];
-    if (entry.openingMeter !== undefined) parts.push(`Opening ${entry.openingMeter}`);
-    if (entry.closingMeter !== undefined) parts.push(`Closing ${entry.closingMeter}`);
-    if (entry.testingDeduction) parts.push('-5 L Test');
-    const detail = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+        ? 'Diesel'
+        : 'Power Petrol';
+    let toastMessage = `Saved: ${fuelName} Pump ${pump.pumpNumber}`;
+    if (entry.openingMeter !== undefined && entry.closingMeter === undefined && !entry.testingDeduction) {
+      toastMessage = `Saved: ${fuelName} Pump ${pump.pumpNumber} Opening - ${entry.openingMeter}`;
+    } else if (entry.closingMeter !== undefined && entry.openingMeter === undefined && !entry.testingDeduction) {
+      toastMessage = `Saved: ${fuelName} Pump ${pump.pumpNumber} Closing - ${entry.closingMeter}`;
+    } else {
+      const parts: string[] = [];
+      if (entry.openingMeter !== undefined) parts.push(`Opening - ${entry.openingMeter}`);
+      if (entry.closingMeter !== undefined) parts.push(`Closing - ${entry.closingMeter}`);
+      if (entry.testingDeduction) parts.push('-5 L Test');
+      if (parts.length > 0) {
+        toastMessage = `Saved: ${fuelName} Pump ${pump.pumpNumber} (${parts.join(', ')})`;
+      }
+    }
     return {
       ok: true,
       targetTab: 'home',
-      toastMessage: `Saved to Pump Reading: ${fuelName} Pump ${pump.pumpNumber}${detail}`,
+      toastMessage,
     };
   }
 

@@ -447,9 +447,11 @@ function resolvePumpAndPrice(
   };
 }
 
-const PUMP_OPEN_KW = '(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஓப்பன்|ஓபன்|ஆரம்பம்|ஆரம்ப)';
+const PUMP_OPEN_KW =
+  '(?:opening|open|ஓப்பனிங்|ஓபனிங்|ஒப்பனிங்|ஓப்பன்|ஓபன்|ஆரம்பம்|ஆரம்ப)';
 const PUMP_CLOSE_KW =
-  '(?:closing|close|குளோசிங்|க்ளோசிங்|குலோசிங்|க்லோசிங்|குளோஸ்|க்ளோஸ்|இறுதி|முடிவு)';
+  '(?:closing|close|குளோசிங்|க்ளோசிங்|குலோசிங்|க்லோசிங்|குளோஸிங்|க்ளோஸிங்|கிளோசிங்|கிலோசிங்|கிளோஸிங்|குளோஸ்|க்ளோஸ்|கிளோஸ்|குலோஸ்|க்லோஸ்|இறுதி|முடிவு)';
+const PUMP_WORD_KW = '(?:pump|pumps|பம்ப்|பம்பு|பம்ப்ஸ்|nozzle|நாசில்)';
 const PUMP_METER_FILLER =
   '(?:meter|reading|no|number|மீட்டர்|ரீடிங்|எண்|நம்பர்)';
 const DUTY_OIL_KW =
@@ -472,10 +474,14 @@ function extractMeterValue(
   return m[1].replace(/\s+/g, '');
 }
 
-function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice | null {
+function parsePumpCommand(
+  normalized: string,
+  state: AppState,
+  allowPendingNoMeter = false
+): ParsedPumpVoice | null {
   const fuelType = detectFuelType(normalized) || 'petrol';
   const pumpMatch =
-    normalized.match(/(?:pump|பம்ப்|பம்பு|nozzle|நாசில்)\s*(\d+)/) ||
+    normalized.match(new RegExp(`${PUMP_WORD_KW}\\s*(\\d+)`)) ||
     normalized.match(
       new RegExp(
         `(?:petrol|diesel|power\\s*petrol|பெட்ரோல்|டீசல்|பவர்\\s*பெட்ரோல்|பவர்)\\s*(\\d+)\\s*(?:${PUMP_OPEN_KW}|${PUMP_CLOSE_KW})`
@@ -499,7 +505,9 @@ function parsePumpCommand(normalized: string, state: AppState): ParsedPumpVoice 
   const closingMeter = extractMeterValue(withoutPumpIndex, normalized, PUMP_CLOSE_KW);
   const testingMentioned = /(?:testing|test|-5\s*l|டெஸ்டிங்)/.test(normalized);
 
-  if (!openingMeter && !closingMeter && !testingMentioned) return null;
+  if (!openingMeter && !closingMeter && !testingMentioned && !allowPendingNoMeter) {
+    return null;
+  }
 
   return {
     kind: 'pump',
@@ -694,12 +702,40 @@ export function parseVoiceCommand(
   const normalized = normalizeTranscript(rawTranscript);
   if (!normalized) return null;
 
-  // --- Context-Locked Routing when launched directly from a specific page ---
-  if (preferredContext === 'home' && !new RegExp(DUTY_OIL_KW).test(normalized)) {
-    const pump = parsePumpCommand(normalized, state);
+  // --- Global Signal Detection across all 9 modules ---
+  // 1. Dedicated Duty Oil Routing (checked before Pump Reading so "டியூட்டி ஆயில் ஓப்பனிங்" never routes to Petrol Pump)
+  if (new RegExp(DUTY_OIL_KW).test(normalized)) {
+    const dutyOil = parseOilOrDutyOilCommand(normalized, state);
+    if (dutyOil) return dutyOil;
+  }
+
+  // 2. STRICT Pump Reading Priority Routing ("பம்ப்", "pump", "ஓப்பனிங்", "opening", "குளோசிங்", "closing")
+  // Checked BEFORE Accounts & all fallbacks so meter commands never fall back into Accounts
+  const matchedLorry = matchLorry(normalized, state.savedLorries);
+  const hasAccountKeyword = ACCOUNT_KEYWORDS.some((kw) => normalized.includes(kw));
+  const hasOpenOrCloseCue = new RegExp(
+    `${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|டெஸ்டிங்|testing`
+  ).test(normalized);
+  const hasPumpWord = new RegExp(PUMP_WORD_KW).test(normalized);
+
+  const matchedFuel = detectFuelType(normalized);
+  const isOilTabMeterCommand =
+    preferredContext === 'oil' && !hasPumpWord && !matchedFuel;
+
+  if (
+    !isOilTabMeterCommand &&
+    (hasOpenOrCloseCue || (hasPumpWord && !hasAccountKeyword && !matchedLorry))
+  ) {
+    const pump = parsePumpCommand(normalized, state, true);
     if (pump) return pump;
   }
 
+  if (preferredContext === 'home' && !new RegExp(DUTY_OIL_KW).test(normalized)) {
+    const pump = parsePumpCommand(normalized, state, true);
+    if (pump) return pump;
+  }
+
+  // --- Context-Locked Routing for single-section buttons ---
   if (preferredContext === 'denomination') {
     const denom = parseDenominationCommand(normalized);
     if (denom) return denom;
@@ -718,21 +754,6 @@ export function parseVoiceCommand(
   if (preferredContext === 'oil') {
     const oil = parseOilOrDutyOilCommand(normalized, state);
     if (oil) return oil;
-  }
-
-  // --- Global Signal Detection across all 9 modules ---
-  // 1. Dedicated Duty Oil Routing (always check before Pump Reading so "டியூட்டி ஆயில் ஓப்பனிங்" never routes to Petrol Pump!)
-  if (new RegExp(DUTY_OIL_KW).test(normalized)) {
-    const dutyOil = parseOilOrDutyOilCommand(normalized, state);
-    if (dutyOil) return dutyOil;
-  }
-
-  // 2. Pump Reading (opening / closing meter / testing cues)
-  if (
-    new RegExp(`${PUMP_OPEN_KW}|${PUMP_CLOSE_KW}|டெஸ்டிங்|testing`).test(normalized)
-  ) {
-    const pump = parsePumpCommand(normalized, state);
-    if (pump) return pump;
   }
 
   // 3. Denomination (note counts / coins / பணம்)
@@ -770,20 +791,10 @@ export function parseVoiceCommand(
     : numbers;
   const valueNum = nonPumpNumbers[0] ?? primaryNumber;
 
-  // 6. Account Credit
-  const matchedLorry = matchLorry(normalized, state.savedLorries);
-  const matchedFuel = detectFuelType(normalized);
-  const hasAccountKeyword = ACCOUNT_KEYWORDS.some((kw) => normalized.includes(kw));
-  const hasLitreWord = /(?:litres?|liters?|ltrs?|லிட்டர்|\d+\s*l\b)/i.test(normalized);
-  const hasExplicitExpenseKw = EXPENSE_KEYWORDS.some((kw) =>
-    normalized.includes(kw)
-  );
-
+  // 6. Account Credit (STRICT GUARD: only when explicit Account keyword or saved Account name is spoken, or launched from Accounts Speak)
   if (
     hasAccountKeyword ||
     matchedLorry ||
-    hasLitreWord ||
-    (matchedFuel && !hasExplicitExpenseKw) ||
     (preferredContext === 'accounts' &&
       !OUTSTANDING_KEYWORDS.some((k) => normalized.includes(k)) &&
       !matchRecipient(normalized, state.savedRecipients) &&
