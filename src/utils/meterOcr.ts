@@ -342,19 +342,19 @@ function computeOtsuThreshold(grayValues: Uint8Array): number {
 }
 
 /**
- * Separable Gaussian blur (`radiusMode`: '1.5px' or '2.5px') on grayscale intensities
- * so broken 7-segment LCD bars fuse solidly before thresholding.
+ * Separable Gaussian blur (`radiusMode`: '0.8px' or '1.5px') on grayscale intensities.
+ * Subtle 0.8px keeps closely spaced seven-segment digits (e.g., `59`) sharp without splitting `9` into `89`.
  */
 function blurGrayscale(
   src: Uint8Array,
   w: number,
   h: number,
-  radiusMode: '1.5px' | '2.5px'
+  radiusMode: '0.8px' | '1.5px'
 ): Uint8Array {
   const kernel =
-    radiusMode === '2.5px'
-      ? [0.05, 0.12, 0.2, 0.26, 0.2, 0.12, 0.05] // 7-tap (~2.5px blur)
-      : [0.08, 0.22, 0.4, 0.22, 0.08]; // 5-tap (~1.5px blur)
+    radiusMode === '1.5px'
+      ? [0.08, 0.22, 0.4, 0.22, 0.08] // 5-tap (~1.5px blur)
+      : [0.12, 0.76, 0.12]; // 3-tap subtle ~0.8px blur
   const half = (kernel.length - 1) >> 1;
 
   const temp = new Float32Array(w * h);
@@ -448,10 +448,8 @@ function findRowSplitY(
 }
 
 /**
- * Renders 3 contrast/blur + 1px morphological stroke-thickening variations for a single LCD zone:
- * 1) 1.5px blur + standard Otsu threshold + 1px dark dilation
- * 2) 2.5px blur + bright bias (+18) threshold + 1px dark dilation (fuses faint/gapped segments)
- * 3) 1.5px blur + dark bias (-16) threshold + 1px dark dilation (protects shadowed areas)
+ * Renders 3 sharper contrast/blur variations for a single LCD zone using subtle 0.8px blur
+ * (and one mild 1.5px fallback) so closely spaced seven-segment digits stay sharp and never split.
  */
 function renderZoneThreeVariations(
   img: HTMLImageElement,
@@ -492,15 +490,15 @@ function renderZoneThreeVariations(
     );
   }
 
+  const blurred08 = blurGrayscale(baseGray, targetW, targetH, '0.8px');
   const blurred15 = blurGrayscale(baseGray, targetW, targetH, '1.5px');
-  const blurred25 = blurGrayscale(baseGray, targetW, targetH, '2.5px');
+  const otsu08 = computeOtsuThreshold(blurred08);
   const otsu15 = computeOtsuThreshold(blurred15);
-  const otsu25 = computeOtsuThreshold(blurred25);
 
-  const specs: { buf: Uint8Array; cutoff: number }[] = [
-    { buf: blurred15, cutoff: Math.min(220, otsu15 + 4) },
-    { buf: blurred25, cutoff: Math.min(232, otsu25 + 18) },
-    { buf: blurred15, cutoff: Math.max(40, otsu15 - 16) },
+  const specs: { buf: Uint8Array; cutoff: number; dilate: boolean }[] = [
+    { buf: blurred08, cutoff: Math.min(220, otsu08 + 2), dilate: false },
+    { buf: blurred08, cutoff: Math.max(40, otsu08 - 12), dilate: false },
+    { buf: blurred15, cutoff: Math.min(228, otsu15 + 12), dilate: true },
   ];
 
   const pad = 24;
@@ -524,27 +522,30 @@ function renderZoneThreeVariations(
       binary[i] = spec.buf[i] <= spec.cutoff ? 1 : 0;
     }
 
-    // 1px 4-connected morphological dilation on foreground ink to fuse broken 7-segment gaps
-    const dilated = new Uint8Array(binary);
-    for (let y = 1; y < targetH - 1; y++) {
-      for (let x = 1; x < targetW - 1; x++) {
-        const idx = y * targetW + x;
-        if (
-          binary[idx] === 1 ||
-          binary[idx - 1] === 1 ||
-          binary[idx + 1] === 1 ||
-          binary[idx - targetW] === 1 ||
-          binary[idx + targetW] === 1
-        ) {
-          dilated[idx] = 1;
+    let finalMask = binary;
+    if (spec.dilate) {
+      const dilated = new Uint8Array(binary);
+      for (let y = 1; y < targetH - 1; y++) {
+        for (let x = 1; x < targetW - 1; x++) {
+          const idx = y * targetW + x;
+          if (
+            binary[idx] === 1 ||
+            binary[idx - 1] === 1 ||
+            binary[idx + 1] === 1 ||
+            binary[idx - targetW] === 1 ||
+            binary[idx + targetW] === 1
+          ) {
+            dilated[idx] = 1;
+          }
         }
       }
+      finalMask = dilated;
     }
 
     const workFrame = workCtx.createImageData(targetW, targetH);
     const outPixels = workFrame.data;
     for (let i = 0; i < pixelCount; i++) {
-      const val = dilated[i] === 1 ? 0 : 255;
+      const val = finalMask[i] === 1 ? 0 : 255;
       const p = i * 4;
       outPixels[p] = val;
       outPixels[p + 1] = val;
@@ -897,57 +898,71 @@ export function resolveFourZoneMeterValues(params: {
       (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
   );
 
-  // 1. Cross-checked pair between Zone 2 (Litres) and Zone 1 (Amount)
-  if (z1Agg.length > 0 && z2Agg.length > 0) {
-    let bestPair: { litres: number; amount: number; err: number; votes: number } | null =
-      null;
+  // 1. Validate Zone 2 (Litres) against Amount / Rate (`expectedLitres`) + 10x / 100x decimal-shift fix
+  const primaryAmt =
+    z1Agg.find((e) => e.cand.decimals === 2 && e.cand.num >= 20) ||
+    z1Agg.find((e) => e.cand.num >= 20);
 
-    for (const z2 of z2Agg) {
-      if (z2.cand.num <= 0 || z2.cand.num >= 2000) continue;
-      for (const z1 of z1Agg) {
-        if (z1.cand.num <= z2.cand.num) continue;
-        if (priceP && priceP > 10) {
-          const err = Math.abs(z2.cand.num * priceP - z1.cand.num);
-          const tol = Math.max(15, z1.cand.num * 0.04);
-          const votes = z1.votes + z2.votes;
-          if (
-            err <= tol &&
-            (!bestPair ||
-              votes > bestPair.votes ||
-              (votes === bestPair.votes && err < bestPair.err))
-          ) {
-            bestPair = {
-              litres: z2.cand.num,
-              amount: z1.cand.num,
-              err,
-              votes,
+  if (primaryAmt && priceP && priceP > 10) {
+    const amountVal = primaryAmt.cand.num;
+    const expectedLitres = Number((amountVal / priceP).toFixed(2));
+
+    if (Number.isFinite(expectedLitres) && expectedLitres > 0 && expectedLitres < 2000) {
+      let bestLitres: { value: number; diff: number } | null = null;
+
+      for (const z2 of z2Agg) {
+        // Test raw OCR reading plus 10x / 100x / 0.1x shifted decimal variants
+        // e.g., raw 1245.89 -> /10 = 124.589 -> 124.59 matching expectedLitres = 124.59
+        const shiftedVariants = [
+          z2.cand.num,
+          z2.cand.num / 10,
+          z2.cand.num / 100,
+          z2.cand.num * 10,
+        ];
+
+        for (const variant of shiftedVariants) {
+          if (variant <= 0 || variant >= 2000) continue;
+          const roundedVariant = Number(variant.toFixed(2));
+          const diff = Math.abs(roundedVariant - expectedLitres);
+          // Within 1.0 L: if very close (<= 0.15 L), lock shifted/verified OCR value; else use Amount/Rate
+          if (diff <= 1.0 && (!bestLitres || diff < bestLitres.diff)) {
+            bestLitres = {
+              value: diff <= 0.15 ? roundedVariant : expectedLitres,
+              diff,
             };
-          }
-        } else {
-          const ratio = z1.cand.num / z2.cand.num;
-          if (ratio >= 40 && ratio <= 200) {
-            bestPair = {
-              litres: z2.cand.num,
-              amount: z1.cand.num,
-              err: 0,
-              votes: z1.votes + z2.votes,
-            };
-            break;
           }
         }
       }
-    }
 
-    if (bestPair) {
+      // If Zone 2 matched/shifted within <= 1.0 L use it; if |ocrLitres - expectedLitres| > 1.0
+      // (or Zone 2 was unreadable), use Number((Amount / Rate).toFixed(2)) so LITRES & AMOUNT match 100%
       return {
-        detectedLitres: bestPair.litres.toFixed(2),
-        detectedAmount: bestPair.amount.toFixed(2),
+        detectedLitres: (bestLitres ? bestLitres.value : expectedLitres).toFixed(2),
+        detectedAmount: amountVal.toFixed(2),
         detectedFuelType: matchedFuelType,
       };
     }
   }
 
-  // 2. If Zone 2 (Litres) returned a clean valid decimal (`0 < L < 2000`), use it directly
+  // 2. When Rate wasn't known, cross-check realistic Amount/Litres ratio between Zone 1 and Zone 2
+  if (z1Agg.length > 0 && z2Agg.length > 0) {
+    for (const z2 of z2Agg) {
+      if (z2.cand.num <= 0 || z2.cand.num >= 2000) continue;
+      for (const z1 of z1Agg) {
+        if (z1.cand.num <= z2.cand.num) continue;
+        const ratio = z1.cand.num / z2.cand.num;
+        if (ratio >= 40 && ratio <= 200) {
+          return {
+            detectedLitres: z2.cand.num.toFixed(2),
+            detectedAmount: z1.cand.num.toFixed(2),
+            detectedFuelType: matchedFuelType,
+          };
+        }
+      }
+    }
+  }
+
+  // 3. When Zone 1 Amount wasn't captured, use clean Zone 2 decimal
   const z2CleanDecimal = z2Agg.find(
     (entry) =>
       entry.cand.decimals > 0 &&
@@ -963,21 +978,6 @@ export function resolveFourZoneMeterValues(params: {
           : null,
       detectedFuelType: matchedFuelType,
     };
-  }
-
-  // 3. If Zone 2 was unreadable while Zone 1 (Amount) is readable -> compute Zone1Amount / activeFuelPrice
-  const z1Primary =
-    z1Agg.find((e) => e.cand.decimals === 2 && e.cand.num >= 20) ||
-    z1Agg.find((e) => e.cand.num >= 20);
-  if (z1Primary && priceP && priceP > 10) {
-    const calcL = Number((z1Primary.cand.num / priceP).toFixed(2));
-    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
-      return {
-        detectedLitres: calcL.toFixed(2),
-        detectedAmount: z1Primary.cand.num.toFixed(2),
-        detectedFuelType: matchedFuelType,
-      };
-    }
   }
 
   // 4. Final fallback: cross-check full Pass 1 text numbers
