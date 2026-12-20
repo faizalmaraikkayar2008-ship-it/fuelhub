@@ -331,9 +331,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
       if (result.meterPhotoIndex !== null) {
         setOcrMeterIndex(startIdx + result.meterPhotoIndex);
-        if (result.volumeStripPreviewDataUrl) {
-          setVolumeStripPreviewUrl(result.volumeStripPreviewDataUrl);
-        }
+        setVolumeStripPreviewUrl(result.volumeStripPreviewDataUrl ?? null);
 
         if (result.detectedFuelType) {
           setFuelType(result.detectedFuelType);
@@ -371,7 +369,11 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           setOcrReadBadge('');
           setOcrStatusMsg(
             state.language === 'ta'
-              ? 'மீட்டர் படம் கண்டறியப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
+              ? result.volumeStripPreviewDataUrl
+                ? 'மீட்டர் படம் கண்டறியப்பட்டது — மேலே உள்ள VOLUME (L) அளவைப் பார்த்து லிட்டரை உள்ளிடவும்'
+                : 'மீட்டர் படம் கண்டறியப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
+              : result.volumeStripPreviewDataUrl
+              ? 'Meter detected — read VOLUME (L) strip above & enter Litres'
               : 'Meter photo tagged — enter Litres manually'
           );
         }
