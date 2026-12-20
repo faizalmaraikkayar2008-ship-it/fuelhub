@@ -500,14 +500,14 @@ function isolateVolumeRowCanvas(lcdCanvas: HTMLCanvasElement): HTMLCanvasElement
   if (!ctx) return null;
 
   const { data } = ctx.getImageData(0, 0, w, h);
-  const gray = new Uint8Array(w * h);
+  // Use Red channel (`pixel.r`) so bluish-white backlit LCD digits retain maximum contrast
+  const redChannel = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
-    const p = i * 4;
-    gray[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+    redChannel[i] = data[i * 4];
   }
 
   const bin = removeBorderTouchingAndSpeckles(
-    adaptiveLocalBinarize(gray, w, h, 0.12),
+    adaptiveLocalBinarize(redChannel, w, h, 0.11),
     w,
     h
   );
@@ -739,10 +739,15 @@ function decodeStrictSevenSegmentDigit(
   y0: number,
   x1: number,
   y1: number
-): { digit: string; isCleanBitmask: boolean } {
+): { digit: string; isCleanBitmask: boolean; isNarrowOne: boolean } {
   const bw = x1 - x0 + 1;
   const bh = y1 - y0 + 1;
   const aspectRatio = bw / Math.max(1, bh);
+
+  // Strict Digit Aspect-Ratio Rule: any full-height narrow column (`width / height < 0.38`) is ALWAYS '1'
+  if (aspectRatio < 0.38) {
+    return { digit: '1', isCleanBitmask: true, isNarrowOne: true };
+  }
 
   const sampleZone = (rx0: number, ry0: number, rx1: number, ry1: number): number => {
     const sx0 = Math.max(x0, Math.floor(x0 + rx0 * bw));
@@ -760,12 +765,6 @@ function decodeStrictSevenSegmentDigit(
     return total > 0 ? dark / total : 0;
   };
 
-  // Narrow `'1'` check
-  const topLeftInk = sampleZone(0.0, 0.0, 0.45, 0.25);
-  if (aspectRatio < 0.35 && topLeftInk < 0.25) {
-    return { digit: '1', isCleanBitmask: true };
-  }
-
   const densities: [number, number, number, number, number, number, number] = [
     sampleZone(0.26, 0.0, 0.74, 0.2), // a
     sampleZone(0.74, 0.14, 1.0, 0.44), // b
@@ -781,10 +780,10 @@ function decodeStrictSevenSegmentDigit(
   const bitmask = densities.map((d) => (d >= onCutoff ? '1' : '0')).join('');
 
   if (BITMASK_TO_DIGIT[bitmask]) {
-    return { digit: BITMASK_TO_DIGIT[bitmask], isCleanBitmask: true };
+    return { digit: BITMASK_TO_DIGIT[bitmask], isCleanBitmask: true, isNarrowOne: false };
   }
 
-  return { digit: '?', isCleanBitmask: false };
+  return { digit: '?', isCleanBitmask: false, isNarrowOne: false };
 }
 
 /**
@@ -795,7 +794,7 @@ export function decodeGeometricRowStrict(
   rawBinary: Uint8Array,
   w: number,
   h: number
-): { reading: string | null; allBitmasksClean: boolean } {
+): { reading: string | null; allBitmasksClean: boolean; hasNarrowOne: boolean } {
   const rowCounts = new Int32Array(h);
   for (let y = 0; y < h; y++) {
     let c = 0;
@@ -830,7 +829,9 @@ export function decodeGeometricRowStrict(
 
   const minBandH = Math.max(12, Math.round(h * 0.25));
   const validBands = bands.filter((b) => b.y1 - b.y0 + 1 >= minBandH);
-  if (validBands.length === 0) return { reading: null, allBitmasksClean: false };
+  if (validBands.length === 0) {
+    return { reading: null, allBitmasksClean: false, hasNarrowOne: false };
+  }
 
   validBands.sort((a, b) => b.y1 - b.y0 - (a.y1 - a.y0) || b.ink - a.ink);
   const mainBand = validBands[0];
@@ -897,7 +898,9 @@ export function decodeGeometricRowStrict(
     }
   }
 
-  if (rawBoxes.length < 3) return { reading: null, allBitmasksClean: false };
+  if (rawBoxes.length < 3) {
+    return { reading: null, allBitmasksClean: false, hasNarrowOne: false };
+  }
 
   // Merge vertically broken parts of a single digit separated by <= 2px horizontal gap
   const boxes: CharBox[] = [];
@@ -921,6 +924,7 @@ export function decodeGeometricRowStrict(
 
   const tokens: string[] = [];
   let allClean = true;
+  let hasNarrowOne = false;
 
   for (const box of boxes) {
     if (box.isDot) {
@@ -944,10 +948,12 @@ export function decodeGeometricRowStrict(
         const dL = decodeStrictSevenSegmentDigit(binary, w, box.x0, box.y0, splitX, box.y1);
         const dR = decodeStrictSevenSegmentDigit(binary, w, splitX + 1, box.y0, box.x1, box.y1);
         if (!dL.isCleanBitmask || !dR.isCleanBitmask) allClean = false;
+        if (dL.isNarrowOne || dR.isNarrowOne) hasNarrowOne = true;
         tokens.push(dL.digit, dR.digit);
       } else {
         const d = decodeStrictSevenSegmentDigit(binary, w, box.x0, box.y0, box.x1, box.y1);
         if (!d.isCleanBitmask) allClean = false;
+        if (d.isNarrowOne) hasNarrowOne = true;
         tokens.push(d.digit);
       }
     }
@@ -955,40 +961,21 @@ export function decodeGeometricRowStrict(
 
   const joined = tokens.join('');
   if (!/^\d{1,3}\.\d{2}$/.test(joined)) {
-    return { reading: null, allBitmasksClean: false };
+    return { reading: null, allBitmasksClean: false, hasNarrowOne };
   }
 
-  return { reading: joined, allBitmasksClean: allClean };
-}
-
-function dilateBinary2px(binary: Uint8Array, w: number, h: number): Uint8Array {
-  const out = new Uint8Array(binary);
-  for (let y = 2; y < h - 2; y++) {
-    for (let x = 2; x < w - 2; x++) {
-      if (binary[y * w + x] === 1) continue;
-      let hit = false;
-      for (let dy = -2; dy <= 2 && !hit; dy++) {
-        const row = (y + dy) * w;
-        for (let dx = -2; dx <= 2; dx++) {
-          if (dx * dx + dy * dy <= 4 && binary[row + (x + dx)] === 1) {
-            hit = true;
-            break;
-          }
-        }
-      }
-      if (hit) out[y * w + x] = 1;
-    }
-  }
-  return out;
+  return { reading: joined, allBitmasksClean: allClean, hasNarrowOne };
 }
 
 /**
- * Prepares the isolated Row 2 (`Volume`) strip: runs adaptive local contrast normalization,
- * removes all border-touching blobs, runs Geometric 7-Segment decoding, builds 2px-dilated PNG
- * for secondary Tesseract confirmation, and renders a clean visual strip for above `LITRES`.
+ * Prepares the isolated Row 2 (`Volume`) strip:
+ * Uses Red-channel contrast (`pixel.r`) + local mean thresholding with ZERO over-blurring
+ * and ZERO dilation (preventing `'1'` from smearing into `'8'`), removing border-touching blobs,
+ * running the aspect-ratio 7-Segment Decoder, and passing crisp sharp binary PNGs to Tesseract.
  */
 function prepareVolumeRowForConsensus(rowCanvas: HTMLCanvasElement): {
-  geoCandidates: { reading: string; clean: boolean }[];
+  geoCandidates: { reading: string; clean: boolean; hasNarrowOne: boolean }[];
+  hadAnyNarrowOne: boolean;
   tesseractUrls: string[];
   previewDataUrl: string | null;
 } {
@@ -1001,7 +988,12 @@ function prepareVolumeRowForConsensus(rowCanvas: HTMLCanvasElement): {
   workCanvas.height = targetH;
   const workCtx = workCanvas.getContext('2d');
   if (!workCtx) {
-    return { geoCandidates: [], tesseractUrls: [], previewDataUrl: null };
+    return {
+      geoCandidates: [],
+      hadAnyNarrowOne: false,
+      tesseractUrls: [],
+      previewDataUrl: null,
+    };
   }
 
   workCtx.fillStyle = '#FFFFFF';
@@ -1013,39 +1005,39 @@ function prepareVolumeRowForConsensus(rowCanvas: HTMLCanvasElement): {
   const frame = workCtx.getImageData(0, 0, targetW, targetH);
   const pixels = frame.data;
   const pixelCount = targetW * targetH;
-  const gray = new Uint8Array(pixelCount);
+  // Use Red channel (`pixel.r`) for maximum contrast against bluish-white LCD backlight
+  const redChannel = new Uint8Array(pixelCount);
 
   for (let i = 0; i < pixelCount; i++) {
-    const p = i * 4;
-    gray[i] = Math.round(
-      0.299 * pixels[p] + 0.587 * pixels[p + 1] + 0.114 * pixels[p + 2]
-    );
+    redChannel[i] = pixels[i * 4];
   }
 
-  const geoCandidates: { reading: string; clean: boolean }[] = [];
+  const geoCandidates: { reading: string; clean: boolean; hasNarrowOne: boolean }[] = [];
+  let hadAnyNarrowOne = false;
   const tesseractUrls: string[] = [];
 
-  for (const sensitivity of [0.1, 0.14]) {
+  for (const sensitivity of [0.08, 0.12, 0.16]) {
     const cleaned = removeBorderTouchingAndSpeckles(
-      adaptiveLocalBinarize(gray, targetW, targetH, sensitivity),
+      adaptiveLocalBinarize(redChannel, targetW, targetH, sensitivity),
       targetW,
       targetH
     );
 
     const decoded = decodeGeometricRowStrict(cleaned, targetW, targetH);
+    if (decoded.hasNarrowOne) hadAnyNarrowOne = true;
     if (decoded.reading) {
       geoCandidates.push({
         reading: decoded.reading,
         clean: decoded.allBitmasksClean,
+        hasNarrowOne: decoded.hasNarrowOne,
       });
     }
 
-    // 2px-dilated stroke PNG for secondary Tesseract verification
-    const dilated = dilateBinary2px(cleaned, targetW, targetH);
+    // Crisp unblurred, undilated binary PNG so narrow '1' stays crisp for Tesseract verification
     const ocrFrame = workCtx.createImageData(targetW, targetH);
     const outPixels = ocrFrame.data;
     for (let i = 0; i < pixelCount; i++) {
-      const val = dilated[i] === 1 ? 0 : 255;
+      const val = cleaned[i] === 1 ? 0 : 255;
       const p = i * 4;
       outPixels[p] = val;
       outPixels[p + 1] = val;
@@ -1077,7 +1069,7 @@ function prepareVolumeRowForConsensus(rowCanvas: HTMLCanvasElement): {
     previewDataUrl = null;
   }
 
-  return { geoCandidates, tesseractUrls, previewDataUrl };
+  return { geoCandidates, hadAnyNarrowOne, tesseractUrls, previewDataUrl };
 }
 
 export function normalizeSevenSegmentDigits(raw: string): string {
@@ -1136,12 +1128,19 @@ export function isStrictDispenserMeterText(rawText: string): boolean {
  * matched without a conflicting Tesseract read. Returns `null` (blank) on any ambiguity.
  */
 export function resolveStrictVolumeConsensus(params: {
-  geoCandidates: { reading: string; clean: boolean }[];
+  geoCandidates: { reading: string; clean: boolean; hasNarrowOne?: boolean }[];
+  hadAnyNarrowOne?: boolean;
   tesseractTexts: string[];
   fullText: string;
   activeFuelPrice?: number;
 }): string | null {
-  const { geoCandidates, tesseractTexts, fullText, activeFuelPrice } = params;
+  const {
+    geoCandidates,
+    hadAnyNarrowOne = false,
+    tesseractTexts,
+    fullText,
+    activeFuelPrice,
+  } = params;
   const normalizedFull = normalizeOcrDigits(fullText);
 
   const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
@@ -1163,7 +1162,7 @@ export function resolveStrictVolumeConsensus(params: {
     return true;
   };
 
-  // Collect clean `XX.XX` / `XXX.XX` Tesseract reads from the isolated strip
+  // Collect clean `XX.XX` / `XXX.XX` Tesseract reads from the crisp sharp strip
   const tessCleanSet = new Set<string>();
   const tessCounts = new Map<string, number>();
   for (const raw of tesseractTexts) {
@@ -1186,22 +1185,39 @@ export function resolveStrictVolumeConsensus(params: {
     }
   }
 
-  // Gate 2: Every 7-segment bitmask in the reading matched cleanly (with dot + 2 decimals),
-  // AND Tesseract didn't produce a confident conflicting reading
+  // Gate 2: Clean 7-segment bitmask match where Tesseract had zero conflicting digits
+  // OR where any narrow '1' in Geometric was confused by Tesseract for '8'/'0'/'6'
   const cleanGeo = validGeo.find((g) => g.clean);
-  if (cleanGeo && tessCleanSet.size === 0) {
-    return cleanGeo.reading;
+  if (cleanGeo) {
+    if (tessCleanSet.size === 0) {
+      return cleanGeo.reading;
+    }
+    // Check if every Tesseract candidate differs ONLY because narrow '1' was read as '8'/'0'/'6'/'7'
+    const onlyOneConfusion = Array.from(tessCleanSet).some((tVal) => {
+      if (tVal.length !== cleanGeo.reading.length) return false;
+      for (let i = 0; i < tVal.length; i++) {
+        if (cleanGeo.reading[i] === tVal[i]) continue;
+        if (cleanGeo.reading[i] === '1' && /[8067]/.test(tVal[i])) continue;
+        return false;
+      }
+      return true;
+    });
+    if (onlyOneConfusion) {
+      return cleanGeo.reading;
+    }
   }
 
-  // Gate 3: Unanimous repeated Tesseract XX.XX / XXX.XX across all 2px-dilated passes when geo couldn't segment
-  if (validGeo.length === 0 && tessCleanSet.size === 1) {
+  // Gate 3: Repeated unanimous Tesseract XX.XX / XXX.XX ONLY when zero narrow '1' columns existed
+  // (Prevents narrow '1' from ever being hallucinated as '828.08')
+  const anyNarrow = hadAnyNarrowOne || validGeo.some((g) => g.hasNarrowOne);
+  if (!anyNarrow && validGeo.length === 0 && tessCleanSet.size === 1) {
     const [onlyVal] = Array.from(tessCleanSet);
-    if ((tessCounts.get(onlyVal) || 0) >= 2) {
+    if ((tessCounts.get(onlyVal) || 0) >= 2 && !/[806]/.test(onlyVal)) {
       return onlyVal;
     }
   }
 
-  // Ambiguous glare/angle/blur -> NEVER guess: leave LITRES blank
+  // Ambiguous or uncertain digit -> NEVER hallucinate: return null so LITRES stays at 0.00
   return null;
 }
 
@@ -1285,7 +1301,8 @@ export async function scanPhotosForDispenserMeter(
   const preparedImages: {
     hasLcd: boolean;
     fullOcrDataUrl: string | null;
-    geoCandidates: { reading: string; clean: boolean }[];
+    geoCandidates: { reading: string; clean: boolean; hasNarrowOne?: boolean }[];
+    hadAnyNarrowOne: boolean;
     tesseractUrls: string[];
     volumeStripPreviewDataUrl: string | null;
   }[] = [];
@@ -1303,6 +1320,7 @@ export async function scanPhotosForDispenserMeter(
             hasLcd: false,
             fullOcrDataUrl: lcd.brightRatio >= 0.03 ? buildFullImageForLabelOcr(img) : null,
             geoCandidates: [],
+            hadAnyNarrowOne: false,
             tesseractUrls: [],
             volumeStripPreviewDataUrl: null,
           });
@@ -1311,12 +1329,18 @@ export async function scanPhotosForDispenserMeter(
           const row2Canvas = isolateVolumeRowCanvas(lcd.erodedCanvas);
           const prep = row2Canvas
             ? prepareVolumeRowForConsensus(row2Canvas)
-            : { geoCandidates: [], tesseractUrls: [], previewDataUrl: null };
+            : {
+                geoCandidates: [],
+                hadAnyNarrowOne: false,
+                tesseractUrls: [],
+                previewDataUrl: null,
+              };
 
           preparedImages.push({
             hasLcd: true,
             fullOcrDataUrl,
             geoCandidates: prep.geoCandidates,
+            hadAnyNarrowOne: prep.hadAnyNarrowOne,
             tesseractUrls: prep.tesseractUrls,
             volumeStripPreviewDataUrl: prep.previewDataUrl,
           });
@@ -1329,6 +1353,7 @@ export async function scanPhotosForDispenserMeter(
         hasLcd: false,
         fullOcrDataUrl: null,
         geoCandidates: [],
+        hadAnyNarrowOne: false,
         tesseractUrls: [],
         volumeStripPreviewDataUrl: null,
       });
@@ -1413,6 +1438,7 @@ export async function scanPhotosForDispenserMeter(
 
         const consensusLitres = resolveStrictVolumeConsensus({
           geoCandidates: item.geoCandidates,
+          hadAnyNarrowOne: item.hadAnyNarrowOne,
           tesseractTexts,
           fullText,
           activeFuelPrice: resolvedRate,
@@ -1442,6 +1468,7 @@ export async function scanPhotosForDispenserMeter(
       volumeStripPreviewDataUrl = item.volumeStripPreviewDataUrl;
       detectedLitres = resolveStrictVolumeConsensus({
         geoCandidates: item.geoCandidates,
+        hadAnyNarrowOne: item.hadAnyNarrowOne,
         tesseractTexts: [],
         fullText: '',
         activeFuelPrice,

@@ -338,44 +338,18 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           setPumpLabel(getDefaultPumpLabel(result.detectedFuelType));
         }
 
-        const effectiveRateAfterSwitch = result.detectedFuelType
-          ? toNum(state.fuelPrices[result.detectedFuelType])
-          : numericPrice;
-
         if (result.detectedLitres) {
-          const parsedLitres = parseFloat(result.detectedLitres);
-          const parsedAmt = result.detectedAmount
-            ? parseFloat(result.detectedAmount)
-            : Number.NaN;
-          const hasValidAmt = Number.isFinite(parsedAmt) && parsedAmt > 0;
-          const resolvedAmt = hasValidAmt
-            ? round2(parsedAmt)
-            : effectiveRateAfterSwitch > 0 && Number.isFinite(parsedLitres)
-            ? round2(parsedLitres * effectiveRateAfterSwitch)
-            : 0;
-
           setLitres(result.detectedLitres);
-          setOcrAmountOverride(hasValidAmt ? round2(parsedAmt) : null);
+          setOcrAmountOverride(null);
 
-          const statusLine =
-            resolvedAmt > 0
-              ? `Meter Detected: ${result.detectedLitres} L (Meter Amount: ${formatCurrency2(resolvedAmt)})`
-              : `Meter Detected: ${result.detectedLitres} L`;
+          const statusLine = `Meter Litres Detected: ${result.detectedLitres} L`;
           setOcrReadBadge(statusLine);
           setOcrStatusMsg(statusLine);
         } else {
           setLitres('');
           setOcrAmountOverride(null);
           setOcrReadBadge('');
-          setOcrStatusMsg(
-            state.language === 'ta'
-              ? result.volumeStripPreviewDataUrl
-                ? 'மீட்டர் படம் கண்டறியப்பட்டது — மேலே உள்ள VOLUME (L) அளவைப் பார்த்து லிட்டரை உள்ளிடவும்'
-                : 'மீட்டர் படம் கண்டறியப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
-              : result.volumeStripPreviewDataUrl
-              ? 'Meter detected — read VOLUME (L) strip above & enter Litres'
-              : 'Meter photo tagged — enter Litres manually'
-          );
+          setOcrStatusMsg('Meter cropped above — verify & enter Litres');
         }
       } else {
         setOcrStatusMsg(
