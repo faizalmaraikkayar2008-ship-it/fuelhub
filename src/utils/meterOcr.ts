@@ -448,8 +448,27 @@ function findRowSplitY(
 }
 
 /**
- * Renders 3 sharper contrast/blur variations for a single LCD zone using subtle 0.8px blur
- * (and one mild 1.5px fallback) so closely spaced seven-segment digits stay sharp and never split.
+ * 3x3 Sharpen convolution filter (`[0,-1,0; -1,5,-1; 0,-1,0]`) on grayscale intensities
+ * so slightly blurry meter LCD photos render crisp seven-segment edges before thresholding.
+ */
+function sharpenGrayscale3x3(src: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(src);
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const idx = row + x;
+      const val =
+        5 * src[idx] - src[idx - 1] - src[idx + 1] - src[idx - w] - src[idx + w];
+      out[idx] = val < 0 ? 0 : val > 255 ? 255 : val;
+    }
+  }
+  return out;
+}
+
+/**
+ * Renders 3 sharper contrast variations for a single LCD zone:
+ * Upscales 3x with bicubic smoothing, applies a 3x3 Sharpen filter, and applies Otsu thresholding
+ * (plus one subtle 0.8px fallback variation for faint hairline LCD bars).
  */
 function renderZoneThreeVariations(
   img: HTMLImageElement,
@@ -461,10 +480,10 @@ function renderZoneThreeVariations(
   const safeW = Math.max(16, Math.round(sw));
   const safeH = Math.max(16, Math.round(sh));
 
-  // Scale cropped zone up cleanly (2x+, min width 380px for clear 7-segment resolution)
-  const targetW = Math.min(1280, Math.max(380, safeW * 2));
+  // Scale cropped zone up 3x using high-quality bicubic smoothing
+  const targetW = Math.min(1440, Math.max(480, safeW * 3));
   const scale = targetW / safeW;
-  const targetH = Math.max(32, Math.round(safeH * scale));
+  const targetH = Math.max(36, Math.round(safeH * scale));
 
   const srcCanvas = document.createElement('canvas');
   srcCanvas.width = targetW;
@@ -490,15 +509,16 @@ function renderZoneThreeVariations(
     );
   }
 
-  const blurred08 = blurGrayscale(baseGray, targetW, targetH, '0.8px');
-  const blurred15 = blurGrayscale(baseGray, targetW, targetH, '1.5px');
+  // Apply 3x3 Sharpen convolution before Otsu thresholding
+  const sharpened = sharpenGrayscale3x3(baseGray, targetW, targetH);
+  const blurred08 = blurGrayscale(sharpened, targetW, targetH, '0.8px');
+  const otsuSharp = computeOtsuThreshold(sharpened);
   const otsu08 = computeOtsuThreshold(blurred08);
-  const otsu15 = computeOtsuThreshold(blurred15);
 
   const specs: { buf: Uint8Array; cutoff: number; dilate: boolean }[] = [
-    { buf: blurred08, cutoff: Math.min(220, otsu08 + 2), dilate: false },
-    { buf: blurred08, cutoff: Math.max(40, otsu08 - 12), dilate: false },
-    { buf: blurred15, cutoff: Math.min(228, otsu15 + 12), dilate: true },
+    { buf: sharpened, cutoff: Math.min(220, otsuSharp + 2), dilate: false },
+    { buf: sharpened, cutoff: Math.max(40, otsuSharp - 14), dilate: false },
+    { buf: blurred08, cutoff: Math.min(226, otsu08 + 10), dilate: true },
   ];
 
   const pad = 24;
@@ -833,8 +853,36 @@ function aggregateZoneCandidates(variationTexts: string[]): {
 }
 
 /**
- * Resolves 4-Zone LCD OCR outputs (`Zone 1` Amount, `Zone 2` Litres, `Zone 4` Rate)
- * with consensus across 3 contrast/blur variations + Fuel Price cross-calculation.
+ * Normalizes a Row 2 (Volume / Litres) OCR reading cleanly to standard 2-decimal Indian meter
+ * format (`XX.XX` or `XXX.XX`):
+ * - `124.59` -> `124.59`
+ * - `12459` (missed dot) -> `124.59`
+ * - `1245.89` (shifted dot with 4 digits before `.`) -> `124.59`
+ */
+function normalizeRow2LitresValue(cand: NumericCandidate): number | null {
+  if (!Number.isFinite(cand.num) || cand.num <= 0) return null;
+
+  if (cand.decimals === 0) {
+    if (cand.raw.length >= 4 && cand.raw.length <= 5) {
+      const val = Number((cand.num / 100).toFixed(2));
+      return val > 0 && val < 1000 ? val : null;
+    }
+    return cand.num < 1000 ? Number(cand.num.toFixed(2)) : null;
+  }
+
+  if (cand.num >= 10000 && cand.num < 100000) {
+    return Number((cand.num / 100).toFixed(2));
+  }
+  if (cand.num >= 1000 && cand.num < 10000) {
+    return Number((cand.num / 10).toFixed(2));
+  }
+  return Number(cand.num.toFixed(2));
+}
+
+/**
+ * Resolves 4-Zone LCD OCR outputs (`Zone 1` Amount, `Zone 2` Litres, `Zone 4` Rate).
+ * Always trusts Row 2 (`Volume / Litres`) directly with 2-decimal meter normalization, and ONLY
+ * falls back to `Row1Amount / Rate` if `Row1Amount > 100` AND Row 2 (`Litres`) is completely empty.
  */
 export function resolveFourZoneMeterValues(params: {
   zone1Texts: string[];
@@ -898,89 +946,72 @@ export function resolveFourZoneMeterValues(params: {
       (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
   );
 
-  // 1. Validate Zone 2 (Litres) against Amount / Rate (`expectedLitres`) + 10x / 100x decimal-shift fix
-  const primaryAmt =
-    z1Agg.find((e) => e.cand.decimals === 2 && e.cand.num >= 20) ||
-    z1Agg.find((e) => e.cand.num >= 20);
+  const validZone1Amount = z1Agg.find((e) => e.cand.num > 100)?.cand.num ?? null;
 
-  if (primaryAmt && priceP && priceP > 10) {
-    const amountVal = primaryAmt.cand.num;
-    const expectedLitres = Number((amountVal / priceP).toFixed(2));
+  // 1. Always trust Row 2 (`Volume / Litres`) directly with 2-decimal meter normalization
+  if (z2Agg.length > 0) {
+    const normVotes = new Map<
+      string,
+      { val: number; votes: number; hadDot: boolean }
+    >();
 
-    if (Number.isFinite(expectedLitres) && expectedLitres > 0 && expectedLitres < 2000) {
-      let bestLitres: { value: number; diff: number } | null = null;
-
-      for (const z2 of z2Agg) {
-        // Test raw OCR reading plus 10x / 100x / 0.1x shifted decimal variants
-        // e.g., raw 1245.89 -> /10 = 124.589 -> 124.59 matching expectedLitres = 124.59
-        const shiftedVariants = [
-          z2.cand.num,
-          z2.cand.num / 10,
-          z2.cand.num / 100,
-          z2.cand.num * 10,
-        ];
-
-        for (const variant of shiftedVariants) {
-          if (variant <= 0 || variant >= 2000) continue;
-          const roundedVariant = Number(variant.toFixed(2));
-          const diff = Math.abs(roundedVariant - expectedLitres);
-          // Within 1.0 L: if very close (<= 0.15 L), lock shifted/verified OCR value; else use Amount/Rate
-          if (diff <= 1.0 && (!bestLitres || diff < bestLitres.diff)) {
-            bestLitres = {
-              value: diff <= 0.15 ? roundedVariant : expectedLitres,
-              diff,
-            };
-          }
-        }
+    for (const entry of z2Agg) {
+      const normalizedLitres = normalizeRow2LitresValue(entry.cand);
+      if (normalizedLitres === null || normalizedLitres <= 0 || normalizedLitres >= 1000) {
+        continue;
       }
+      if (priceP && Math.abs(normalizedLitres - priceP) <= 0.5) continue;
 
-      // If Zone 2 matched/shifted within <= 1.0 L use it; if |ocrLitres - expectedLitres| > 1.0
-      // (or Zone 2 was unreadable), use Number((Amount / Rate).toFixed(2)) so LITRES & AMOUNT match 100%
+      const key = normalizedLitres.toFixed(2);
+      const hadDot = entry.cand.decimals > 0;
+      const existing = normVotes.get(key);
+      if (existing) {
+        existing.votes += entry.votes;
+        if (hadDot) existing.hadDot = true;
+      } else {
+        normVotes.set(key, { val: normalizedLitres, votes: entry.votes, hadDot });
+      }
+    }
+
+    const rankedRow2 = Array.from(normVotes.values()).sort((a, b) => {
+      if (a.votes !== b.votes) return b.votes - a.votes;
+      if (a.hadDot !== b.hadDot) return a.hadDot ? -1 : 1;
+      return 0;
+    });
+
+    if (rankedRow2.length > 0) {
+      const chosenLitres = rankedRow2[0].val;
+      const hasConsistentAmt =
+        validZone1Amount !== null &&
+        (!priceP ||
+          Math.abs(chosenLitres * priceP - validZone1Amount) <=
+            Math.max(25, validZone1Amount * 0.1));
+
       return {
-        detectedLitres: (bestLitres ? bestLitres.value : expectedLitres).toFixed(2),
-        detectedAmount: amountVal.toFixed(2),
+        detectedLitres: chosenLitres.toFixed(2),
+        detectedAmount: hasConsistentAmt
+          ? validZone1Amount!.toFixed(2)
+          : priceP && priceP > 10
+          ? (chosenLitres * priceP).toFixed(2)
+          : null,
         detectedFuelType: matchedFuelType,
       };
     }
   }
 
-  // 2. When Rate wasn't known, cross-check realistic Amount/Litres ratio between Zone 1 and Zone 2
-  if (z1Agg.length > 0 && z2Agg.length > 0) {
-    for (const z2 of z2Agg) {
-      if (z2.cand.num <= 0 || z2.cand.num >= 2000) continue;
-      for (const z1 of z1Agg) {
-        if (z1.cand.num <= z2.cand.num) continue;
-        const ratio = z1.cand.num / z2.cand.num;
-        if (ratio >= 40 && ratio <= 200) {
-          return {
-            detectedLitres: z2.cand.num.toFixed(2),
-            detectedAmount: z1.cand.num.toFixed(2),
-            detectedFuelType: matchedFuelType,
-          };
-        }
-      }
+  // 2. Only when Row 2 (Litres) is completely empty (`0`) AND Row 1 (Amount) > 100: compute Amount / Rate
+  if (validZone1Amount !== null && validZone1Amount > 100 && priceP && priceP > 10) {
+    const calcL = Number((validZone1Amount / priceP).toFixed(2));
+    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
+      return {
+        detectedLitres: calcL.toFixed(2),
+        detectedAmount: validZone1Amount.toFixed(2),
+        detectedFuelType: matchedFuelType,
+      };
     }
   }
 
-  // 3. When Zone 1 Amount wasn't captured, use clean Zone 2 decimal
-  const z2CleanDecimal = z2Agg.find(
-    (entry) =>
-      entry.cand.decimals > 0 &&
-      entry.cand.num >= 0.2 &&
-      entry.cand.num < 2000
-  );
-  if (z2CleanDecimal) {
-    return {
-      detectedLitres: z2CleanDecimal.cand.num.toFixed(2),
-      detectedAmount:
-        priceP && priceP > 10
-          ? (z2CleanDecimal.cand.num * priceP).toFixed(2)
-          : null,
-      detectedFuelType: matchedFuelType,
-    };
-  }
-
-  // 4. Final fallback: cross-check full Pass 1 text numbers
+  // 3. Final fallback: cross-check full Pass 1 text numbers
   const fullFallback = validateMeterNumbersWithPrice(fullText, fullText, priceP);
   return {
     detectedLitres: fullFallback.detectedLitres,
