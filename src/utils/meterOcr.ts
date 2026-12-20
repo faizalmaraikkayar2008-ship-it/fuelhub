@@ -1,16 +1,13 @@
 /**
- * Client-side Fuel Dispenser Meter Detection & Multi-Pass 4-Zone Seven-Segment LCD OCR Utility.
- * 1. Detects actual backlit LCD Fuel Dispenser Meter photos (`Volume` / `Density` / `Rate`),
+ * Client-side Fuel Dispenser Meter Detection & Anti-Glare `Volume (L)` Seven-Segment OCR Utility.
+ * 1. Verifies actual backlit LCD Fuel Dispenser Meter photos (`Volume` / `Density` / `Rate`),
  *    strictly rejecting paper bills (`GSTIN`, `Receipt`, `Bill`, `IndianOil`), nozzles, and plates.
- * 2. Splits the backlit LCD screen into 4 zones:
- *    - Zone 1 (Top Row): Amount (`12500.00`)
- *    - Zone 2 (Second Row, above Volume (L)): Litres (`124.59`)
- *    - Zone 3 (Bottom-Left): Density (`817.7`)
- *    - Zone 4 (Bottom-Right): Rate (`100.33`)
- * 3. Renders 3 contrast/blur + 1px morphological stroke-dilation variations per zone, runs
- *    `tesseract.js` (`PSM.SINGLE_LINE` / `'7'`, `tessedit_char_whitelist: '0123456789.'`),
- *    normalizes 7-segment confusions, matches Zone 4 Rate to Fuel Type, and guarantees
- *    `LITRES` auto-fill via Zone 2 or `Zone1Amount / activeFuelPrice`.
+ * 2. Crops strictly the `Volume (L)` digit region (lower half of upper LCD: 28%–55% height,
+ *    right 70% width — completely ignoring top `Amount` sun glare and bottom `Density`/`Rate`).
+ * 3. Equalizes uneven sunlight glare via 2D Integral-Image Local Adaptive Thresholding, applies
+ *    1.2px Gaussian blur + sharp binary thresholding at 3x upscale, and runs `tesseract.js`
+ *    (`PSM.SINGLE_LINE` / `'7'`, `tessedit_char_whitelist: '0123456789.'`).
+ * 4. Enforces strict 2-decimal `XX.XX` / `XXX.XX` Volume formatting directly into `LITRES`.
  */
 
 import type { FuelType } from '../types/fuelHub';
@@ -309,54 +306,71 @@ function buildFullImageForLabelOcr(img: HTMLImageElement): string {
   return canvas.toDataURL('image/png');
 }
 
-function computeOtsuThreshold(grayValues: Uint8Array): number {
-  const hist = new Int32Array(256);
-  for (let i = 0; i < grayValues.length; i++) {
-    hist[grayValues[i]]++;
-  }
-  const total = grayValues.length;
-  let sum = 0;
-  for (let i = 0; i < 256; i++) sum += i * hist[i];
+/**
+ * Fast O(W*H) Local Adaptive Contrast Equalization using a 2D Integral Image.
+ * Neutralizes uneven sunlight glare across the plastic meter cover so dark 7-segment LCD bars
+ * stand out uniformly whether on sunlit glare or shaded regions.
+ */
+function applyLocalAdaptiveContrastEqualization(
+  gray: Uint8Array,
+  w: number,
+  h: number,
+  gain: number
+): Uint8Array {
+  const stride = w + 1;
+  const integral = new Float64Array((w + 1) * (h + 1));
 
-  let sumB = 0;
-  let wB = 0;
-  let maxVar = -1;
-  let threshold = 128;
-
-  for (let t = 0; t < 256; t++) {
-    wB += hist[t];
-    if (wB === 0) continue;
-    const wF = total - wB;
-    if (wF === 0) break;
-
-    sumB += t * hist[t];
-    const mB = sumB / wB;
-    const mF = (sum - sumB) / wF;
-    const betweenVar = wB * wF * (mB - mF) * (mB - mF);
-    if (betweenVar > maxVar) {
-      maxVar = betweenVar;
-      threshold = t;
+  for (let y = 1; y <= h; y++) {
+    let rowSum = 0;
+    const gRow = (y - 1) * w;
+    const iRow = y * stride;
+    const prevRow = (y - 1) * stride;
+    for (let x = 1; x <= w; x++) {
+      rowSum += gray[gRow + (x - 1)];
+      integral[iRow + x] = integral[prevRow + x] + rowSum;
     }
   }
-  return threshold;
+
+  const rx = Math.max(16, Math.round(h * 0.48));
+  const ry = Math.max(12, Math.round(h * 0.36));
+  const equalized = new Uint8Array(w * h);
+
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - ry);
+    const y1 = Math.min(h - 1, y + ry);
+    const rowOff = y * w;
+
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - rx);
+      const x1 = Math.min(w - 1, x + rx);
+      const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+      const sum =
+        integral[(y1 + 1) * stride + (x1 + 1)] -
+        integral[y0 * stride + (x1 + 1)] -
+        integral[(y1 + 1) * stride + x0] +
+        integral[y0 * stride + x0];
+
+      const localMean = sum / area;
+      const diff = localMean - gray[rowOff + x];
+      if (diff <= 3) {
+        equalized[rowOff + x] = 255;
+      } else {
+        const val = 255 - diff * gain;
+        equalized[rowOff + x] = val < 0 ? 0 : Math.round(val);
+      }
+    }
+  }
+
+  return equalized;
 }
 
 /**
- * Separable Gaussian blur (`radiusMode`: '0.8px' or '1.5px') on grayscale intensities.
- * Subtle 0.8px keeps closely spaced seven-segment digits (e.g., `59`) sharp without splitting `9` into `89`.
+ * Separable Gaussian blur (~1.2px radius) to fuse hairline seven-segment LCD bar gaps
+ * cleanly into solid digits before final binary thresholding.
  */
-function blurGrayscale(
-  src: Uint8Array,
-  w: number,
-  h: number,
-  radiusMode: '0.8px' | '1.5px'
-): Uint8Array {
-  const kernel =
-    radiusMode === '1.5px'
-      ? [0.08, 0.22, 0.4, 0.22, 0.08] // 5-tap (~1.5px blur)
-      : [0.12, 0.76, 0.12]; // 3-tap subtle ~0.8px blur
-  const half = (kernel.length - 1) >> 1;
-
+function blurGrayscale1_2px(src: Uint8Array, w: number, h: number): Uint8Array {
+  const kernel = [0.06, 0.21, 0.46, 0.21, 0.06];
+  const half = 2;
   const temp = new Float32Array(w * h);
   const out = new Uint8Array(w * h);
 
@@ -387,218 +401,88 @@ function blurGrayscale(
 }
 
 /**
- * Finds the horizontal white gap between Zone 1 (Amount) and Zone 2 (Litres)
- * inside the upper ~62% of the bright LCD window.
+ * Upscales a Volume (L) crop 3x, applies Local Adaptive Thresholding / contrast equalization,
+ * blurs 1.2px to fuse 7-segment bars, and applies sharp binary thresholding.
  */
-function findRowSplitY(
+function renderVolumeAntiGlareStrip(
   img: HTMLImageElement,
   sx: number,
   sy: number,
   sw: number,
-  sh: number
-): number {
-  const probeW = Math.min(200, Math.max(32, Math.round(sw)));
-  const probeH = Math.min(180, Math.max(24, Math.round(sh)));
-  const canvas = document.createElement('canvas');
-  canvas.width = probeW;
-  canvas.height = probeH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return Math.round(sh * 0.5);
-
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, probeW, probeH);
-  const { data } = ctx.getImageData(0, 0, probeW, probeH);
-
-  const gray = new Uint8Array(probeW * probeH);
-  for (let i = 0; i < gray.length; i++) {
-    const p = i * 4;
-    gray[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
-  }
-  const thresh = Math.min(210, computeOtsuThreshold(gray));
-
-  const xStart = Math.floor(probeW * 0.1);
-  const xEnd = Math.ceil(probeW * 0.9);
-  const rowDark = new Float32Array(probeH);
-
-  for (let y = 0; y < probeH; y++) {
-    let dark = 0;
-    for (let x = xStart; x < xEnd; x++) {
-      if (gray[y * probeW + x] <= thresh) dark++;
-    }
-    rowDark[y] = dark;
-  }
-
-  const searchMinY = Math.max(2, Math.floor(probeH * 0.25));
-  const searchMaxY = Math.min(probeH - 3, Math.ceil(probeH * 0.68));
-  let bestY = Math.round(probeH * 0.5);
-  let minEnergy = Number.POSITIVE_INFINITY;
-
-  for (let y = searchMinY; y <= searchMaxY; y++) {
-    const energy =
-      rowDark[y - 1] +
-      rowDark[y] * 2 +
-      rowDark[y + 1] +
-      Math.abs(y / probeH - 0.48) * (xEnd - xStart) * 0.08;
-    if (energy < minEnergy) {
-      minEnergy = energy;
-      bestY = y;
-    }
-  }
-
-  return Math.max(12, Math.min(Math.round(sh) - 12, Math.round((bestY / probeH) * sh)));
-}
-
-/**
- * 3x3 Sharpen convolution filter (`[0,-1,0; -1,5,-1; 0,-1,0]`) on grayscale intensities
- * so slightly blurry meter LCD photos render crisp seven-segment edges before thresholding.
- */
-function sharpenGrayscale3x3(src: Uint8Array, w: number, h: number): Uint8Array {
-  const out = new Uint8Array(src);
-  for (let y = 1; y < h - 1; y++) {
-    const row = y * w;
-    for (let x = 1; x < w - 1; x++) {
-      const idx = row + x;
-      const val =
-        5 * src[idx] - src[idx - 1] - src[idx + 1] - src[idx - w] - src[idx + w];
-      out[idx] = val < 0 ? 0 : val > 255 ? 255 : val;
-    }
-  }
-  return out;
-}
-
-/**
- * Renders 3 sharper contrast variations for a single LCD zone:
- * Upscales 3x with bicubic smoothing, applies a 3x3 Sharpen filter, and applies Otsu thresholding
- * (plus one subtle 0.8px fallback variation for faint hairline LCD bars).
- */
-function renderZoneThreeVariations(
-  img: HTMLImageElement,
-  sx: number,
-  sy: number,
-  sw: number,
-  sh: number
-): string[] {
+  sh: number,
+  gain: number,
+  sharpCutoff: number
+): string | null {
   const safeW = Math.max(16, Math.round(sw));
   const safeH = Math.max(16, Math.round(sh));
 
-  // Scale cropped zone up 3x using high-quality bicubic smoothing
-  const targetW = Math.min(1440, Math.max(480, safeW * 3));
+  // Upscale 3x with bicubic smoothing
+  const targetW = Math.min(1440, Math.max(420, safeW * 3));
   const scale = targetW / safeW;
   const targetH = Math.max(36, Math.round(safeH * scale));
-
-  const srcCanvas = document.createElement('canvas');
-  srcCanvas.width = targetW;
-  srcCanvas.height = targetH;
-  const srcCtx = srcCanvas.getContext('2d');
-  if (!srcCtx) return [];
-
-  srcCtx.fillStyle = '#FFFFFF';
-  srcCtx.fillRect(0, 0, targetW, targetH);
-  srcCtx.imageSmoothingEnabled = true;
-  srcCtx.imageSmoothingQuality = 'high';
-  srcCtx.drawImage(img, sx, sy, safeW, safeH, 0, 0, targetW, targetH);
-
-  const srcFrame = srcCtx.getImageData(0, 0, targetW, targetH);
-  const srcData = srcFrame.data;
-  const pixelCount = targetW * targetH;
-  const baseGray = new Uint8Array(pixelCount);
-
-  for (let i = 0; i < pixelCount; i++) {
-    const p = i * 4;
-    baseGray[i] = Math.round(
-      0.299 * srcData[p] + 0.587 * srcData[p + 1] + 0.114 * srcData[p + 2]
-    );
-  }
-
-  // Apply 3x3 Sharpen convolution before Otsu thresholding
-  const sharpened = sharpenGrayscale3x3(baseGray, targetW, targetH);
-  const blurred08 = blurGrayscale(sharpened, targetW, targetH, '0.8px');
-  const otsuSharp = computeOtsuThreshold(sharpened);
-  const otsu08 = computeOtsuThreshold(blurred08);
-
-  const specs: { buf: Uint8Array; cutoff: number; dilate: boolean }[] = [
-    { buf: sharpened, cutoff: Math.min(220, otsuSharp + 2), dilate: false },
-    { buf: sharpened, cutoff: Math.max(40, otsuSharp - 14), dilate: false },
-    { buf: blurred08, cutoff: Math.min(226, otsu08 + 10), dilate: true },
-  ];
-
-  const pad = 24;
-  const outCanvas = document.createElement('canvas');
-  outCanvas.width = targetW + pad * 2;
-  outCanvas.height = targetH + pad * 2;
-  const outCtx = outCanvas.getContext('2d');
-  if (!outCtx) return [];
 
   const workCanvas = document.createElement('canvas');
   workCanvas.width = targetW;
   workCanvas.height = targetH;
   const workCtx = workCanvas.getContext('2d');
-  if (!workCtx) return [];
+  if (!workCtx) return null;
 
-  const dataUrls: string[] = [];
+  workCtx.fillStyle = '#FFFFFF';
+  workCtx.fillRect(0, 0, targetW, targetH);
+  workCtx.imageSmoothingEnabled = true;
+  workCtx.imageSmoothingQuality = 'high';
+  workCtx.drawImage(img, sx, sy, safeW, safeH, 0, 0, targetW, targetH);
 
-  for (const spec of specs) {
-    const binary = new Uint8Array(pixelCount);
-    for (let i = 0; i < pixelCount; i++) {
-      binary[i] = spec.buf[i] <= spec.cutoff ? 1 : 0;
-    }
+  const frame = workCtx.getImageData(0, 0, targetW, targetH);
+  const pixels = frame.data;
+  const pixelCount = targetW * targetH;
+  const gray = new Uint8Array(pixelCount);
 
-    let finalMask = binary;
-    if (spec.dilate) {
-      const dilated = new Uint8Array(binary);
-      for (let y = 1; y < targetH - 1; y++) {
-        for (let x = 1; x < targetW - 1; x++) {
-          const idx = y * targetW + x;
-          if (
-            binary[idx] === 1 ||
-            binary[idx - 1] === 1 ||
-            binary[idx + 1] === 1 ||
-            binary[idx - targetW] === 1 ||
-            binary[idx + targetW] === 1
-          ) {
-            dilated[idx] = 1;
-          }
-        }
-      }
-      finalMask = dilated;
-    }
-
-    const workFrame = workCtx.createImageData(targetW, targetH);
-    const outPixels = workFrame.data;
-    for (let i = 0; i < pixelCount; i++) {
-      const val = finalMask[i] === 1 ? 0 : 255;
-      const p = i * 4;
-      outPixels[p] = val;
-      outPixels[p + 1] = val;
-      outPixels[p + 2] = val;
-      outPixels[p + 3] = 255;
-    }
-    workCtx.putImageData(workFrame, 0, 0);
-
-    outCtx.fillStyle = '#FFFFFF';
-    outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-    outCtx.drawImage(workCanvas, pad, pad);
-    dataUrls.push(outCanvas.toDataURL('image/png'));
+  for (let i = 0; i < pixelCount; i++) {
+    const p = i * 4;
+    gray[i] = Math.round(
+      0.299 * pixels[p] + 0.587 * pixels[p + 1] + 0.114 * pixels[p + 2]
+    );
   }
 
-  return dataUrls;
+  // 1) Local Adaptive Contrast Equalization (defeats uneven sun glare)
+  const equalized = applyLocalAdaptiveContrastEqualization(gray, targetW, targetH, gain);
+  // 2) 1.2px blur to fuse seven-segment gaps
+  const fused = blurGrayscale1_2px(equalized, targetW, targetH);
+  // 3) Sharp binary threshold
+  for (let i = 0; i < pixelCount; i++) {
+    const val = fused[i] <= sharpCutoff ? 0 : 255;
+    const p = i * 4;
+    pixels[p] = val;
+    pixels[p + 1] = val;
+    pixels[p + 2] = val;
+    pixels[p + 3] = 255;
+  }
+  workCtx.putImageData(frame, 0, 0);
+
+  const pad = 24;
+  const paddedCanvas = document.createElement('canvas');
+  paddedCanvas.width = targetW + pad * 2;
+  paddedCanvas.height = targetH + pad * 2;
+  const paddedCtx = paddedCanvas.getContext('2d');
+  if (!paddedCtx) return workCanvas.toDataURL('image/png');
+
+  paddedCtx.fillStyle = '#FFFFFF';
+  paddedCtx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
+  paddedCtx.drawImage(workCanvas, pad, pad);
+  return paddedCanvas.toDataURL('image/png');
 }
 
 /**
- * Crops the verified backlit LCD screen into its 4 zones:
- * - Zone 1 (Top Row): Amount (`12500.00`)
- * - Zone 2 (Second Row, above Volume (L)): Litres (`124.59`)
- * - Zone 3 (Bottom-Left): Density (`817.7` - excluded from Litres)
- * - Zone 4 (Bottom-Right): Rate (`100.33`)
- * Returns 3 enhanced variations each for Zone 1, Zone 2, and Zone 4.
+ * Crops strictly the `Volume (L)` digit region on the verified backlit LCD screen:
+ * - Primary focus: 28%–55% height of full LCD, right 70% width (directly above `Volume (L)` label),
+ *   completely ignoring top `Amount` row sun glare and bottom `Density`/`Rate` boxes.
+ * - Cushion pass: 25%–58% height, right 78% width in case framing shifts slightly.
  */
-function buildFourZoneLcdVariations(
+function buildVolumeAntiGlareVariations(
   img: HTMLImageElement,
   lcdBox: NormalizedRect
-): {
-  zone1AmountVars: string[];
-  zone2LitresVars: string[];
-  zone4RateVars: string[];
-} {
+): string[] {
   const rawX = Math.max(0, Math.floor(lcdBox.x * img.width));
   const rawY = Math.max(0, Math.floor(lcdBox.y * img.height));
   const rawW = Math.max(32, Math.min(img.width - rawX, Math.ceil(lcdBox.width * img.width)));
@@ -607,50 +491,39 @@ function buildFourZoneLcdVariations(
     Math.min(img.height - rawY, Math.ceil(lcdBox.height * img.height))
   );
 
-  const insetX = Math.round(rawW * 0.02);
-  const stripX = rawX + insetX;
-  const stripW = Math.max(24, rawW - insetX * 2);
+  // Strict Volume (L) window: 28% to 55% height, right 70% width
+  const volX = rawX + Math.round(rawW * 0.3);
+  const volW = Math.max(24, Math.round(rawW * 0.68));
+  const volY = rawY + Math.round(fullLcdH * 0.28);
+  const volH = Math.max(20, Math.round(fullLcdH * 0.27));
 
-  // Upper 62% contains Zone 1 (Amount) and Zone 2 (Volume/Litres)
-  const upperH = Math.max(24, Math.round(fullLcdH * 0.62));
-  const splitY = findRowSplitY(img, stripX, rawY, stripW, upperH);
+  // Slight cushion window: 25% to 58% height, right 78% width
+  const wideX = rawX + Math.round(rawW * 0.22);
+  const wideW = Math.max(24, Math.round(rawW * 0.76));
+  const wideY = rawY + Math.round(fullLcdH * 0.25);
+  const wideH = Math.max(20, Math.round(fullLcdH * 0.33));
 
-  // Zone 1 (Top Row = Amount)
-  const zone1AmountVars = renderZoneThreeVariations(
-    img,
-    stripX,
-    rawY,
-    stripW,
-    splitY
-  );
+  const variations: string[] = [];
+  const passes = [
+    { x: volX, y: volY, w: volW, h: volH, gain: 4.4, cutoff: 175 },
+    { x: volX, y: volY, w: volW, h: volH, gain: 3.2, cutoff: 155 },
+    { x: wideX, y: wideY, w: wideW, h: wideH, gain: 4.0, cutoff: 170 },
+  ];
 
-  // Zone 2 (Second Row = Litres)
-  const zone2LitresVars = renderZoneThreeVariations(
-    img,
-    stripX,
-    rawY + splitY,
-    stripW,
-    upperH - splitY
-  );
+  for (const pass of passes) {
+    const url = renderVolumeAntiGlareStrip(
+      img,
+      pass.x,
+      pass.y,
+      pass.w,
+      pass.h,
+      pass.gain,
+      pass.cutoff
+    );
+    if (url) variations.push(url);
+  }
 
-  // Zone 4 (Bottom-Right = Rate)
-  const bottomY = rawY + Math.round(fullLcdH * 0.6);
-  const bottomH = Math.max(16, fullLcdH - Math.round(fullLcdH * 0.6));
-  const rightX = rawX + Math.round(rawW * 0.46);
-  const rightW = Math.max(16, rawW - Math.round(rawW * 0.46) - insetX);
-  const zone4RateVars = renderZoneThreeVariations(
-    img,
-    rightX,
-    bottomY,
-    rightW,
-    bottomH
-  );
-
-  return {
-    zone1AmountVars,
-    zone2LitresVars,
-    zone4RateVars,
-  };
+  return variations;
 }
 
 /**
@@ -688,80 +561,6 @@ function normalizeOcrDigits(raw: string): string {
     .replace(/\s*\.\s*/g, '.');
 }
 
-function extractStripCandidates(rawStripText: string): NumericCandidate[] {
-  const normalized = normalizeSevenSegmentDigits(rawStripText);
-  const compact = normalized.replace(/(?<=\d)\s+(?=\d)/g, '');
-  const candidates: NumericCandidate[] = [];
-
-  const decimalMatches = compact.match(/\d+\.\d{1,3}/g) || [];
-  for (const tok of decimalMatches) {
-    const num = parseFloat(tok);
-    if (Number.isFinite(num) && num > 0 && num <= 250000) {
-      const dotIdx = tok.indexOf('.');
-      candidates.push({
-        raw: tok,
-        num,
-        decimals: dotIdx >= 0 ? tok.length - dotIdx - 1 : 0,
-        lineIndex: 0,
-      });
-    }
-  }
-
-  // Fallback for dropped decimal dot on 7-segment displays (e.g., "12459" -> 124.59)
-  const intMatches = compact.match(/\d{2,8}/g) || [];
-  for (const tok of intMatches) {
-    if (decimalMatches.some((d) => d.replace('.', '') === tok || d.startsWith(tok))) {
-      continue;
-    }
-    const rawNum = parseFloat(tok);
-    if (Number.isFinite(rawNum) && rawNum > 0 && rawNum <= 250000) {
-      candidates.push({
-        raw: tok,
-        num: rawNum,
-        decimals: 0,
-        lineIndex: 0,
-      });
-    }
-    if (tok.length >= 4 && tok.length <= 8) {
-      const shifted = rawNum / 100;
-      if (Number.isFinite(shifted) && shifted > 0 && shifted <= 250000) {
-        candidates.push({
-          raw: shifted.toFixed(2),
-          num: shifted,
-          decimals: 2,
-          lineIndex: 0,
-        });
-      }
-    }
-  }
-
-  return candidates;
-}
-
-function extractNumericCandidates(rawText: string): NumericCandidate[] {
-  const normalized = normalizeOcrDigits(rawText);
-  const lines = normalized.split(/\r?\n/);
-  const list: NumericCandidate[] = [];
-
-  lines.forEach((line, lineIndex) => {
-    const matches = line.match(/\d+(?:\.\d{1,3})?/g) || [];
-    for (const tok of matches) {
-      const num = parseFloat(tok);
-      if (!Number.isFinite(num) || num <= 0 || num > 250000) continue;
-      const dotIdx = tok.indexOf('.');
-      const decimals = dotIdx >= 0 ? tok.length - dotIdx - 1 : 0;
-      list.push({
-        raw: tok,
-        num,
-        decimals,
-        lineIndex,
-      });
-    }
-  });
-
-  return list;
-}
-
 function isLikelyDensity(rawToken: string, num: number, explicitDensity: number | null): boolean {
   if (explicitDensity !== null && Math.abs(num - explicitDensity) < 0.25) {
     return true;
@@ -784,13 +583,158 @@ export function isStrictDispenserMeterText(rawText: string): boolean {
   return METER_LABEL_PATTERN.test(normalized);
 }
 
-function matchRateToFuelType(
-  detectedRate: number | undefined,
-  savedPrices?: SavedFuelPriceMap
-): { fuelType: FuelType | null; matchedPrice: number | undefined } {
-  if (!savedPrices || !detectedRate || detectedRate <= 10) {
-    return { fuelType: null, matchedPrice: undefined };
+/**
+ * Enforces strict 2-decimal Volume (L) formatting (`XX.XX` or `XXX.XX`) from a raw Volume crop read:
+ * - `74.39` -> `74.39`
+ * - `121.01` -> `121.01`
+ * - `7439` (missed dot) -> `74.39`
+ * - `12101` (missed dot) -> `121.01`
+ * - `1245.89` (shifted dot) -> `124.59`
+ */
+export function enforceVolumeTwoDecimals(
+  rawToken: string
+): { value: number; hasDotOrFullDigits: boolean } | null {
+  const clean = rawToken.trim();
+  if (!clean) return null;
+
+  if (clean.includes('.')) {
+    const num = parseFloat(clean);
+    if (!Number.isFinite(num) || num <= 0) return null;
+
+    if (num >= 10000 && num < 100000) {
+      const shifted = Number((num / 100).toFixed(2));
+      return shifted > 0 && shifted < 1000
+        ? { value: shifted, hasDotOrFullDigits: true }
+        : null;
+    }
+    if (num >= 1000 && num < 10000) {
+      const shifted = Number((num / 10).toFixed(2));
+      return shifted > 0 && shifted < 1000
+        ? { value: shifted, hasDotOrFullDigits: true }
+        : null;
+    }
+    return num < 1000
+      ? { value: Number(num.toFixed(2)), hasDotOrFullDigits: true }
+      : null;
   }
+
+  // Integer without decimal dot (glare dropped the `.`)
+  const intNum = parseInt(clean, 10);
+  if (!Number.isFinite(intNum) || intNum <= 0) return null;
+
+  if (clean.length === 4 || clean.length === 5) {
+    // `7439` -> `74.39`, `12101` -> `121.01`
+    const restored = Number((intNum / 100).toFixed(2));
+    return restored > 0 && restored < 1000
+      ? { value: restored, hasDotOrFullDigits: true }
+      : null;
+  }
+
+  if (intNum > 0 && intNum < 1000) {
+    return { value: Number(intNum.toFixed(2)), hasDotOrFullDigits: false };
+  }
+
+  return null;
+}
+
+/**
+ * Extracts and ranks Volume (L) candidates strictly from the anti-glare Volume OCR passes.
+ * Never uses the top Amount row.
+ */
+export function resolveVolumeOnlyFromOcrPasses(params: {
+  volumePassTexts: string[];
+  fullText: string;
+  activeFuelPrice?: number;
+}): string | null {
+  const { volumePassTexts, fullText, activeFuelPrice } = params;
+  const normalizedFull = normalizeOcrDigits(fullText);
+
+  const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
+  const explicitDensity = densityMatch ? parseFloat(densityMatch[1]) : null;
+  const rateMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
+  const knownRate =
+    activeFuelPrice && activeFuelPrice > 10
+      ? activeFuelPrice
+      : rateMatch
+      ? parseFloat(rateMatch[1])
+      : undefined;
+
+  const votes = new Map<
+    string,
+    { value: number; count: number; hasDotOrFullDigits: boolean }
+  >();
+
+  for (const passText of volumePassTexts) {
+    const cleaned = normalizeSevenSegmentDigits(passText).replace(
+      /(?<=\d)\s+(?=\d)/g,
+      ''
+    );
+    const tokens = cleaned.match(/\d+(?:\.\d{1,3})?/g) || [];
+    const seenThisPass = new Set<string>();
+
+    for (const tok of tokens) {
+      const parsedRaw = parseFloat(tok);
+      if (isLikelyDensity(tok, parsedRaw, explicitDensity)) continue;
+      if (knownRate && Math.abs(parsedRaw - knownRate) <= 0.4) continue;
+
+      const normalized = enforceVolumeTwoDecimals(tok);
+      if (!normalized || normalized.value < 0.2 || normalized.value >= 1000) continue;
+
+      const key = normalized.value.toFixed(2);
+      if (seenThisPass.has(key)) continue;
+      seenThisPass.add(key);
+
+      const prev = votes.get(key);
+      if (prev) {
+        prev.count += 1;
+        if (normalized.hasDotOrFullDigits) prev.hasDotOrFullDigits = true;
+      } else {
+        votes.set(key, {
+          value: normalized.value,
+          count: 1,
+          hasDotOrFullDigits: normalized.hasDotOrFullDigits,
+        });
+      }
+    }
+  }
+
+  const ranked = Array.from(votes.values()).sort((a, b) => {
+    if (a.hasDotOrFullDigits !== b.hasDotOrFullDigits) {
+      return a.hasDotOrFullDigits ? -1 : 1;
+    }
+    if (a.count !== b.count) return b.count - a.count;
+    return 0;
+  });
+
+  if (ranked.length > 0) {
+    return ranked[0].value.toFixed(2);
+  }
+
+  // Last-resort check for explicit "VOLUME (L)" label in Pass 1 fullText
+  const volLabelMatch =
+    normalizedFull.match(/(\d{1,3}\.\d{2})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
+    normalizedFull.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d{1,3}\.\d{2})/i);
+  if (volLabelMatch?.[1]) {
+    const fallbackVal = enforceVolumeTwoDecimals(volLabelMatch[1]);
+    if (fallbackVal && fallbackVal.value >= 0.2 && fallbackVal.value < 1000) {
+      return fallbackVal.value.toFixed(2);
+    }
+  }
+
+  return null;
+}
+
+function matchRateFromFullTextToFuelType(
+  fullText: string,
+  savedPrices?: SavedFuelPriceMap
+): FuelType | null {
+  if (!savedPrices) return null;
+  const normalizedFull = normalizeOcrDigits(fullText);
+  const rateMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
+  if (!rateMatch?.[1]) return null;
+
+  const detectedRate = parseFloat(rateMatch[1]);
+  if (!Number.isFinite(detectedRate) || detectedRate <= 10) return null;
 
   const entries: { type: FuelType; price: number }[] = [];
   if (savedPrices.petrol && savedPrices.petrol > 10) {
@@ -803,301 +747,19 @@ function matchRateToFuelType(
     entries.push({ type: 'powerPetrol', price: savedPrices.powerPetrol });
   }
 
-  let best: { type: FuelType; price: number; diff: number } | null = null;
+  let best: { type: FuelType; diff: number } | null = null;
   for (const item of entries) {
     const diff = Math.abs(item.price - detectedRate);
     if (diff <= 0.55 && (!best || diff < best.diff)) {
-      best = { type: item.type, price: item.price, diff };
+      best = { type: item.type, diff };
     }
   }
 
-  return best
-    ? { fuelType: best.type, matchedPrice: best.price }
-    : { fuelType: null, matchedPrice: undefined };
+  return best?.type ?? null;
 }
 
 /**
- * Scores and collects clean numeric candidates across the 3 OCR variations for a zone,
- * favoring decimals confirmed across multiple variations.
- */
-function aggregateZoneCandidates(variationTexts: string[]): {
-  cand: NumericCandidate;
-  votes: number;
-}[] {
-  const map = new Map<string, { cand: NumericCandidate; votes: number }>();
-
-  for (const rawText of variationTexts) {
-    const cands = extractStripCandidates(rawText);
-    const seenThisPass = new Set<string>();
-    for (const c of cands) {
-      const key = `${c.num.toFixed(2)}:${c.decimals > 0 ? 'd' : 'i'}`;
-      if (seenThisPass.has(key)) continue;
-      seenThisPass.add(key);
-
-      const prev = map.get(key);
-      if (prev) {
-        prev.votes += 1;
-      } else {
-        map.set(key, { cand: c, votes: 1 });
-      }
-    }
-  }
-
-  return Array.from(map.values()).sort((a, b) => {
-    if (a.votes !== b.votes) return b.votes - a.votes;
-    if ((a.cand.decimals > 0) !== (b.cand.decimals > 0)) {
-      return a.cand.decimals > 0 ? -1 : 1;
-    }
-    return 0;
-  });
-}
-
-/**
- * Normalizes a Row 2 (Volume / Litres) OCR reading cleanly to standard 2-decimal Indian meter
- * format (`XX.XX` or `XXX.XX`):
- * - `124.59` -> `124.59`
- * - `12459` (missed dot) -> `124.59`
- * - `1245.89` (shifted dot with 4 digits before `.`) -> `124.59`
- */
-function normalizeRow2LitresValue(cand: NumericCandidate): number | null {
-  if (!Number.isFinite(cand.num) || cand.num <= 0) return null;
-
-  if (cand.decimals === 0) {
-    if (cand.raw.length >= 4 && cand.raw.length <= 5) {
-      const val = Number((cand.num / 100).toFixed(2));
-      return val > 0 && val < 1000 ? val : null;
-    }
-    return cand.num < 1000 ? Number(cand.num.toFixed(2)) : null;
-  }
-
-  if (cand.num >= 10000 && cand.num < 100000) {
-    return Number((cand.num / 100).toFixed(2));
-  }
-  if (cand.num >= 1000 && cand.num < 10000) {
-    return Number((cand.num / 10).toFixed(2));
-  }
-  return Number(cand.num.toFixed(2));
-}
-
-/**
- * Resolves 4-Zone LCD OCR outputs (`Zone 1` Amount, `Zone 2` Litres, `Zone 4` Rate).
- * Always trusts Row 2 (`Volume / Litres`) directly with 2-decimal meter normalization, and ONLY
- * falls back to `Row1Amount / Rate` if `Row1Amount > 100` AND Row 2 (`Litres`) is completely empty.
- */
-export function resolveFourZoneMeterValues(params: {
-  zone1Texts: string[];
-  zone2Texts: string[];
-  zone4Texts: string[];
-  fullText: string;
-  activeFuelPrice?: number;
-  savedFuelPrices?: SavedFuelPriceMap;
-}): {
-  detectedLitres: string | null;
-  detectedAmount: string | null;
-  detectedFuelType: FuelType | null;
-} {
-  const {
-    zone1Texts,
-    zone2Texts,
-    zone4Texts,
-    fullText,
-    activeFuelPrice,
-    savedFuelPrices,
-  } = params;
-
-  const normalizedFull = normalizeOcrDigits(fullText);
-  const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
-  const explicitDensity = densityMatch ? parseFloat(densityMatch[1]) : null;
-  const rateLabelMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
-
-  // Determine Zone 4 Rate & auto-detect matching Fuel Type if savedFuelPrices matches
-  const z4Agg = aggregateZoneCandidates(zone4Texts).filter(
-    (entry) =>
-      entry.cand.decimals > 0 &&
-      entry.cand.num >= 40 &&
-      entry.cand.num <= 250 &&
-      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity)
-  );
-  const z4Rate =
-    z4Agg[0]?.cand.num ??
-    (rateLabelMatch ? parseFloat(rateLabelMatch[1]) : undefined);
-
-  const { fuelType: matchedFuelType, matchedPrice } = matchRateToFuelType(
-    z4Rate,
-    savedFuelPrices
-  );
-  const priceP =
-    matchedPrice && matchedPrice > 10
-      ? matchedPrice
-      : activeFuelPrice && activeFuelPrice > 10
-      ? activeFuelPrice
-      : z4Rate && z4Rate > 10
-      ? z4Rate
-      : undefined;
-
-  const z1Agg = aggregateZoneCandidates(zone1Texts).filter(
-    (entry) =>
-      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity) &&
-      (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
-  );
-  const z2Agg = aggregateZoneCandidates(zone2Texts).filter(
-    (entry) =>
-      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity) &&
-      (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
-  );
-
-  const validZone1Amount = z1Agg.find((e) => e.cand.num > 100)?.cand.num ?? null;
-
-  // 1. Always trust Row 2 (`Volume / Litres`) directly with 2-decimal meter normalization
-  if (z2Agg.length > 0) {
-    const normVotes = new Map<
-      string,
-      { val: number; votes: number; hadDot: boolean }
-    >();
-
-    for (const entry of z2Agg) {
-      const normalizedLitres = normalizeRow2LitresValue(entry.cand);
-      if (normalizedLitres === null || normalizedLitres <= 0 || normalizedLitres >= 1000) {
-        continue;
-      }
-      if (priceP && Math.abs(normalizedLitres - priceP) <= 0.5) continue;
-
-      const key = normalizedLitres.toFixed(2);
-      const hadDot = entry.cand.decimals > 0;
-      const existing = normVotes.get(key);
-      if (existing) {
-        existing.votes += entry.votes;
-        if (hadDot) existing.hadDot = true;
-      } else {
-        normVotes.set(key, { val: normalizedLitres, votes: entry.votes, hadDot });
-      }
-    }
-
-    const rankedRow2 = Array.from(normVotes.values()).sort((a, b) => {
-      if (a.votes !== b.votes) return b.votes - a.votes;
-      if (a.hadDot !== b.hadDot) return a.hadDot ? -1 : 1;
-      return 0;
-    });
-
-    if (rankedRow2.length > 0) {
-      const chosenLitres = rankedRow2[0].val;
-      const hasConsistentAmt =
-        validZone1Amount !== null &&
-        (!priceP ||
-          Math.abs(chosenLitres * priceP - validZone1Amount) <=
-            Math.max(25, validZone1Amount * 0.1));
-
-      return {
-        detectedLitres: chosenLitres.toFixed(2),
-        detectedAmount: hasConsistentAmt
-          ? validZone1Amount!.toFixed(2)
-          : priceP && priceP > 10
-          ? (chosenLitres * priceP).toFixed(2)
-          : null,
-        detectedFuelType: matchedFuelType,
-      };
-    }
-  }
-
-  // 2. Only when Row 2 (Litres) is completely empty (`0`) AND Row 1 (Amount) > 100: compute Amount / Rate
-  if (validZone1Amount !== null && validZone1Amount > 100 && priceP && priceP > 10) {
-    const calcL = Number((validZone1Amount / priceP).toFixed(2));
-    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
-      return {
-        detectedLitres: calcL.toFixed(2),
-        detectedAmount: validZone1Amount.toFixed(2),
-        detectedFuelType: matchedFuelType,
-      };
-    }
-  }
-
-  // 3. Final fallback: cross-check full Pass 1 text numbers
-  const fullFallback = validateMeterNumbersWithPrice(fullText, fullText, priceP);
-  return {
-    detectedLitres: fullFallback.detectedLitres,
-    detectedAmount: fullFallback.detectedAmount,
-    detectedFuelType: matchedFuelType,
-  };
-}
-
-/**
- * Cross-checks text numbers with Fuel Price `P`:
- * Verifies `L > 0 && L < 2000` and `Math.abs((L * P) - A) <= Math.max(10, A * 0.03)`.
- */
-export function validateMeterNumbersWithPrice(
-  lcdText: string,
-  fullText: string,
-  knownRate?: number
-): { detectedLitres: string | null; detectedAmount: string | null } {
-  const normalizedFull = normalizeOcrDigits(fullText);
-
-  const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
-  const explicitDensity = densityMatch ? parseFloat(densityMatch[1]) : null;
-
-  const rateMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
-  const priceP =
-    knownRate && knownRate > 10
-      ? knownRate
-      : rateMatch
-      ? parseFloat(rateMatch[1])
-      : undefined;
-
-  const combined = extractNumericCandidates(lcdText).filter(
-    (c) => !isLikelyDensity(c.raw, c.num, explicitDensity)
-  );
-
-  if (priceP && priceP > 10) {
-    let bestMatch: { litres: number; amount: number; err: number; rowBonus: number } | null =
-      null;
-
-    for (const lCand of combined) {
-      if (lCand.decimals === 0) continue;
-      if (lCand.num <= 0 || lCand.num >= 2000) continue;
-      if (Math.abs(lCand.num - priceP) <= 0.5) continue;
-
-      for (const aCand of combined) {
-        if (aCand === lCand) continue;
-        if (aCand.num <= lCand.num) continue;
-        if (Math.abs(aCand.num - priceP) <= 0.5) continue;
-
-        const expectedA = lCand.num * priceP;
-        const err = Math.abs(expectedA - aCand.num);
-        const tolerance = Math.max(10, aCand.num * 0.03);
-
-        if (err <= tolerance) {
-          const rowBonus = aCand.lineIndex < lCand.lineIndex ? 0 : 1;
-          if (
-            !bestMatch ||
-            rowBonus < bestMatch.rowBonus ||
-            (rowBonus === bestMatch.rowBonus && err < bestMatch.err)
-          ) {
-            bestMatch = {
-              litres: lCand.num,
-              amount: aCand.num,
-              err,
-              rowBonus,
-            };
-          }
-        }
-      }
-    }
-
-    if (bestMatch) {
-      return {
-        detectedLitres: bestMatch.litres.toFixed(2),
-        detectedAmount: bestMatch.amount.toFixed(2),
-      };
-    }
-  }
-
-  return {
-    detectedLitres: null,
-    detectedAmount: null,
-  };
-}
-
-/**
- * Pure helper kept for unit/text checks using the strict Meter label + math rules.
+ * Pure helper kept for unit/text checks using the strict Meter label + Volume-only rules.
  */
 export function analyzeDispenserMeterOcr(
   rawText: string,
@@ -1112,24 +774,24 @@ export function analyzeDispenserMeterOcr(
     };
   }
 
-  const { detectedLitres, detectedAmount } = validateMeterNumbersWithPrice(
-    rawText,
-    rawText,
-    knownRate
-  );
+  const detectedLitres = resolveVolumeOnlyFromOcrPasses({
+    volumePassTexts: [],
+    fullText: rawText,
+    activeFuelPrice: knownRate,
+  });
 
   return {
     isMeterPhoto: true,
     detectedLitres,
-    detectedAmount,
+    detectedAmount: null,
     rawText,
   };
 }
 
 /**
  * Compresses up to 10 images, detects backlit LCD screens visually, runs Pass 1 label gate
- * (strictly excluding paper bills/receipts & nozzles/plates), then splits verified Meter LCD
- * into 4 zones (`Amount`, `Litres`, `Density`, `Rate`) with 3 blur/threshold + 1px dilation passes.
+ * (strictly excluding paper bills/receipts & nozzles/plates), then crops ONLY the `Volume (L)`
+ * digit region (28%-55% height × right 70% width) with Local Adaptive Thresholding + 1.2px blur.
  */
 export async function scanPhotosForDispenserMeter(
   files: File[],
@@ -1140,9 +802,7 @@ export async function scanPhotosForDispenserMeter(
   const preparedImages: {
     hasLcd: boolean;
     fullOcrDataUrl: string | null;
-    zone1AmountVars: string[];
-    zone2LitresVars: string[];
-    zone4RateVars: string[];
+    volumeAntiGlareVars: string[];
   }[] = [];
 
   for (const file of files) {
@@ -1157,20 +817,18 @@ export async function scanPhotosForDispenserMeter(
           preparedImages.push({
             hasLcd: false,
             fullOcrDataUrl: null,
-            zone1AmountVars: [],
-            zone2LitresVars: [],
-            zone4RateVars: [],
+            volumeAntiGlareVars: [],
           });
         } else {
           const fullOcrDataUrl = buildFullImageForLabelOcr(img);
-          const { zone1AmountVars, zone2LitresVars, zone4RateVars } =
-            buildFourZoneLcdVariations(img, lcdCheck.cropBox);
+          const volumeAntiGlareVars = buildVolumeAntiGlareVariations(
+            img,
+            lcdCheck.cropBox
+          );
           preparedImages.push({
             hasLcd: true,
             fullOcrDataUrl,
-            zone1AmountVars,
-            zone2LitresVars,
-            zone4RateVars,
+            volumeAntiGlareVars,
           });
         }
       } finally {
@@ -1180,15 +838,12 @@ export async function scanPhotosForDispenserMeter(
       preparedImages.push({
         hasLcd: false,
         fullOcrDataUrl: null,
-        zone1AmountVars: [],
-        zone2LitresVars: [],
-        zone4RateVars: [],
+        volumeAntiGlareVars: [],
       });
     }
   }
 
   let detectedLitres: string | null = null;
-  let detectedAmount: string | null = null;
   let detectedFuelType: FuelType | null = null;
   let meterPhotoIndex: number | null = null;
 
@@ -1226,37 +881,24 @@ export async function scanPhotosForDispenserMeter(
         }
 
         meterPhotoIndex = i;
+        detectedFuelType = matchRateFromFullTextToFuelType(fullText, savedFuelPrices);
 
-        // Pass 2: Multi-pass 3-variation OCR across Zone 1 (Amount), Zone 2 (Litres), Zone 4 (Rate)
-        const zone1Texts: string[] = [];
-        const zone2Texts: string[] = [];
-        const zone4Texts: string[] = [];
+        const resolvedRate = detectedFuelType
+          ? savedFuelPrices?.[detectedFuelType] ?? activeFuelPrice
+          : activeFuelPrice;
 
+        // Pass 2: Extract ONLY `Volume (L)` digits using anti-glare single-line OCR (PSM 7)
+        const volumePassTexts: string[] = [];
         try {
           await worker.setParameters({
             tessedit_pageseg_mode: PSM.SINGLE_LINE,
             tessedit_char_whitelist: '0123456789.',
           });
 
-          for (const dataUrl of item.zone1AmountVars) {
-            const res = await worker.recognize(dataUrl);
-            if (res.data?.text) zone1Texts.push(res.data.text);
-          }
-
-          for (const dataUrl of item.zone2LitresVars) {
-            const res = await worker.recognize(dataUrl);
-            if (res.data?.text) zone2Texts.push(res.data.text);
-          }
-
-          for (const dataUrl of item.zone4RateVars) {
+          for (const dataUrl of item.volumeAntiGlareVars) {
             const res = await worker.recognize(dataUrl);
             if (res.data?.text) {
-              zone4Texts.push(res.data.text);
-              // Stop early on Zone 4 once a clear decimal Rate (₹40–₹250) is detected
-              const quickRate = extractStripCandidates(res.data.text).find(
-                (c) => c.decimals > 0 && c.num >= 40 && c.num <= 250
-              );
-              if (quickRate) break;
+              volumePassTexts.push(res.data.text);
             }
           }
         } finally {
@@ -1266,18 +908,11 @@ export async function scanPhotosForDispenserMeter(
           });
         }
 
-        const resolved = resolveFourZoneMeterValues({
-          zone1Texts,
-          zone2Texts,
-          zone4Texts,
+        detectedLitres = resolveVolumeOnlyFromOcrPasses({
+          volumePassTexts,
           fullText,
-          activeFuelPrice,
-          savedFuelPrices,
+          activeFuelPrice: resolvedRate,
         });
-
-        detectedLitres = resolved.detectedLitres;
-        detectedAmount = resolved.detectedAmount;
-        detectedFuelType = resolved.detectedFuelType;
         break;
       }
     } finally {
@@ -1290,7 +925,7 @@ export async function scanPhotosForDispenserMeter(
   return {
     photoDataUrls,
     detectedLitres,
-    detectedAmount,
+    detectedAmount: null,
     detectedFuelType,
     meterPhotoIndex,
   };
