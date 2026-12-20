@@ -83,6 +83,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [meterPhotos, setMeterPhotos] = useState<string[]>([]);
   const [ocrMeterIndex, setOcrMeterIndex] = useState<number | null>(null);
   const [meterPreviewUrl, setMeterPreviewUrl] = useState<string | null>(null);
+  const [ocrAmountOverride, setOcrAmountOverride] = useState<number | null>(null);
+  const [ocrReadBadge, setOcrReadBadge] = useState<string>('');
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrStatusMsg, setOcrStatusMsg] = useState('');
   const [shareToastMsg, setShareToastMsg] = useState('');
@@ -137,7 +139,9 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const numericLitres = Math.max(0, toNum(litres));
   const numericPrice = Math.max(0, toNum(pricePerLitre));
   const calculatedAmount =
-    numericLitres > 0 && numericPrice > 0
+    ocrAmountOverride !== null && ocrAmountOverride > 0
+      ? round2(ocrAmountOverride)
+      : numericLitres > 0 && numericPrice > 0
       ? round2(numericLitres * numericPrice)
       : editingId && litres.trim() === ''
       ? editingFallbackAmount
@@ -263,6 +267,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setFuelType(nextFuel);
     const nextPump = getDefaultPumpLabel(nextFuel);
     setPumpLabel(nextPump);
+    setOcrAmountOverride(null);
+    setOcrReadBadge('');
   };
 
   const handlePumpChange = (nextPump: string) => {
@@ -274,6 +280,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setMeterPhotos([]);
     setOcrMeterIndex(null);
     setMeterPreviewUrl(null);
+    setOcrAmountOverride(null);
+    setOcrReadBadge('');
     setOcrStatusMsg('');
     setEditingId(null);
     setEditingFallbackAmount(0);
@@ -320,17 +328,30 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         }
 
         if (result.detectedLitres) {
+          const parsedLitres = parseFloat(result.detectedLitres);
+          const parsedAmt = result.detectedAmount
+            ? parseFloat(result.detectedAmount)
+            : Number.NaN;
+          const hasValidAmt = Number.isFinite(parsedAmt) && parsedAmt > 0;
+          const resolvedAmt = hasValidAmt
+            ? round2(parsedAmt)
+            : numericPrice > 0 && Number.isFinite(parsedLitres)
+            ? round2(parsedLitres * numericPrice)
+            : 0;
+
           setLitres(result.detectedLitres);
-          const amtPart = result.detectedAmount
-            ? ` (Meter ₹${result.detectedAmount})`
-            : '';
-          setOcrStatusMsg(
-            state.language === 'ta'
-              ? `மீட்டர் அளவு: ${result.detectedLitres} L${amtPart} — சரிபார்த்து சேர்க்கவும்`
-              : `Meter Volume: ${result.detectedLitres} L${amtPart} — verify before adding`
-          );
+          setOcrAmountOverride(hasValidAmt ? round2(parsedAmt) : null);
+
+          const badgeText =
+            resolvedAmt > 0
+              ? `Meter Read: ${result.detectedLitres} L | ${formatCurrency2(resolvedAmt)}`
+              : `Meter Read: ${result.detectedLitres} L`;
+          setOcrReadBadge(badgeText);
+          setOcrStatusMsg(badgeText);
         } else {
           setLitres('');
+          setOcrAmountOverride(null);
+          setOcrReadBadge('');
           setOcrStatusMsg(
             state.language === 'ta'
               ? 'மீட்டர் படம் கண்டறியப்பட்டது — மேலே உள்ள LCD படத்தைப் பார்த்து லிட்டரை உள்ளிடவும்'
@@ -375,6 +396,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
       if (prevIdx === null) return null;
       if (prevIdx === indexToRemove) {
         setMeterPreviewUrl(null);
+        setOcrAmountOverride(null);
+        setOcrReadBadge('');
         return null;
       }
       return prevIdx > indexToRemove ? prevIdx - 1 : prevIdx;
@@ -450,6 +473,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setMeterPhotos(getEntryPhotos(entry));
     setOcrMeterIndex(null);
     setMeterPreviewUrl(null);
+    setOcrAmountOverride(null);
+    setOcrReadBadge('');
     setOcrStatusMsg('');
     setEditingFallbackAmount(entry.amount);
     setErrorMsg('');
@@ -601,7 +626,11 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
               min="0"
               placeholder="0.00"
               value={litres}
-              onChange={(e) => setLitres(e.target.value)}
+              onChange={(e) => {
+                setLitres(e.target.value);
+                setOcrAmountOverride(null);
+                setOcrReadBadge('');
+              }}
               className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
             />
           </div>
@@ -724,6 +753,13 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                     </div>
                   ))}
                 </div>
+
+                {ocrReadBadge && (
+                  <div className="mt-2.5 px-3 py-2 rounded-[10px] bg-emerald-600 text-white text-xs font-black tracking-wide flex items-center gap-1.5 shadow-2xs">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{ocrReadBadge}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
