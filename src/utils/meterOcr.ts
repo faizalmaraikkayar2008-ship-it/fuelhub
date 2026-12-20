@@ -960,7 +960,7 @@ export function decodeGeometricRowStrict(
   }
 
   const joined = tokens.join('');
-  if (!/^\d{1,3}\.\d{2}$/.test(joined)) {
+  if (!/^\d+\.\d{2}$/.test(joined)) {
     return { reading: null, allBitmasksClean: false, hasNarrowOne };
   }
 
@@ -1154,20 +1154,20 @@ export function resolveStrictVolumeConsensus(params: {
       : undefined;
 
   const isPlausibleVolume = (tok: string): boolean => {
-    if (!/^\d{1,3}\.\d{2}$/.test(tok)) return false;
+    if (!/^\d+\.\d{2}$/.test(tok)) return false;
     const val = parseFloat(tok);
-    if (!Number.isFinite(val) || val < 0.2 || val >= 1000) return false;
+    if (!Number.isFinite(val) || val <= 0) return false;
     if (isLikelyDensity(tok, val, explicitDensity)) return false;
     if (knownRate && Math.abs(val - knownRate) <= 0.4) return false;
     return true;
   };
 
-  // Collect clean `XX.XX` / `XXX.XX` Tesseract reads from the crisp sharp strip
+  // Collect clean `X.XX` / `XXXX.XX`+ Tesseract reads from the crisp sharp strip
   const tessCleanSet = new Set<string>();
   const tessCounts = new Map<string, number>();
   for (const raw of tesseractTexts) {
     const cleaned = normalizeSevenSegmentDigits(raw).replace(/(?<=\d)\s+(?=\d)/g, '');
-    const matches = cleaned.match(/\b\d{1,3}\.\d{2}\b/g) || [];
+    const matches = cleaned.match(/\b\d+\.\d{2}\b/g) || [];
     for (const m of matches) {
       if (isPlausibleVolume(m)) {
         tessCleanSet.add(m);
@@ -1270,8 +1270,8 @@ export function analyzeDispenserMeterOcr(
 
   const normalizedFull = normalizeOcrDigits(rawText);
   const volLabelMatch =
-    normalizedFull.match(/(\d{1,3}\.\d{2})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
-    normalizedFull.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d{1,3}\.\d{2})/i);
+    normalizedFull.match(/(\d+\.\d{2})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
+    normalizedFull.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d+\.\d{2})/i);
   const detectedLitres =
     volLabelMatch?.[1] && (!knownRate || Math.abs(parseFloat(volLabelMatch[1]) - knownRate) > 0.4)
       ? volLabelMatch[1]
