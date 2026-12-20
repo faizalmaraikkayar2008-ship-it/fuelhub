@@ -387,7 +387,9 @@ export function completeShiftInState(state: AppState): {
     completedAt: now,
     pumpCounts: { ...state.pumpCounts },
     pumps: state.pumps.map((p) => ({ ...p })),
-    accountEntries: state.accountEntries.map((e) => ({ ...e })),
+    accountEntries: state.accountEntries.map(({ meterPhoto: _omit, ...rest }) => ({
+      ...rest,
+    })),
     oilSales: state.oilSales.map((e) => ({ ...e })),
     dutyOil: { ...state.dutyOil },
     waterSales: state.waterSales.map((e) => ({ ...e })),

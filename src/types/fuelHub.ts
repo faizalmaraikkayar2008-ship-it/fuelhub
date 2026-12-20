@@ -56,6 +56,7 @@ export interface AccountEntry {
   pumpLabel: string;
   litres: string;
   amount: number;
+  meterPhoto?: string;
   createdAt: string;
 }
 

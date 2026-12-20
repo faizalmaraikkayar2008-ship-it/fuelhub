@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Check,
+  Loader2,
+  MessageCircle,
   Mic,
   Pencil,
   Plus,
@@ -17,6 +20,8 @@ import {
   toNum,
 } from '../../utils/calculations';
 import { getStrings } from '../../utils/i18n';
+import { scanMeterPhotoForLitres } from '../../utils/meterOcr';
+import { shareVehicleCreditOnWhatsApp } from '../../utils/shareVehicleCredit';
 
 const FUEL_TYPE_LABELS: Record<FuelType | 'other', string> = {
   petrol: 'Petrol',
@@ -65,6 +70,14 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [fuelType, setFuelType] = useState<FuelType | 'other'>('petrol');
   const [pumpLabel, setPumpLabel] = useState(() => getDefaultPumpLabel('petrol'));
   const [litres, setLitres] = useState('');
+  const [meterPhoto, setMeterPhoto] = useState('');
+  const [isScanningOcr, setIsScanningOcr] = useState(false);
+  const [ocrStatusMsg, setOcrStatusMsg] = useState('');
+  const [viewingPhoto, setViewingPhoto] = useState<{
+    src: string;
+    title: string;
+  } | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingFallbackAmount, setEditingFallbackAmount] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState('');
@@ -243,9 +256,57 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
   const resetForm = () => {
     setLitres('');
+    setMeterPhoto('');
+    setOcrStatusMsg('');
     setEditingId(null);
     setEditingFallbackAmount(0);
     setErrorMsg('');
+  };
+
+  const handleMeterPhotoChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setErrorMsg('');
+    setIsScanningOcr(true);
+    setOcrStatusMsg(
+      state.language === 'ta'
+        ? 'மீட்டர் எண்ணைப் படிக்கிறது...'
+        : 'Reading meter digits...'
+    );
+
+    try {
+      const result = await scanMeterPhotoForLitres(
+        file,
+        numericPrice > 0 ? numericPrice : undefined
+      );
+      setMeterPhoto(result.photoDataUrl);
+      if (result.detectedLitres) {
+        setLitres(result.detectedLitres);
+        setOcrStatusMsg(
+          state.language === 'ta'
+            ? `கண்டறியப்பட்டது: ${result.detectedLitres} L — சரிபார்த்து சேர்க்கவும்`
+            : `Scanned ${result.detectedLitres} L — verify or edit before adding`
+        );
+      } else {
+        setOcrStatusMsg(
+          state.language === 'ta'
+            ? 'புகைப்படம் இணைக்கப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
+            : 'Meter photo attached — enter Litres manually'
+        );
+      }
+    } catch {
+      setOcrStatusMsg(
+        state.language === 'ta'
+          ? 'புகைப்படம் படிக்க முடியவில்லை — மீண்டும் முயற்சிக்கவும்'
+          : 'Could not read photo — please try again'
+      );
+    } finally {
+      setIsScanningOcr(false);
+    }
   };
 
   const handleSubmitEntry = (e: React.FormEvent) => {
@@ -284,6 +345,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
       pumpLabel,
       litres: litres.trim(),
       amount: round2(calculatedAmount),
+      meterPhoto: meterPhoto || undefined,
     };
 
     if (editingId) {
@@ -300,6 +362,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setFuelType(entry.fuelType);
     setPumpLabel(entry.pumpLabel);
     setLitres(entry.litres);
+    setMeterPhoto(entry.meterPhoto || '');
+    setOcrStatusMsg('');
     setEditingFallbackAmount(entry.amount);
     setErrorMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -408,7 +472,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
-          {/* 1. LITRES */}
+          {/* 1. LITRES + Camera Meter OCR Scanner */}
           <div>
             <label
               htmlFor="account-litres"
@@ -416,17 +480,108 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             >
               {t.litres}
             </label>
-            <input
-              id="account-litres"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0"
-              placeholder="0.00"
-              value={litres}
-              onChange={(e) => setLitres(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                id="account-litres"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                placeholder="0.00"
+                value={litres}
+                onChange={(e) => setLitres(e.target.value)}
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleMeterPhotoChange}
+                className="hidden"
+                aria-label="Capture fuel dispenser meter photo"
+              />
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={isScanningOcr}
+                aria-label="Scan meter photo"
+                title={
+                  state.language === 'ta'
+                    ? 'மீட்டர் புகைப்படம் எடுக்க'
+                    : 'Scan Dispenser Meter'
+                }
+                className="px-3.5 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-95 text-[#EAD2AC] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-60 shrink-0 min-h-[46px]"
+              >
+                {isScanningOcr ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <Camera className="w-5 h-5" />
+                )}
+                <span className="hidden sm:inline">
+                  {isScanningOcr
+                    ? state.language === 'ta'
+                      ? 'படிக்கிறது...'
+                      : 'Scanning...'
+                    : state.language === 'ta'
+                    ? 'கேமரா'
+                    : 'Scan'}
+                </span>
+              </button>
+            </div>
+
+            {(isScanningOcr || meterPhoto) && (
+              <div className="mt-2 p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {meterPhoto ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewingPhoto({
+                          src: meterPhoto,
+                          title: selectedLorry?.name || 'Meter Photo',
+                        })
+                      }
+                      className="w-12 h-12 rounded-xl overflow-hidden border border-[#E6E0D6] shrink-0 cursor-pointer"
+                      aria-label="Preview captured meter photo"
+                    >
+                      <img
+                        src={meterPhoto}
+                        alt="Captured dispenser meter"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ) : (
+                    <div className="w-12 h-12 rounded-xl bg-[#560B0B]/15 flex items-center justify-center shrink-0">
+                      <Loader2 className="w-5 h-5 animate-spin text-[#560B0B]" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#560B0B]">
+                      {state.language === 'ta'
+                        ? 'மீட்டர் புகைப்படம்'
+                        : 'METER PHOTO'}
+                    </span>
+                    <span className="block text-xs font-bold text-[#2A0E0E] leading-snug">
+                      {ocrStatusMsg}
+                    </span>
+                  </div>
+                </div>
+                {meterPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMeterPhoto('');
+                      setOcrStatusMsg('');
+                    }}
+                    aria-label="Remove captured meter photo"
+                    className="p-1.5 rounded-xl bg-white border border-[#E6E0D6] text-[#7A6B6B] hover:text-[#DC2626] shrink-0 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 3. FUEL TYPE */}
@@ -527,12 +682,33 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             >
               {/* Card Header */}
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm sm:text-base font-black text-[#2A0E0E] uppercase tracking-tight">
+                <h3 className="text-sm sm:text-base font-black text-[#2A0E0E] uppercase tracking-tight truncate">
                   {card.lorryName}
                 </h3>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F1EC] text-[#7A6B6B]">
-                  {card.entries.length} {t.entries}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F4F1EC] text-[#7A6B6B]">
+                    {card.entries.length} {t.entries}
+                  </span>
+                  {card.entries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void shareVehicleCreditOnWhatsApp({
+                          lorryName: card.lorryName,
+                          entries: card.entries,
+                          totalLitres: card.totalLitres,
+                          totalAmount: card.totalAmount,
+                          fuelPrices: state.fuelPrices,
+                        })
+                      }
+                      aria-label={`Share ${card.lorryName} on WhatsApp`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-[11px] font-extrabold shadow-2xs transition-colors cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>WhatsApp</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Empty state OR shift entries list */}
@@ -573,6 +749,29 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                               minute: '2-digit',
                             })}
                           </span>
+                          {entry.meterPhoto && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewingPhoto({
+                                  src: entry.meterPhoto!,
+                                  title: `${card.lorryName} • ${
+                                    entry.litres
+                                      ? formatLitres2(toNum(entry.litres))
+                                      : formatCurrency2(entry.amount)
+                                  }`,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-lg bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[10px] font-extrabold text-[#560B0B] cursor-pointer"
+                            >
+                              <img
+                                src={entry.meterPhoto}
+                                alt="Meter thumbnail"
+                                className="w-4 h-4 rounded object-cover"
+                              />
+                              <span>📷 View</span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -803,6 +1002,47 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Meter Photo Preview Lightbox */}
+      {viewingPhoto && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            onClick={() => setViewingPhoto(null)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={viewingPhoto.title}
+            className="relative z-10 w-full max-w-md bg-white rounded-[20px] border border-[#E6E0D6] shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Camera className="w-4 h-4 text-[#560B0B] shrink-0" />
+                <span className="text-sm font-extrabold text-[#2A0E0E] truncate">
+                  {viewingPhoto.title}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingPhoto(null)}
+                aria-label="Close photo preview"
+                className="p-1.5 rounded-xl bg-[#F4F1EC] text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3 bg-[#121214] flex items-center justify-center">
+              <img
+                src={viewingPhoto.src}
+                alt={viewingPhoto.title}
+                className="max-h-[70dvh] w-auto rounded-xl object-contain"
+              />
             </div>
           </div>
         </div>
