@@ -25,6 +25,56 @@ function dataUrlToFile(dataUrl: string, filename: string): File | null {
   }
 }
 
+export function getEntryPhotos(entry: AccountEntry): string[] {
+  if (Array.isArray(entry.meterPhotos) && entry.meterPhotos.length > 0) {
+    return entry.meterPhotos;
+  }
+  if (entry.meterPhoto) {
+    return [entry.meterPhoto];
+  }
+  return [];
+}
+
+/**
+ * Shares ONLY the captured proof image files via Web Share API (`navigator.share({ files })`)
+ * with ZERO text and ZERO title so only photos are sent to WhatsApp.
+ */
+export async function shareTransactionPhotosOnly(params: {
+  lorryName: string;
+  photos: string[];
+}): Promise<'shared' | 'unsupported' | 'cancelled'> {
+  const safeSlug =
+    params.lorryName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'vehicle';
+
+  const files: File[] = [];
+  params.photos.forEach((dataUrl, idx) => {
+    const file = dataUrlToFile(dataUrl, `${safeSlug}-proof-${idx + 1}.jpg`);
+    if (file) files.push(file);
+  });
+
+  if (files.length === 0) return 'unsupported';
+
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    navigator.canShare?.({ files })
+  ) {
+    try {
+      await navigator.share({ files });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+
+  return 'unsupported';
+}
+
 export function buildVehicleCreditSummaryText(params: {
   lorryName: string;
   entries: AccountEntry[];
@@ -97,13 +147,15 @@ export async function shareVehicleCreditOnWhatsApp(params: {
       .replace(/(^-|-$)/g, '') || 'vehicle';
 
   const photoFiles: File[] = [];
-  params.entries.forEach((entry, idx) => {
-    if (!entry.meterPhoto) return;
-    const file = dataUrlToFile(
-      entry.meterPhoto,
-      `${safeSlug}-meter-${idx + 1}.jpg`
-    );
-    if (file) photoFiles.push(file);
+  let fileIdx = 1;
+  params.entries.forEach((entry) => {
+    for (const dataUrl of getEntryPhotos(entry)) {
+      const file = dataUrlToFile(dataUrl, `${safeSlug}-meter-${fileIdx}.jpg`);
+      if (file) {
+        photoFiles.push(file);
+        fileIdx += 1;
+      }
+    }
   });
 
   if (
@@ -123,7 +175,6 @@ export async function shareVehicleCreditOnWhatsApp(params: {
       if (err instanceof Error && err.name === 'AbortError') {
         return;
       }
-      // Fall through to wa.me URL fallback if Web Share fails
     }
   }
 

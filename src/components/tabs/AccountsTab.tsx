@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  ImagePlus,
   Loader2,
   MessageCircle,
   Mic,
@@ -20,8 +23,15 @@ import {
   toNum,
 } from '../../utils/calculations';
 import { getStrings } from '../../utils/i18n';
-import { scanMeterPhotoForLitres } from '../../utils/meterOcr';
-import { shareVehicleCreditOnWhatsApp } from '../../utils/shareVehicleCredit';
+import {
+  MAX_ENTRY_PHOTOS,
+  scanPhotosForDispenserMeter,
+} from '../../utils/meterOcr';
+import {
+  getEntryPhotos,
+  shareTransactionPhotosOnly,
+  shareVehicleCreditOnWhatsApp,
+} from '../../utils/shareVehicleCredit';
 
 const FUEL_TYPE_LABELS: Record<FuelType | 'other', string> = {
   petrol: 'Petrol',
@@ -70,14 +80,18 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [fuelType, setFuelType] = useState<FuelType | 'other'>('petrol');
   const [pumpLabel, setPumpLabel] = useState(() => getDefaultPumpLabel('petrol'));
   const [litres, setLitres] = useState('');
-  const [meterPhoto, setMeterPhoto] = useState('');
+  const [meterPhotos, setMeterPhotos] = useState<string[]>([]);
+  const [ocrMeterIndex, setOcrMeterIndex] = useState<number | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrStatusMsg, setOcrStatusMsg] = useState('');
-  const [viewingPhoto, setViewingPhoto] = useState<{
-    src: string;
+  const [shareToastMsg, setShareToastMsg] = useState('');
+  const [viewingGallery, setViewingGallery] = useState<{
+    photos: string[];
+    index: number;
     title: string;
   } | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingFallbackAmount, setEditingFallbackAmount] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState('');
@@ -256,56 +270,110 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
   const resetForm = () => {
     setLitres('');
-    setMeterPhoto('');
+    setMeterPhotos([]);
+    setOcrMeterIndex(null);
     setOcrStatusMsg('');
     setEditingId(null);
     setEditingFallbackAmount(0);
     setErrorMsg('');
   };
 
-  const handleMeterPhotoChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleAddProofFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const remainingSlots = Math.max(0, MAX_ENTRY_PHOTOS - meterPhotos.length);
+    if (remainingSlots === 0) {
+      setOcrStatusMsg(
+        state.language === 'ta'
+          ? 'அதிகபட்சம் 7 புகைப்படங்கள் மட்டுமே இணைக்க முடியும்'
+          : 'Maximum 7 photos allowed per entry'
+      );
+      return;
+    }
+
+    const pickedFiles = Array.from(fileList).slice(0, remainingSlots);
+    const startIdx = meterPhotos.length;
 
     setErrorMsg('');
     setIsScanningOcr(true);
     setOcrStatusMsg(
       state.language === 'ta'
-        ? 'மீட்டர் எண்ணைப் படிக்கிறது...'
-        : 'Reading meter digits...'
+        ? `${pickedFiles.length} புகைப்படத்தில் மீட்டர் அளவைத் தேடுகிறது...`
+        : `Scanning ${pickedFiles.length} photo${pickedFiles.length > 1 ? 's' : ''} for Dispenser Meter...`
     );
 
     try {
-      const result = await scanMeterPhotoForLitres(
-        file,
+      const result = await scanPhotosForDispenserMeter(
+        pickedFiles,
         numericPrice > 0 ? numericPrice : undefined
       );
-      setMeterPhoto(result.photoDataUrl);
+
+      setMeterPhotos((prev) =>
+        [...prev, ...result.photoDataUrls].slice(0, MAX_ENTRY_PHOTOS)
+      );
+
       if (result.detectedLitres) {
         setLitres(result.detectedLitres);
+        if (result.meterPhotoIndex !== null) {
+          setOcrMeterIndex(startIdx + result.meterPhotoIndex);
+        }
+        const amtPart = result.detectedAmount
+          ? ` (Meter ₹${result.detectedAmount})`
+          : '';
         setOcrStatusMsg(
           state.language === 'ta'
-            ? `கண்டறியப்பட்டது: ${result.detectedLitres} L — சரிபார்த்து சேர்க்கவும்`
-            : `Scanned ${result.detectedLitres} L — verify or edit before adding`
+            ? `மீட்டர் அளவு: ${result.detectedLitres} L${amtPart} — சரிபார்த்து சேர்க்கவும்`
+            : `Meter Volume: ${result.detectedLitres} L${amtPart} — verify before adding`
         );
       } else {
         setOcrStatusMsg(
           state.language === 'ta'
-            ? 'புகைப்படம் இணைக்கப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
-            : 'Meter photo attached — enter Litres manually'
+            ? `${result.photoDataUrls.length} புகைப்படம் இணைக்கப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்`
+            : `${result.photoDataUrls.length} photo${result.photoDataUrls.length > 1 ? 's' : ''} attached — enter Litres manually`
         );
       }
     } catch {
       setOcrStatusMsg(
         state.language === 'ta'
-          ? 'புகைப்படம் படிக்க முடியவில்லை — மீண்டும் முயற்சிக்கவும்'
-          : 'Could not read photo — please try again'
+          ? 'புகைப்படங்களைப் படிக்க முடியவில்லை — மீண்டும் முயற்சிக்கவும்'
+          : 'Could not process photos — please try again'
       );
     } finally {
       setIsScanningOcr(false);
+    }
+  };
+
+  const handleCameraInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    void handleAddProofFiles(files).finally(() => {
+      e.target.value = '';
+    });
+  };
+
+  const handleGalleryInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    void handleAddProofFiles(files).finally(() => {
+      e.target.value = '';
+    });
+  };
+
+  const removeAttachedPhoto = (indexToRemove: number) => {
+    setMeterPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setOcrMeterIndex((prevIdx) => {
+      if (prevIdx === null) return null;
+      if (prevIdx === indexToRemove) return null;
+      return prevIdx > indexToRemove ? prevIdx - 1 : prevIdx;
+    });
+  };
+
+  const handleShareRowPhotos = async (lorryName: string, photos: string[]) => {
+    const status = await shareTransactionPhotosOnly({ lorryName, photos });
+    if (status === 'unsupported') {
+      setShareToastMsg(
+        state.language === 'ta'
+          ? 'நேரடி புகைப்பட பகிர்வு மொபைல் பிரவுசரில் மட்டுமே செயல்படும்.'
+          : 'Direct photo sharing requires a supported mobile browser (Android/iOS).'
+      );
+      window.setTimeout(() => setShareToastMsg(''), 3500);
     }
   };
 
@@ -345,7 +413,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
       pumpLabel,
       litres: litres.trim(),
       amount: round2(calculatedAmount),
-      meterPhoto: meterPhoto || undefined,
+      meterPhotos: meterPhotos.length > 0 ? meterPhotos : undefined,
+      meterPhoto: undefined,
     };
 
     if (editingId) {
@@ -362,7 +431,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setFuelType(entry.fuelType);
     setPumpLabel(entry.pumpLabel);
     setLitres(entry.litres);
-    setMeterPhoto(entry.meterPhoto || '');
+    setMeterPhotos(getEntryPhotos(entry));
+    setOcrMeterIndex(null);
     setOcrStatusMsg('');
     setEditingFallbackAmount(entry.amount);
     setErrorMsg('');
@@ -472,7 +542,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
-          {/* 1. LITRES + Camera Meter OCR Scanner */}
+          {/* 1. LITRES */}
           <div>
             <label
               htmlFor="account-litres"
@@ -480,106 +550,135 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             >
               {t.litres}
             </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="account-litres"
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0"
-                placeholder="0.00"
-                value={litres}
-                onChange={(e) => setLitres(e.target.value)}
-                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
-              />
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleMeterPhotoChange}
-                className="hidden"
-                aria-label="Capture fuel dispenser meter photo"
-              />
+            <input
+              id="account-litres"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              min="0"
+              placeholder="0.00"
+              value={litres}
+              onChange={(e) => setLitres(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F4F1EC] border border-transparent text-base font-extrabold tabular-nums text-[#2A0E0E] focus:outline-none focus:bg-white focus:border-[#560B0B] focus:ring-2 focus:ring-[#EAD2AC]/70"
+            />
+          </div>
+
+          {/* 2. Dual Proof Photo Buttons: 📷 Camera & 🖼️ Gallery (Up to 7 Photos) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
+                {state.language === 'ta'
+                  ? `புகைப்பட ஆதாரங்கள் (${meterPhotos.length}/7)`
+                  : `PROOF PHOTOS (${meterPhotos.length}/${MAX_ENTRY_PHOTOS})`}
+              </span>
+              {ocrStatusMsg && (
+                <span className="text-[11px] font-bold text-[#560B0B] truncate">
+                  {ocrStatusMsg}
+                </span>
+              )}
+            </div>
+
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleCameraInput}
+              className="hidden"
+              aria-label="Capture photo with camera"
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleGalleryInput}
+              className="hidden"
+              aria-label="Select multiple photos from gallery"
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
-                disabled={isScanningOcr}
-                aria-label="Scan meter photo"
-                title={
-                  state.language === 'ta'
-                    ? 'மீட்டர் புகைப்படம் எடுக்க'
-                    : 'Scan Dispenser Meter'
-                }
-                className="px-3.5 py-2.5 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-95 text-[#EAD2AC] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-60 shrink-0 min-h-[46px]"
+                disabled={isScanningOcr || meterPhotos.length >= MAX_ENTRY_PHOTOS}
+                className="py-2.5 px-3 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.98] text-[#EAD2AC] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-45"
               >
                 {isScanningOcr ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                 ) : (
-                  <Camera className="w-5 h-5" />
+                  <Camera className="w-4 h-4 shrink-0" />
                 )}
-                <span className="hidden sm:inline">
-                  {isScanningOcr
-                    ? state.language === 'ta'
-                      ? 'படிக்கிறது...'
-                      : 'Scanning...'
-                    : state.language === 'ta'
-                    ? 'கேமரா'
-                    : 'Scan'}
+                <span>
+                  📷 {state.language === 'ta' ? 'கேமரா' : 'Camera'} ({meterPhotos.length}/7)
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                disabled={isScanningOcr || meterPhotos.length >= MAX_ENTRY_PHOTOS}
+                className="py-2.5 px-3 rounded-[12px] bg-[#EAD2AC] hover:brightness-95 active:scale-[0.98] border border-[#560B0B]/25 text-[#560B0B] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer disabled:opacity-45"
+              >
+                {isScanningOcr ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : (
+                  <ImagePlus className="w-4 h-4 shrink-0" />
+                )}
+                <span>
+                  🖼️ {state.language === 'ta' ? 'கேலரி' : 'Gallery'} ({meterPhotos.length}/7)
                 </span>
               </button>
             </div>
 
-            {(isScanningOcr || meterPhoto) && (
-              <div className="mt-2 p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6] flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {meterPhoto ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setViewingPhoto({
-                          src: meterPhoto,
-                          title: selectedLorry?.name || 'Meter Photo',
-                        })
-                      }
-                      className="w-12 h-12 rounded-xl overflow-hidden border border-[#E6E0D6] shrink-0 cursor-pointer"
-                      aria-label="Preview captured meter photo"
+            {meterPhotos.length > 0 && (
+              <div className="p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]">
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                  {meterPhotos.map((src, idx) => (
+                    <div
+                      key={`${idx}-${src.slice(-16)}`}
+                      className="relative aspect-square rounded-xl overflow-hidden border border-[#E6E0D6] bg-black/5"
                     >
-                      <img
-                        src={meterPhoto}
-                        alt="Captured dispenser meter"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ) : (
-                    <div className="w-12 h-12 rounded-xl bg-[#560B0B]/15 flex items-center justify-center shrink-0">
-                      <Loader2 className="w-5 h-5 animate-spin text-[#560B0B]" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewingGallery({
+                            photos: meterPhotos,
+                            index: idx,
+                            title: selectedLorry?.name || 'Proof Photos',
+                          })
+                        }
+                        className="w-full h-full block cursor-pointer"
+                        aria-label={`View attached photo ${idx + 1}`}
+                      >
+                        <img
+                          src={src}
+                          alt={`Proof ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[9px] font-black leading-none pointer-events-none">
+                        {idx + 1}
+                      </span>
+
+                      {ocrMeterIndex === idx && (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[8px] font-black uppercase leading-none pointer-events-none">
+                          Meter
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => removeAttachedPhoto(idx)}
+                        aria-label={`Remove photo ${idx + 1}`}
+                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-[#DC2626] text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#560B0B]">
-                      {state.language === 'ta'
-                        ? 'மீட்டர் புகைப்படம்'
-                        : 'METER PHOTO'}
-                    </span>
-                    <span className="block text-xs font-bold text-[#2A0E0E] leading-snug">
-                      {ocrStatusMsg}
-                    </span>
-                  </div>
+                  ))}
                 </div>
-                {meterPhoto && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMeterPhoto('');
-                      setOcrStatusMsg('');
-                    }}
-                    aria-label="Remove captured meter photo"
-                    className="p-1.5 rounded-xl bg-white border border-[#E6E0D6] text-[#7A6B6B] hover:text-[#DC2626] shrink-0 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -718,89 +817,113 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                 </div>
               ) : (
                 <div className="divide-y divide-[#E6E0D6]/70 border border-[#E6E0D6] rounded-[12px] overflow-hidden">
-                  {card.entries.map((entry) => (
+                  {card.entries.map((entry) => {
+                    const entryPhotos = getEntryPhotos(entry);
+                    return (
                     <div
                       key={entry.id}
-                      className="px-3.5 py-3 bg-[#F9F7F4]/60 flex items-center justify-between gap-3"
+                      className="px-3.5 py-3 bg-[#F9F7F4]/60 flex flex-col gap-2"
                     >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
-                            {fuelTypeLabels[entry.fuelType]}
-                          </span>
-                          <span className="text-xs font-bold text-[#7A6B6B]">
-                            {entry.pumpLabel}
-                          </span>
-                          {entry.litres && (
-                            <span className="text-xs font-extrabold text-[#2A0E0E] tabular-nums">
-                              • {formatLitres2(toNum(entry.litres))}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[#560B0B] text-[#EAD2AC]">
+                              {fuelTypeLabels[entry.fuelType]}
                             </span>
-                          )}
+                            <span className="text-xs font-bold text-[#7A6B6B]">
+                              {entry.pumpLabel}
+                            </span>
+                            {entry.litres && (
+                              <span className="text-xs font-extrabold text-[#2A0E0E] tabular-nums">
+                                • {formatLitres2(toNum(entry.litres))}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#7A6B6B] mt-0.5 flex flex-wrap items-center gap-2">
+                            {entry.vehicleNumber && (
+                              <span className="font-bold text-[#560B0B]">
+                                {entry.vehicleNumber}
+                              </span>
+                            )}
+                            <span>
+                              {new Date(entry.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-[#7A6B6B] mt-0.5 flex flex-wrap items-center gap-2">
-                          {entry.vehicleNumber && (
-                            <span className="font-bold text-[#560B0B]">
-                              {entry.vehicleNumber}
-                            </span>
-                          )}
-                          <span>
-                            {new Date(entry.createdAt).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
+                            {formatCurrency2(entry.amount)}
                           </span>
-                          {entry.meterPhoto && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setViewingPhoto({
-                                  src: entry.meterPhoto!,
-                                  title: `${card.lorryName} • ${
-                                    entry.litres
-                                      ? formatLitres2(toNum(entry.litres))
-                                      : formatCurrency2(entry.amount)
-                                  }`,
-                                })
-                              }
-                              className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-lg bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[10px] font-extrabold text-[#560B0B] cursor-pointer"
-                            >
-                              <img
-                                src={entry.meterPhoto}
-                                alt="Meter thumbnail"
-                                className="w-4 h-4 rounded object-cover"
-                              />
-                              <span>📷 View</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => startEditEntry(entry)}
+                            aria-label="Edit entry"
+                            className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (editingId === entry.id) resetForm();
+                              deleteAccountEntry(entry.id);
+                            }}
+                            aria-label="Delete entry"
+                            className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-sm font-black text-[#2A0E0E] tabular-nums mr-1">
-                          {formatCurrency2(entry.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => startEditEntry(entry)}
-                          aria-label="Edit entry"
-                          className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-[#EAD2AC]/50 text-[#2A0E0E] hover:text-[#560B0B] transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (editingId === entry.id) resetForm();
-                            deleteAccountEntry(entry.id);
-                          }}
-                          aria-label="Delete entry"
-                          className="p-2 rounded-xl bg-[#F4F1EC] hover:bg-red-100 text-[#2A0E0E] hover:text-[#DC2626] transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {entryPhotos.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E6E0D6]/60">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewingGallery({
+                                photos: entryPhotos,
+                                index: 0,
+                                title: `${card.lorryName} • ${
+                                  entry.litres
+                                    ? formatLitres2(toNum(entry.litres))
+                                    : formatCurrency2(entry.amount)
+                                }`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-lg bg-[#F4F1EC] border border-[#E6E0D6] hover:border-[#560B0B]/40 text-[11px] font-extrabold text-[#560B0B] cursor-pointer"
+                          >
+                            <img
+                              src={entryPhotos[0]}
+                              alt="Proof thumbnail"
+                              className="w-5 h-5 rounded object-cover"
+                            />
+                            <span>
+                              📷 {entryPhotos.length}{' '}
+                              {entryPhotos.length === 1 ? 'Photo' : 'Photos'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleShareRowPhotos(card.lorryName, entryPhotos)
+                            }
+                            aria-label={`Share ${entryPhotos.length} photos for ${card.lorryName}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#560B0B] hover:bg-[#3B0606] text-[#EAD2AC] text-[11px] font-extrabold shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Share Photos</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -1007,43 +1130,128 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         </div>
       )}
 
-      {/* Full-Screen Meter Photo Preview Lightbox */}
-      {viewingPhoto && (
+      {/* Unsupported Desktop File Share Notice */}
+      {shareToastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-[80px] inset-x-0 z-[65] px-4 pointer-events-none"
+        >
+          <div className="max-w-md mx-auto rounded-[14px] bg-[#560B0B] border border-[#EAD2AC]/50 text-[#EAD2AC] px-4 py-3 shadow-xl text-xs font-bold text-center">
+            {shareToastMsg}
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Photo Proof Preview Lightbox (Supports 1 to 7 photos) */}
+      {viewingGallery && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
-            onClick={() => setViewingPhoto(null)}
+            className="fixed inset-0 bg-black/80 backdrop-blur-xs"
+            onClick={() => setViewingGallery(null)}
             aria-hidden="true"
           />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={viewingPhoto.title}
+            aria-label={viewingGallery.title}
             className="relative z-10 w-full max-w-md bg-white rounded-[20px] border border-[#E6E0D6] shadow-2xl overflow-hidden"
           >
             <div className="px-4 py-3 border-b border-[#E6E0D6] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Camera className="w-4 h-4 text-[#560B0B] shrink-0" />
                 <span className="text-sm font-extrabold text-[#2A0E0E] truncate">
-                  {viewingPhoto.title}
+                  {viewingGallery.title}
+                </span>
+                <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-[#EAD2AC] text-[#560B0B] tabular-nums shrink-0">
+                  {viewingGallery.index + 1} / {viewingGallery.photos.length}
                 </span>
               </div>
               <button
                 type="button"
-                onClick={() => setViewingPhoto(null)}
+                onClick={() => setViewingGallery(null)}
                 aria-label="Close photo preview"
                 className="p-1.5 rounded-xl bg-[#F4F1EC] text-[#2A0E0E] hover:text-[#DC2626] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-3 bg-[#121214] flex items-center justify-center">
+
+            <div className="relative p-3 bg-[#121214] flex items-center justify-center min-h-[240px]">
               <img
-                src={viewingPhoto.src}
-                alt={viewingPhoto.title}
-                className="max-h-[70dvh] w-auto rounded-xl object-contain"
+                src={viewingGallery.photos[viewingGallery.index]}
+                alt={`${viewingGallery.title} photo ${viewingGallery.index + 1}`}
+                className="max-h-[62dvh] w-auto rounded-xl object-contain"
               />
+
+              {viewingGallery.photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewingGallery((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index:
+                                (prev.index - 1 + prev.photos.length) %
+                                prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    aria-label="Previous photo"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/70 text-white hover:bg-[#560B0B] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewingGallery((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index: (prev.index + 1) % prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    aria-label="Next photo"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/70 text-white hover:bg-[#560B0B] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
             </div>
+
+            {viewingGallery.photos.length > 1 && (
+              <div className="p-2.5 bg-[#F4F1EC] border-t border-[#E6E0D6] flex items-center gap-2 overflow-x-auto">
+                {viewingGallery.photos.map((thumb, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setViewingGallery((prev) =>
+                        prev ? { ...prev, index: idx } : null
+                      )
+                    }
+                    className={`w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
+                      viewingGallery.index === idx
+                        ? 'border-[#560B0B]'
+                        : 'border-transparent opacity-70'
+                    }`}
+                  >
+                    <img
+                      src={thumb}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

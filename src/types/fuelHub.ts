@@ -57,6 +57,7 @@ export interface AccountEntry {
   litres: string;
   amount: number;
   meterPhoto?: string;
+  meterPhotos?: string[];
   createdAt: string;
 }
 
