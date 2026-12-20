@@ -83,7 +83,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [litres, setLitres] = useState('');
   const [meterPhotos, setMeterPhotos] = useState<string[]>([]);
   const [ocrMeterIndex, setOcrMeterIndex] = useState<number | null>(null);
-  const [meterPreviewUrl, setMeterPreviewUrl] = useState<string | null>(null);
   const [ocrAmountOverride, setOcrAmountOverride] = useState<number | null>(null);
   const [ocrReadBadge, setOcrReadBadge] = useState<string>('');
   const [isScanningOcr, setIsScanningOcr] = useState(false);
@@ -281,7 +280,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres('');
     setMeterPhotos([]);
     setOcrMeterIndex(null);
-    setMeterPreviewUrl(null);
     setOcrAmountOverride(null);
     setOcrReadBadge('');
     setOcrStatusMsg('');
@@ -314,9 +312,15 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     );
 
     try {
+      const savedPrices = {
+        petrol: toNum(state.fuelPrices.petrol),
+        diesel: toNum(state.fuelPrices.diesel),
+        powerPetrol: toNum(state.fuelPrices.powerPetrol),
+      };
       const result = await scanPhotosForDispenserMeter(
         pickedFiles,
-        numericPrice > 0 ? numericPrice : undefined
+        numericPrice > 0 ? numericPrice : undefined,
+        savedPrices
       );
 
       setMeterPhotos((prev) =>
@@ -325,9 +329,15 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
       if (result.meterPhotoIndex !== null) {
         setOcrMeterIndex(startIdx + result.meterPhotoIndex);
-        if (result.meterPreviewDataUrl) {
-          setMeterPreviewUrl(result.meterPreviewDataUrl);
+
+        if (result.detectedFuelType) {
+          setFuelType(result.detectedFuelType);
+          setPumpLabel(getDefaultPumpLabel(result.detectedFuelType));
         }
+
+        const effectiveRateAfterSwitch = result.detectedFuelType
+          ? toNum(state.fuelPrices[result.detectedFuelType])
+          : numericPrice;
 
         if (result.detectedLitres) {
           const parsedLitres = parseFloat(result.detectedLitres);
@@ -337,8 +347,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           const hasValidAmt = Number.isFinite(parsedAmt) && parsedAmt > 0;
           const resolvedAmt = hasValidAmt
             ? round2(parsedAmt)
-            : numericPrice > 0 && Number.isFinite(parsedLitres)
-            ? round2(parsedLitres * numericPrice)
+            : effectiveRateAfterSwitch > 0 && Number.isFinite(parsedLitres)
+            ? round2(parsedLitres * effectiveRateAfterSwitch)
             : 0;
 
           setLitres(result.detectedLitres);
@@ -356,8 +366,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           setOcrReadBadge('');
           setOcrStatusMsg(
             state.language === 'ta'
-              ? 'மீட்டர் படம் கண்டறியப்பட்டது — மேலே உள்ள LCD படத்தைப் பார்த்து லிட்டரை உள்ளிடவும்'
-              : 'Meter LCD detected — check zoomed preview above & enter Litres'
+              ? 'மீட்டர் படம் கண்டறியப்பட்டது — லிட்டர் எண்ணை உள்ளிடவும்'
+              : 'Meter photo tagged — enter Litres manually'
           );
         }
       } else {
@@ -397,7 +407,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setOcrMeterIndex((prevIdx) => {
       if (prevIdx === null) return null;
       if (prevIdx === indexToRemove) {
-        setMeterPreviewUrl(null);
         setOcrAmountOverride(null);
         setOcrReadBadge('');
         return null;
@@ -474,7 +483,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres(entry.litres);
     setMeterPhotos(getEntryPhotos(entry));
     setOcrMeterIndex(null);
-    setMeterPreviewUrl(null);
     setOcrAmountOverride(null);
     setOcrReadBadge('');
     setOcrStatusMsg('');
@@ -586,32 +594,6 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
-          {/* Zoomed Meter LCD Preview right above LITRES box for effortless verification */}
-          {meterPreviewUrl && (
-            <div className="p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#560B0B]/25 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#560B0B]">
-                  {state.language === 'ta'
-                    ? 'மீட்டர் LCD அளவு (சரிபார்க்கவும்)'
-                    : 'METER LCD PREVIEW (ZOOMED)'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMeterPreviewUrl(null)}
-                  aria-label="Close zoomed LCD preview"
-                  className="text-[10px] font-bold text-[#7A6B6B] hover:text-[#560B0B] px-1.5 py-0.5 rounded-md cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-              <img
-                src={meterPreviewUrl}
-                alt="Zoomed Fuel Dispenser LCD Display"
-                className="w-full max-h-36 object-contain rounded-lg border border-[#E6E0D6] bg-white"
-              />
-            </div>
-          )}
-
           {/* 1. LITRES */}
           <div>
             <label

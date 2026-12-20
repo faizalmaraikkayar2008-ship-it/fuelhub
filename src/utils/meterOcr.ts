@@ -1,14 +1,27 @@
 /**
- * Client-side Fuel Dispenser Meter Detection & Two-Strip Seven-Segment LCD OCR Utility.
+ * Client-side Fuel Dispenser Meter Detection & Multi-Pass 4-Zone Seven-Segment LCD OCR Utility.
  * 1. Detects actual backlit LCD Fuel Dispenser Meter photos (`Volume` / `Density` / `Rate`),
- *    strictly rejecting paper bills (`GSTIN`, `Receipt`, `Bill`, `IndianOil`), nozzles, and number plates.
- * 2. Locates the upper LCD display area, finds the horizontal gap between Row 1 (Amount) and Row 2 (Litres),
- *    crops both strips + full upper block fallback, scales 2x with 1.5px blur + Otsu thresholding,
- *    and runs Tesseract OCR (`tessedit_pageseg_mode: '7'`, `tessedit_char_whitelist: '0123456789.'`).
- * 3. Guarantees LITRES auto-fill using Row 2 directly or `(Row1Amount / pricePerLitre).toFixed(2)`.
+ *    strictly rejecting paper bills (`GSTIN`, `Receipt`, `Bill`, `IndianOil`), nozzles, and plates.
+ * 2. Splits the backlit LCD screen into 4 zones:
+ *    - Zone 1 (Top Row): Amount (`12500.00`)
+ *    - Zone 2 (Second Row, above Volume (L)): Litres (`124.59`)
+ *    - Zone 3 (Bottom-Left): Density (`817.7`)
+ *    - Zone 4 (Bottom-Right): Rate (`100.33`)
+ * 3. Renders 3 contrast/blur + 1px morphological stroke-dilation variations per zone, runs
+ *    `tesseract.js` (`PSM.SINGLE_LINE` / `'7'`, `tessedit_char_whitelist: '0123456789.'`),
+ *    normalizes 7-segment confusions, matches Zone 4 Rate to Fuel Type, and guarantees
+ *    `LITRES` auto-fill via Zone 2 or `Zone1Amount / activeFuelPrice`.
  */
 
+import type { FuelType } from '../types/fuelHub';
+
 export const MAX_ENTRY_PHOTOS = 10;
+
+export interface SavedFuelPriceMap {
+  petrol?: number;
+  diesel?: number;
+  powerPetrol?: number;
+}
 
 export interface SingleMeterOcrAnalysis {
   isMeterPhoto: boolean;
@@ -21,8 +34,8 @@ export interface BatchPhotoScanResult {
   photoDataUrls: string[];
   detectedLitres: string | null;
   detectedAmount: string | null;
+  detectedFuelType: FuelType | null;
   meterPhotoIndex: number | null;
-  meterPreviewDataUrl: string | null;
 }
 
 interface NormalizedRect {
@@ -329,11 +342,21 @@ function computeOtsuThreshold(grayValues: Uint8Array): number {
 }
 
 /**
- * Separable Gaussian blur (~1.5px radius) on grayscale pixels so hairline gaps in
- * seven-segment LCD digits connect solidly before thresholding.
+ * Separable Gaussian blur (`radiusMode`: '1.5px' or '2.5px') on grayscale intensities
+ * so broken 7-segment LCD bars fuse solidly before thresholding.
  */
-function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
-  const kernel = [0.08, 0.22, 0.4, 0.22, 0.08];
+function blurGrayscale(
+  src: Uint8Array,
+  w: number,
+  h: number,
+  radiusMode: '1.5px' | '2.5px'
+): Uint8Array {
+  const kernel =
+    radiusMode === '2.5px'
+      ? [0.05, 0.12, 0.2, 0.26, 0.2, 0.12, 0.05] // 7-tap (~2.5px blur)
+      : [0.08, 0.22, 0.4, 0.22, 0.08]; // 5-tap (~1.5px blur)
+  const half = (kernel.length - 1) >> 1;
+
   const temp = new Float32Array(w * h);
   const out = new Uint8Array(w * h);
 
@@ -341,9 +364,9 @@ function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
     const rowOff = y * w;
     for (let x = 0; x < w; x++) {
       let acc = 0;
-      for (let k = -2; k <= 2; k++) {
+      for (let k = -half; k <= half; k++) {
         const sx = Math.min(w - 1, Math.max(0, x + k));
-        acc += src[rowOff + sx] * kernel[k + 2];
+        acc += src[rowOff + sx] * kernel[k + half];
       }
       temp[rowOff + x] = acc;
     }
@@ -352,9 +375,9 @@ function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       let acc = 0;
-      for (let k = -2; k <= 2; k++) {
+      for (let k = -half; k <= half; k++) {
         const sy = Math.min(h - 1, Math.max(0, y + k));
-        acc += temp[sy * w + x] * kernel[k + 2];
+        acc += temp[sy * w + x] * kernel[k + half];
       }
       out[y * w + x] = Math.max(0, Math.min(255, Math.round(acc)));
     }
@@ -364,8 +387,8 @@ function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
 }
 
 /**
- * Finds the clearest horizontal bright gap between Row 1 (Amount) and Row 2 (Volume/Litres)
- * inside the cropped upper 62% of the LCD so neither row's digits get sliced across strips.
+ * Finds the horizontal white gap between Zone 1 (Amount) and Zone 2 (Litres)
+ * inside the upper ~62% of the bright LCD window.
  */
 function findRowSplitY(
   img: HTMLImageElement,
@@ -392,7 +415,6 @@ function findRowSplitY(
   }
   const thresh = Math.min(210, computeOtsuThreshold(gray));
 
-  // Ignore outer 10% horizontal bezel columns while measuring dark digit ink per row
   const xStart = Math.floor(probeW * 0.1);
   const xEnd = Math.ceil(probeW * 0.9);
   const rowDark = new Float32Array(probeH);
@@ -405,14 +427,12 @@ function findRowSplitY(
     rowDark[y] = dark;
   }
 
-  // Search middle band [25%..68%] of upper crop for the horizontal valley between Row 1 and Row 2
   const searchMinY = Math.max(2, Math.floor(probeH * 0.25));
   const searchMaxY = Math.min(probeH - 3, Math.ceil(probeH * 0.68));
   let bestY = Math.round(probeH * 0.5);
   let minEnergy = Number.POSITIVE_INFINITY;
 
   for (let y = searchMinY; y <= searchMaxY; y++) {
-    // 3-row smoothed dark energy + mild bias toward center (~0.48) on ties
     const energy =
       rowDark[y - 1] +
       rowDark[y] * 2 +
@@ -428,85 +448,135 @@ function findRowSplitY(
 }
 
 /**
- * Renders an isolated LCD crop scaled up 2x, blurred 1.5px to fuse 7-segment gaps,
- * high-contrast Otsu binary thresholded, and padded with a clean white quiet margin.
+ * Renders 3 contrast/blur + 1px morphological stroke-thickening variations for a single LCD zone:
+ * 1) 1.5px blur + standard Otsu threshold + 1px dark dilation
+ * 2) 2.5px blur + bright bias (+18) threshold + 1px dark dilation (fuses faint/gapped segments)
+ * 3) 1.5px blur + dark bias (-16) threshold + 1px dark dilation (protects shadowed areas)
  */
-function renderEnhancedSevenSegmentStrip(
+function renderZoneThreeVariations(
   img: HTMLImageElement,
   sx: number,
   sy: number,
   sw: number,
   sh: number
-): string {
+): string[] {
   const safeW = Math.max(16, Math.round(sw));
   const safeH = Math.max(16, Math.round(sh));
 
-  const targetW = Math.min(1400, Math.max(360, safeW * 2));
+  // Scale cropped zone up cleanly (2x+, min width 380px for clear 7-segment resolution)
+  const targetW = Math.min(1280, Math.max(380, safeW * 2));
   const scale = targetW / safeW;
   const targetH = Math.max(32, Math.round(safeH * scale));
+
+  const srcCanvas = document.createElement('canvas');
+  srcCanvas.width = targetW;
+  srcCanvas.height = targetH;
+  const srcCtx = srcCanvas.getContext('2d');
+  if (!srcCtx) return [];
+
+  srcCtx.fillStyle = '#FFFFFF';
+  srcCtx.fillRect(0, 0, targetW, targetH);
+  srcCtx.imageSmoothingEnabled = true;
+  srcCtx.imageSmoothingQuality = 'high';
+  srcCtx.drawImage(img, sx, sy, safeW, safeH, 0, 0, targetW, targetH);
+
+  const srcFrame = srcCtx.getImageData(0, 0, targetW, targetH);
+  const srcData = srcFrame.data;
+  const pixelCount = targetW * targetH;
+  const baseGray = new Uint8Array(pixelCount);
+
+  for (let i = 0; i < pixelCount; i++) {
+    const p = i * 4;
+    baseGray[i] = Math.round(
+      0.299 * srcData[p] + 0.587 * srcData[p + 1] + 0.114 * srcData[p + 2]
+    );
+  }
+
+  const blurred15 = blurGrayscale(baseGray, targetW, targetH, '1.5px');
+  const blurred25 = blurGrayscale(baseGray, targetW, targetH, '2.5px');
+  const otsu15 = computeOtsuThreshold(blurred15);
+  const otsu25 = computeOtsuThreshold(blurred25);
+
+  const specs: { buf: Uint8Array; cutoff: number }[] = [
+    { buf: blurred15, cutoff: Math.min(220, otsu15 + 4) },
+    { buf: blurred25, cutoff: Math.min(232, otsu25 + 18) },
+    { buf: blurred15, cutoff: Math.max(40, otsu15 - 16) },
+  ];
+
+  const pad = 24;
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = targetW + pad * 2;
+  outCanvas.height = targetH + pad * 2;
+  const outCtx = outCanvas.getContext('2d');
+  if (!outCtx) return [];
 
   const workCanvas = document.createElement('canvas');
   workCanvas.width = targetW;
   workCanvas.height = targetH;
   const workCtx = workCanvas.getContext('2d');
-  if (!workCtx) throw new Error('Canvas 2D context unavailable');
+  if (!workCtx) return [];
 
-  workCtx.fillStyle = '#FFFFFF';
-  workCtx.fillRect(0, 0, targetW, targetH);
-  workCtx.imageSmoothingEnabled = true;
-  workCtx.imageSmoothingQuality = 'high';
-  workCtx.drawImage(img, sx, sy, safeW, safeH, 0, 0, targetW, targetH);
+  const dataUrls: string[] = [];
 
-  const frame = workCtx.getImageData(0, 0, targetW, targetH);
-  const data = frame.data;
-  const pixelCount = targetW * targetH;
-  const gray = new Uint8Array(pixelCount);
+  for (const spec of specs) {
+    const binary = new Uint8Array(pixelCount);
+    for (let i = 0; i < pixelCount; i++) {
+      binary[i] = spec.buf[i] <= spec.cutoff ? 1 : 0;
+    }
 
-  for (let i = 0; i < pixelCount; i++) {
-    const p = i * 4;
-    gray[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+    // 1px 4-connected morphological dilation on foreground ink to fuse broken 7-segment gaps
+    const dilated = new Uint8Array(binary);
+    for (let y = 1; y < targetH - 1; y++) {
+      for (let x = 1; x < targetW - 1; x++) {
+        const idx = y * targetW + x;
+        if (
+          binary[idx] === 1 ||
+          binary[idx - 1] === 1 ||
+          binary[idx + 1] === 1 ||
+          binary[idx - targetW] === 1 ||
+          binary[idx + targetW] === 1
+        ) {
+          dilated[idx] = 1;
+        }
+      }
+    }
+
+    const workFrame = workCtx.createImageData(targetW, targetH);
+    const outPixels = workFrame.data;
+    for (let i = 0; i < pixelCount; i++) {
+      const val = dilated[i] === 1 ? 0 : 255;
+      const p = i * 4;
+      outPixels[p] = val;
+      outPixels[p + 1] = val;
+      outPixels[p + 2] = val;
+      outPixels[p + 3] = 255;
+    }
+    workCtx.putImageData(workFrame, 0, 0);
+
+    outCtx.fillStyle = '#FFFFFF';
+    outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+    outCtx.drawImage(workCanvas, pad, pad);
+    dataUrls.push(outCanvas.toDataURL('image/png'));
   }
 
-  const blurred = blurGrayscale1_5px(gray, targetW, targetH);
-  const otsu = computeOtsuThreshold(blurred);
-  const cutoff = Math.min(220, otsu + 8);
-
-  for (let i = 0; i < pixelCount; i++) {
-    const val = blurred[i] <= cutoff ? 0 : 255;
-    const p = i * 4;
-    data[p] = val;
-    data[p + 1] = val;
-    data[p + 2] = val;
-    data[p + 3] = 255;
-  }
-  workCtx.putImageData(frame, 0, 0);
-
-  const pad = 24;
-  const paddedCanvas = document.createElement('canvas');
-  paddedCanvas.width = targetW + pad * 2;
-  paddedCanvas.height = targetH + pad * 2;
-  const paddedCtx = paddedCanvas.getContext('2d');
-  if (!paddedCtx) return workCanvas.toDataURL('image/png');
-
-  paddedCtx.fillStyle = '#FFFFFF';
-  paddedCtx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
-  paddedCtx.drawImage(workCanvas, pad, pad);
-  return paddedCanvas.toDataURL('image/png');
+  return dataUrls;
 }
 
 /**
- * Isolates the upper 62% of the bright backlit LCD box (excluding bottom Density & Rate boxes),
- * splits dynamically at the valley between Row 1 (Amount) and Row 2 (Volume/Litres), and also
- * builds an enhanced full upper block image and crisp zoomed LCD preview.
+ * Crops the verified backlit LCD screen into its 4 zones:
+ * - Zone 1 (Top Row): Amount (`12500.00`)
+ * - Zone 2 (Second Row, above Volume (L)): Litres (`124.59`)
+ * - Zone 3 (Bottom-Left): Density (`817.7` - excluded from Litres)
+ * - Zone 4 (Bottom-Right): Rate (`100.33`)
+ * Returns 3 enhanced variations each for Zone 1, Zone 2, and Zone 4.
  */
-function buildUpperLcdStripsAndPreview(
+function buildFourZoneLcdVariations(
   img: HTMLImageElement,
   lcdBox: NormalizedRect
 ): {
-  strip1AmountUrl: string;
-  strip2LitresUrl: string;
-  upperBlockUrl: string;
-  previewDataUrl: string;
+  zone1AmountVars: string[];
+  zone2LitresVars: string[];
+  zone4RateVars: string[];
 } {
   const rawX = Math.max(0, Math.floor(lcdBox.x * img.width));
   const rawY = Math.max(0, Math.floor(lcdBox.y * img.height));
@@ -520,12 +590,12 @@ function buildUpperLcdStripsAndPreview(
   const stripX = rawX + insetX;
   const stripW = Math.max(24, rawW - insetX * 2);
 
-  // Upper 62% of bright LCD excludes bottom Density & Rate boxes
+  // Upper 62% contains Zone 1 (Amount) and Zone 2 (Volume/Litres)
   const upperH = Math.max(24, Math.round(fullLcdH * 0.62));
   const splitY = findRowSplitY(img, stripX, rawY, stripW, upperH);
 
-  // Strip 1 (Top row = Amount)
-  const strip1AmountUrl = renderEnhancedSevenSegmentStrip(
+  // Zone 1 (Top Row = Amount)
+  const zone1AmountVars = renderZoneThreeVariations(
     img,
     stripX,
     rawY,
@@ -533,8 +603,8 @@ function buildUpperLcdStripsAndPreview(
     splitY
   );
 
-  // Strip 2 (Second row right above Volume (L) = Litres)
-  const strip2LitresUrl = renderEnhancedSevenSegmentStrip(
+  // Zone 2 (Second Row = Litres)
+  const zone2LitresVars = renderZoneThreeVariations(
     img,
     stripX,
     rawY + splitY,
@@ -542,34 +612,23 @@ function buildUpperLcdStripsAndPreview(
     upperH - splitY
   );
 
-  // Fallback combined upper-block 2x + 1.5px blur + Otsu crop
-  const upperBlockUrl = renderEnhancedSevenSegmentStrip(
+  // Zone 4 (Bottom-Right = Rate)
+  const bottomY = rawY + Math.round(fullLcdH * 0.6);
+  const bottomH = Math.max(16, fullLcdH - Math.round(fullLcdH * 0.6));
+  const rightX = rawX + Math.round(rawW * 0.46);
+  const rightW = Math.max(16, rawW - Math.round(rawW * 0.46) - insetX);
+  const zone4RateVars = renderZoneThreeVariations(
     img,
-    stripX,
-    rawY,
-    stripW,
-    upperH
+    rightX,
+    bottomY,
+    rightW,
+    bottomH
   );
 
-  // Crisp zoomed LCD preview
-  const previewSrcH = Math.max(24, Math.min(img.height - rawY, Math.round(fullLcdH * 0.78)));
-  const previewScale = Math.min(1.5, 680 / Math.max(rawW, 1));
-  const prevW = Math.max(1, Math.round(rawW * previewScale));
-  const prevH = Math.max(1, Math.round(previewSrcH * previewScale));
-  const prevCanvas = document.createElement('canvas');
-  prevCanvas.width = prevW;
-  prevCanvas.height = prevH;
-  const prevCtx = prevCanvas.getContext('2d');
-  if (!prevCtx) throw new Error('Canvas 2D context unavailable');
-  prevCtx.imageSmoothingEnabled = true;
-  prevCtx.imageSmoothingQuality = 'high';
-  prevCtx.drawImage(img, rawX, rawY, rawW, previewSrcH, 0, 0, prevW, prevH);
-
   return {
-    strip1AmountUrl,
-    strip2LitresUrl,
-    upperBlockUrl,
-    previewDataUrl: prevCanvas.toDataURL('image/jpeg', 0.85),
+    zone1AmountVars,
+    zone2LitresVars,
+    zone4RateVars,
   };
 }
 
@@ -627,7 +686,7 @@ function extractStripCandidates(rawStripText: string): NumericCandidate[] {
     }
   }
 
-  // Fallback for faint/dropped decimal dots on 7-segment displays (e.g. "12459" -> 124.59 or "1250000" -> 12500.00)
+  // Fallback for dropped decimal dot on 7-segment displays (e.g., "12459" -> 124.59)
   const intMatches = compact.match(/\d{2,8}/g) || [];
   for (const tok of intMatches) {
     if (decimalMatches.some((d) => d.replace('.', '') === tok || d.startsWith(tok))) {
@@ -704,108 +763,229 @@ export function isStrictDispenserMeterText(rawText: string): boolean {
   return METER_LABEL_PATTERN.test(normalized);
 }
 
-/**
- * Resolves Strip 1 (Amount) and Strip 2 (Litres/Volume), plus upperBlockText & fullText fallbacks,
- * guaranteeing LITRES auto-fill using verified Row 2 or `(Row1Amount / pricePerLitre).toFixed(2)`.
- */
-export function resolveTwoStripMeterValues(params: {
-  strip1Text: string;
-  strip2Text: string;
-  upperBlockText?: string;
-  fullText: string;
-  knownRate?: number;
-}): { detectedLitres: string | null; detectedAmount: string | null } {
-  const { strip1Text, strip2Text, upperBlockText = '', fullText, knownRate } = params;
-  const normalizedFull = normalizeOcrDigits(fullText);
+function matchRateToFuelType(
+  detectedRate: number | undefined,
+  savedPrices?: SavedFuelPriceMap
+): { fuelType: FuelType | null; matchedPrice: number | undefined } {
+  if (!savedPrices || !detectedRate || detectedRate <= 10) {
+    return { fuelType: null, matchedPrice: undefined };
+  }
 
+  const entries: { type: FuelType; price: number }[] = [];
+  if (savedPrices.petrol && savedPrices.petrol > 10) {
+    entries.push({ type: 'petrol', price: savedPrices.petrol });
+  }
+  if (savedPrices.diesel && savedPrices.diesel > 10) {
+    entries.push({ type: 'diesel', price: savedPrices.diesel });
+  }
+  if (savedPrices.powerPetrol && savedPrices.powerPetrol > 10) {
+    entries.push({ type: 'powerPetrol', price: savedPrices.powerPetrol });
+  }
+
+  let best: { type: FuelType; price: number; diff: number } | null = null;
+  for (const item of entries) {
+    const diff = Math.abs(item.price - detectedRate);
+    if (diff <= 0.55 && (!best || diff < best.diff)) {
+      best = { type: item.type, price: item.price, diff };
+    }
+  }
+
+  return best
+    ? { fuelType: best.type, matchedPrice: best.price }
+    : { fuelType: null, matchedPrice: undefined };
+}
+
+/**
+ * Scores and collects clean numeric candidates across the 3 OCR variations for a zone,
+ * favoring decimals confirmed across multiple variations.
+ */
+function aggregateZoneCandidates(variationTexts: string[]): {
+  cand: NumericCandidate;
+  votes: number;
+}[] {
+  const map = new Map<string, { cand: NumericCandidate; votes: number }>();
+
+  for (const rawText of variationTexts) {
+    const cands = extractStripCandidates(rawText);
+    const seenThisPass = new Set<string>();
+    for (const c of cands) {
+      const key = `${c.num.toFixed(2)}:${c.decimals > 0 ? 'd' : 'i'}`;
+      if (seenThisPass.has(key)) continue;
+      seenThisPass.add(key);
+
+      const prev = map.get(key);
+      if (prev) {
+        prev.votes += 1;
+      } else {
+        map.set(key, { cand: c, votes: 1 });
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
+    if (a.votes !== b.votes) return b.votes - a.votes;
+    if ((a.cand.decimals > 0) !== (b.cand.decimals > 0)) {
+      return a.cand.decimals > 0 ? -1 : 1;
+    }
+    return 0;
+  });
+}
+
+/**
+ * Resolves 4-Zone LCD OCR outputs (`Zone 1` Amount, `Zone 2` Litres, `Zone 4` Rate)
+ * with consensus across 3 contrast/blur variations + Fuel Price cross-calculation.
+ */
+export function resolveFourZoneMeterValues(params: {
+  zone1Texts: string[];
+  zone2Texts: string[];
+  zone4Texts: string[];
+  fullText: string;
+  activeFuelPrice?: number;
+  savedFuelPrices?: SavedFuelPriceMap;
+}): {
+  detectedLitres: string | null;
+  detectedAmount: string | null;
+  detectedFuelType: FuelType | null;
+} {
+  const {
+    zone1Texts,
+    zone2Texts,
+    zone4Texts,
+    fullText,
+    activeFuelPrice,
+    savedFuelPrices,
+  } = params;
+
+  const normalizedFull = normalizeOcrDigits(fullText);
   const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
   const explicitDensity = densityMatch ? parseFloat(densityMatch[1]) : null;
+  const rateLabelMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
 
-  const rateMatch = normalizedFull.match(/(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i);
+  // Determine Zone 4 Rate & auto-detect matching Fuel Type if savedFuelPrices matches
+  const z4Agg = aggregateZoneCandidates(zone4Texts).filter(
+    (entry) =>
+      entry.cand.decimals > 0 &&
+      entry.cand.num >= 40 &&
+      entry.cand.num <= 250 &&
+      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity)
+  );
+  const z4Rate =
+    z4Agg[0]?.cand.num ??
+    (rateLabelMatch ? parseFloat(rateLabelMatch[1]) : undefined);
+
+  const { fuelType: matchedFuelType, matchedPrice } = matchRateToFuelType(
+    z4Rate,
+    savedFuelPrices
+  );
   const priceP =
-    knownRate && knownRate > 10
-      ? knownRate
-      : rateMatch
-      ? parseFloat(rateMatch[1])
+    matchedPrice && matchedPrice > 10
+      ? matchedPrice
+      : activeFuelPrice && activeFuelPrice > 10
+      ? activeFuelPrice
+      : z4Rate && z4Rate > 10
+      ? z4Rate
       : undefined;
 
-  const strip1Cands = extractStripCandidates(strip1Text).filter(
-    (c) =>
-      !isLikelyDensity(c.raw, c.num, explicitDensity) &&
-      (!priceP || Math.abs(c.num - priceP) > 0.5)
+  const z1Agg = aggregateZoneCandidates(zone1Texts).filter(
+    (entry) =>
+      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity) &&
+      (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
   );
-  const strip2Cands = extractStripCandidates(strip2Text).filter(
-    (c) =>
-      !isLikelyDensity(c.raw, c.num, explicitDensity) &&
-      (!priceP || Math.abs(c.num - priceP) > 0.5)
+  const z2Agg = aggregateZoneCandidates(zone2Texts).filter(
+    (entry) =>
+      !isLikelyDensity(entry.cand.raw, entry.cand.num, explicitDensity) &&
+      (!priceP || Math.abs(entry.cand.num - priceP) > 0.5)
   );
 
-  // 1. Check all (Strip 2 Litres, Strip 1 Amount) pairs against priceP (or ₹40–₹200/L ratio)
-  if (strip1Cands.length > 0 && strip2Cands.length > 0) {
-    let bestPair: { litres: number; amount: number; err: number } | null = null;
-    for (const lCand of strip2Cands) {
-      if (lCand.num <= 0 || lCand.num >= 2000) continue;
-      for (const aCand of strip1Cands) {
-        if (aCand.num <= lCand.num) continue;
+  // 1. Cross-checked pair between Zone 2 (Litres) and Zone 1 (Amount)
+  if (z1Agg.length > 0 && z2Agg.length > 0) {
+    let bestPair: { litres: number; amount: number; err: number; votes: number } | null =
+      null;
+
+    for (const z2 of z2Agg) {
+      if (z2.cand.num <= 0 || z2.cand.num >= 2000) continue;
+      for (const z1 of z1Agg) {
+        if (z1.cand.num <= z2.cand.num) continue;
         if (priceP && priceP > 10) {
-          const err = Math.abs(lCand.num * priceP - aCand.num);
-          const tol = Math.max(15, aCand.num * 0.04);
-          if (err <= tol && (!bestPair || err < bestPair.err)) {
-            bestPair = { litres: lCand.num, amount: aCand.num, err };
+          const err = Math.abs(z2.cand.num * priceP - z1.cand.num);
+          const tol = Math.max(15, z1.cand.num * 0.04);
+          const votes = z1.votes + z2.votes;
+          if (
+            err <= tol &&
+            (!bestPair ||
+              votes > bestPair.votes ||
+              (votes === bestPair.votes && err < bestPair.err))
+          ) {
+            bestPair = {
+              litres: z2.cand.num,
+              amount: z1.cand.num,
+              err,
+              votes,
+            };
           }
         } else {
-          const implied = aCand.num / lCand.num;
-          if (implied >= 40 && implied <= 200) {
-            bestPair = { litres: lCand.num, amount: aCand.num, err: 0 };
+          const ratio = z1.cand.num / z2.cand.num;
+          if (ratio >= 40 && ratio <= 200) {
+            bestPair = {
+              litres: z2.cand.num,
+              amount: z1.cand.num,
+              err: 0,
+              votes: z1.votes + z2.votes,
+            };
             break;
           }
         }
       }
     }
+
     if (bestPair) {
       return {
         detectedLitres: bestPair.litres.toFixed(2),
         detectedAmount: bestPair.amount.toFixed(2),
+        detectedFuelType: matchedFuelType,
       };
     }
   }
 
-  // 2. Check upper-block + fullText combined math cross-check before single-strip derivation
-  const combinedSource = `${upperBlockText}\n${fullText}`;
-  const blockResult = validateMeterNumbersWithPrice(combinedSource, fullText, priceP);
-  if (blockResult.detectedLitres) {
-    return blockResult;
-  }
-
-  // 3. If Row 1 (Amount) in Strip 1 is clear while Row 2 is faint, calculate Litres = (Row1Amount / pricePerLitre).toFixed(2)
-  const primaryAmt =
-    strip1Cands.find((c) => c.decimals === 2 && c.num >= 20) ||
-    strip1Cands.find((c) => c.num >= 20);
-  if (primaryAmt && priceP && priceP > 10) {
-    const calcL = Number((primaryAmt.num / priceP).toFixed(2));
-    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
-      return {
-        detectedLitres: calcL.toFixed(2),
-        detectedAmount: primaryAmt.num.toFixed(2),
-      };
-    }
-  }
-
-  // 4. If Row 2 (Litres) in Strip 2 has a clear decimal `< 2000` while Row 1 is faint
-  const primaryVol = strip2Cands.find(
-    (c) => c.decimals > 0 && c.num > 0 && c.num < 2000
+  // 2. If Zone 2 (Litres) returned a clean valid decimal (`0 < L < 2000`), use it directly
+  const z2CleanDecimal = z2Agg.find(
+    (entry) =>
+      entry.cand.decimals > 0 &&
+      entry.cand.num >= 0.2 &&
+      entry.cand.num < 2000
   );
-  if (primaryVol) {
+  if (z2CleanDecimal) {
     return {
-      detectedLitres: primaryVol.num.toFixed(2),
+      detectedLitres: z2CleanDecimal.cand.num.toFixed(2),
       detectedAmount:
-        priceP && priceP > 10 ? (primaryVol.num * priceP).toFixed(2) : null,
+        priceP && priceP > 10
+          ? (z2CleanDecimal.cand.num * priceP).toFixed(2)
+          : null,
+      detectedFuelType: matchedFuelType,
     };
   }
 
+  // 3. If Zone 2 was unreadable while Zone 1 (Amount) is readable -> compute Zone1Amount / activeFuelPrice
+  const z1Primary =
+    z1Agg.find((e) => e.cand.decimals === 2 && e.cand.num >= 20) ||
+    z1Agg.find((e) => e.cand.num >= 20);
+  if (z1Primary && priceP && priceP > 10) {
+    const calcL = Number((z1Primary.cand.num / priceP).toFixed(2));
+    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
+      return {
+        detectedLitres: calcL.toFixed(2),
+        detectedAmount: z1Primary.cand.num.toFixed(2),
+        detectedFuelType: matchedFuelType,
+      };
+    }
+  }
+
+  // 4. Final fallback: cross-check full Pass 1 text numbers
+  const fullFallback = validateMeterNumbersWithPrice(fullText, fullText, priceP);
   return {
-    detectedLitres: null,
-    detectedAmount: null,
+    detectedLitres: fullFallback.detectedLitres,
+    detectedAmount: fullFallback.detectedAmount,
+    detectedFuelType: matchedFuelType,
   };
 }
 
@@ -917,21 +1097,21 @@ export function analyzeDispenserMeterOcr(
 
 /**
  * Compresses up to 10 images, detects backlit LCD screens visually, runs Pass 1 label gate
- * (strictly excluding paper bills/receipts & nozzles/plates), then splits upper LCD into
- * Strip 1 (Amount) and Strip 2 (Litres) with 2x upscale, 1.5px blur, thresholding, and PSM 7 OCR.
+ * (strictly excluding paper bills/receipts & nozzles/plates), then splits verified Meter LCD
+ * into 4 zones (`Amount`, `Litres`, `Density`, `Rate`) with 3 blur/threshold + 1px dilation passes.
  */
 export async function scanPhotosForDispenserMeter(
   files: File[],
-  knownRate?: number
+  activeFuelPrice?: number,
+  savedFuelPrices?: SavedFuelPriceMap
 ): Promise<BatchPhotoScanResult> {
   const photoDataUrls: string[] = [];
   const preparedImages: {
     hasLcd: boolean;
     fullOcrDataUrl: string | null;
-    strip1AmountUrl: string | null;
-    strip2LitresUrl: string | null;
-    upperBlockUrl: string | null;
-    previewDataUrl: string | null;
+    zone1AmountVars: string[];
+    zone2LitresVars: string[];
+    zone4RateVars: string[];
   }[] = [];
 
   for (const file of files) {
@@ -946,26 +1126,20 @@ export async function scanPhotosForDispenserMeter(
           preparedImages.push({
             hasLcd: false,
             fullOcrDataUrl: null,
-            strip1AmountUrl: null,
-            strip2LitresUrl: null,
-            upperBlockUrl: null,
-            previewDataUrl: null,
+            zone1AmountVars: [],
+            zone2LitresVars: [],
+            zone4RateVars: [],
           });
         } else {
           const fullOcrDataUrl = buildFullImageForLabelOcr(img);
-          const {
-            strip1AmountUrl,
-            strip2LitresUrl,
-            upperBlockUrl,
-            previewDataUrl,
-          } = buildUpperLcdStripsAndPreview(img, lcdCheck.cropBox);
+          const { zone1AmountVars, zone2LitresVars, zone4RateVars } =
+            buildFourZoneLcdVariations(img, lcdCheck.cropBox);
           preparedImages.push({
             hasLcd: true,
             fullOcrDataUrl,
-            strip1AmountUrl,
-            strip2LitresUrl,
-            upperBlockUrl,
-            previewDataUrl,
+            zone1AmountVars,
+            zone2LitresVars,
+            zone4RateVars,
           });
         }
       } finally {
@@ -975,18 +1149,17 @@ export async function scanPhotosForDispenserMeter(
       preparedImages.push({
         hasLcd: false,
         fullOcrDataUrl: null,
-        strip1AmountUrl: null,
-        strip2LitresUrl: null,
-        upperBlockUrl: null,
-        previewDataUrl: null,
+        zone1AmountVars: [],
+        zone2LitresVars: [],
+        zone4RateVars: [],
       });
     }
   }
 
   let detectedLitres: string | null = null;
   let detectedAmount: string | null = null;
+  let detectedFuelType: FuelType | null = null;
   let meterPhotoIndex: number | null = null;
-  let meterPreviewDataUrl: string | null = null;
 
   const hasAnyLcdCandidate = preparedImages.some((item) => item.hasLcd);
   if (!hasAnyLcdCandidate) {
@@ -994,8 +1167,8 @@ export async function scanPhotosForDispenserMeter(
       photoDataUrls,
       detectedLitres: null,
       detectedAmount: null,
+      detectedFuelType: null,
       meterPhotoIndex: null,
-      meterPreviewDataUrl: null,
     };
   }
 
@@ -1005,13 +1178,7 @@ export async function scanPhotosForDispenserMeter(
     try {
       for (let i = 0; i < preparedImages.length; i++) {
         const item = preparedImages[i];
-        if (
-          !item.hasLcd ||
-          !item.fullOcrDataUrl ||
-          !item.strip1AmountUrl ||
-          !item.strip2LitresUrl ||
-          !item.upperBlockUrl
-        ) {
+        if (!item.hasLcd || !item.fullOcrDataUrl) {
           continue;
         }
 
@@ -1028,31 +1195,38 @@ export async function scanPhotosForDispenserMeter(
         }
 
         meterPhotoIndex = i;
-        meterPreviewDataUrl = item.previewDataUrl;
 
-        // Pass 2: Single-line seven-segment LCD OCR on Strip 1 (Amount) and Strip 2 (Litres)
-        let strip1Text = '';
-        let strip2Text = '';
-        let upperBlockText = '';
+        // Pass 2: Multi-pass 3-variation OCR across Zone 1 (Amount), Zone 2 (Litres), Zone 4 (Rate)
+        const zone1Texts: string[] = [];
+        const zone2Texts: string[] = [];
+        const zone4Texts: string[] = [];
+
         try {
           await worker.setParameters({
             tessedit_pageseg_mode: PSM.SINGLE_LINE,
             tessedit_char_whitelist: '0123456789.',
           });
-          const strip1Res = await worker.recognize(item.strip1AmountUrl);
-          strip1Text = strip1Res.data?.text || '';
 
-          const strip2Res = await worker.recognize(item.strip2LitresUrl);
-          strip2Text = strip2Res.data?.text || '';
+          for (const dataUrl of item.zone1AmountVars) {
+            const res = await worker.recognize(dataUrl);
+            if (res.data?.text) zone1Texts.push(res.data.text);
+          }
 
-          // If either strip returned blank, run full upper-block fallback with numeric whitelist
-          if (!strip1Text.trim() || !strip2Text.trim()) {
-            await worker.setParameters({
-              tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
-              tessedit_char_whitelist: '0123456789.',
-            });
-            const upperRes = await worker.recognize(item.upperBlockUrl);
-            upperBlockText = upperRes.data?.text || '';
+          for (const dataUrl of item.zone2LitresVars) {
+            const res = await worker.recognize(dataUrl);
+            if (res.data?.text) zone2Texts.push(res.data.text);
+          }
+
+          for (const dataUrl of item.zone4RateVars) {
+            const res = await worker.recognize(dataUrl);
+            if (res.data?.text) {
+              zone4Texts.push(res.data.text);
+              // Stop early on Zone 4 once a clear decimal Rate (₹40–₹250) is detected
+              const quickRate = extractStripCandidates(res.data.text).find(
+                (c) => c.decimals > 0 && c.num >= 40 && c.num <= 250
+              );
+              if (quickRate) break;
+            }
           }
         } finally {
           await worker.setParameters({
@@ -1061,15 +1235,18 @@ export async function scanPhotosForDispenserMeter(
           });
         }
 
-        const resolved = resolveTwoStripMeterValues({
-          strip1Text,
-          strip2Text,
-          upperBlockText,
+        const resolved = resolveFourZoneMeterValues({
+          zone1Texts,
+          zone2Texts,
+          zone4Texts,
           fullText,
-          knownRate,
+          activeFuelPrice,
+          savedFuelPrices,
         });
+
         detectedLitres = resolved.detectedLitres;
         detectedAmount = resolved.detectedAmount;
+        detectedFuelType = resolved.detectedFuelType;
         break;
       }
     } finally {
@@ -1083,7 +1260,7 @@ export async function scanPhotosForDispenserMeter(
     photoDataUrls,
     detectedLitres,
     detectedAmount,
+    detectedFuelType,
     meterPhotoIndex,
-    meterPreviewDataUrl,
   };
 }
