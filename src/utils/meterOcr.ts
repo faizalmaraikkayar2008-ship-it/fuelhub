@@ -1,14 +1,16 @@
 /**
- * Client-side Fuel Dispenser Meter Detection, 7-Segment Column Decoder & Anti-Glare `Volume (L)` OCR Utility.
- * 1. Generalized Meter Detection: Detects ANY real-world fuel dispenser meter photo (Tokheim, Gilbarco,
- *    sunlight glare on plastic rain covers, orange/blue pump frames) via meter labels
- *    (`Volume`, `Amount`, `Density`, `Rate`, `Tokheim`, `Gilbarco`) OR a backlit rectangular LCD region
- *    with 7-segment digits, while strictly rejecting paper bills (`GSTIN`, `Receipt`, `Bill`, `IndianOil`),
- *    yellow license plates, and dark tank nozzles.
- * 2. Crops strictly the `VOLUME (L) METER STRIP` (26%–58% height, right ~72% width of LCD) and displays
- *    a sharp visual preview strip above `LITRES`.
- * 3. Runs a dedicated Column-by-Column 7-Segment Digit Decoder + 3x upscaled 1px-blur `tesseract.js`
- *    cross-verification (`PSM.SINGLE_LINE`, `tessedit_char_whitelist: '0123456789.'`), normalizing to 2 decimals.
+ * Universal Backlit LCD Fuel Dispenser Meter Detector & Deterministic Geometric 7-Segment Decoder.
+ * 1. Universal Detection: Locates ANY backlit white/light-gray rectangular LCD screen surrounded by
+ *    a dark bezel (excluding paper bills with `GSTIN`/`Receipt`/`Bill`/`IndianOil`, yellow plates,
+ *    and dark nozzles), isolates the upper main LCD rectangle (`Amount` + `Volume`), and crops
+ *    strictly the `Volume (L)` digit window (`y: 48%–96%`, `x: 30%–96%` of upper LCD).
+ * 2. Pure Geometric 7-Segment Digit Decoder:
+ *    - Equalizes uneven sunlight glare via local neighborhood luminance + speckle removal + shear deskew.
+ *    - Segments columns left-to-right, detecting the low-lying square `.` dot near baseline.
+ *    - Samples the 7 non-overlapping segment zones (`a..g`) and matches the exact 7-bit bitmask
+ *      (`1111110`->0, `0110000`->1, `1101101`->2, `1111001`->3, `0110011`->4, `1011011`->5,
+ *      `1011111`->6, `1110000`->7, `1111111`->8, `1111011`->9).
+ *    - Secondary confirmation via `tesseract.js` (`PSM.SINGLE_LINE`, numeric whitelist) on 2px-dilated strokes.
  */
 
 import type { FuelType } from '../types/fuelHub';
@@ -59,6 +61,39 @@ const METER_LABEL_PATTERN =
 const LICENSE_PLATE_PATTERN =
   /\b[A-Z]{2}\s*[- ]?\s*\d{1,2}\s*[- ]?\s*[A-Z]{1,3}\s*[- ]?\s*\d{3,4}\b/i;
 
+// Exact 7-Segment Bitmask Map (`abcdefg`: 1 = active segment, 0 = inactive)
+const BITMASK_TO_DIGIT: Record<string, string> = {
+  '1111110': '0',
+  '0110000': '1',
+  '1101101': '2',
+  '1111001': '3',
+  '0110011': '4',
+  '1011011': '5',
+  '1011111': '6',
+  '0011111': '6', // variant without top bar `a`
+  '1110000': '7',
+  '1110010': '7', // variant with top-left hook `f`
+  '1111111': '8',
+  '1111011': '9',
+  '1110011': '9', // variant without bottom bar `d`
+};
+
+const CANONICAL_BITMASKS: { digit: string; segs: [number, number, number, number, number, number, number] }[] = [
+  { digit: '0', segs: [1, 1, 1, 1, 1, 1, 0] },
+  { digit: '1', segs: [0, 1, 1, 0, 0, 0, 0] },
+  { digit: '2', segs: [1, 1, 0, 1, 1, 0, 1] },
+  { digit: '3', segs: [1, 1, 1, 1, 0, 0, 1] },
+  { digit: '4', segs: [0, 1, 1, 0, 0, 1, 1] },
+  { digit: '5', segs: [1, 0, 1, 1, 0, 1, 1] },
+  { digit: '6', segs: [1, 0, 1, 1, 1, 1, 1] },
+  { digit: '6', segs: [0, 0, 1, 1, 1, 1, 1] },
+  { digit: '7', segs: [1, 1, 1, 0, 0, 0, 0] },
+  { digit: '7', segs: [1, 1, 1, 0, 0, 1, 0] },
+  { digit: '8', segs: [1, 1, 1, 1, 1, 1, 1] },
+  { digit: '9', segs: [1, 1, 1, 1, 0, 1, 1] },
+  { digit: '9', segs: [1, 1, 1, 0, 0, 1, 1] },
+];
+
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -86,7 +121,7 @@ async function loadImageFromFile(file: File): Promise<{
 }
 
 /**
- * Compresses image cleanly so multiple vehicle entries × up to 10 photos fit inside localStorage.
+ * Compresses full proof photo cleanly for localStorage & WhatsApp photo-only sharing.
  */
 export async function compressMeterPhoto(
   file: File,
@@ -115,9 +150,8 @@ export async function compressMeterPhoto(
 }
 
 /**
- * Generalized detection of ANY backlit LCD screen region across varying dispensers,
- * sunlight glare, plastic rain covers, and orange/blue pump frames, while rejecting vivid
- * yellow vehicle license plates and dark circular tank nozzles.
+ * Universal detection of ANY backlit white/light-gray rectangular LCD screen surrounded by
+ * dark bezel, while rejecting vivid yellow license plates and dark tank nozzles.
  */
 function detectBacklitLcdRegion(img: HTMLImageElement): BacklitLcdDetection {
   const maxDim = 240;
@@ -239,28 +273,58 @@ function detectBacklitLcdRegion(img: HTMLImageElement): BacklitLcdDetection {
     return { detected: false, brightRatio, cropBox: fallbackBox };
   }
 
-  const padX = Math.round(boxW * 0.02);
-  const padY = Math.round(boxH * 0.02);
-  const x0 = Math.max(0, minX - padX);
-  const y0 = Math.max(0, minY - padY);
-  const x1 = Math.min(w, maxX + 1 + padX);
-  const y1 = Math.min(h, maxY + 1 + padY);
+  // Dynamically determine whether this bright rectangle is ONLY the upper main LCD (wide ~2 rows)
+  // OR the full 3-row LCD glass containing bottom Density & Rate boxes too
+  let upperEndY = maxY;
+  // Scan rows from 45% to 75% of the detected LCD for a dark horizontal bezel divider separating top & bottom LCDs
+  const divStart = minY + Math.floor(boxH * 0.45);
+  const divEnd = minY + Math.floor(boxH * 0.72);
+  let dividerFoundY = -1;
+  for (let y = divStart; y <= divEnd; y++) {
+    let brightInRow = 0;
+    for (let x = minX; x <= maxX; x++) {
+      if (isLcdPixel[y * w + x]) brightInRow++;
+    }
+    if (brightInRow / boxW < 0.35) {
+      dividerFoundY = y;
+      break;
+    }
+  }
 
+  if (dividerFoundY > minY + boxH * 0.42) {
+    upperEndY = dividerFoundY;
+  } else {
+    // Check if there are dark digits inside the bottom 32% (Density & Rate row inside unified LCD glass)
+    const botStart = minY + Math.floor(boxH * 0.66);
+    let botDark = 0;
+    let botTotal = 0;
+    for (let y = botStart; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        botTotal++;
+        if (lumaMap[y * w + x] <= darkCutoff) botDark++;
+      }
+    }
+    const aspectRatio = boxH / Math.max(1, boxW);
+    if ((botDark / Math.max(1, botTotal) >= 0.025 && aspectRatio > 0.58) || aspectRatio > 0.72) {
+      upperEndY = minY + Math.round(boxH * 0.6);
+    }
+  }
+
+  const upperH = Math.max(16, upperEndY - minY + 1);
   return {
     detected: true,
     brightRatio,
     cropBox: {
-      x: x0 / w,
-      y: y0 / h,
-      width: (x1 - x0) / w,
-      height: (y1 - y0) / h,
+      x: minX / w,
+      y: minY / h,
+      width: boxW / w,
+      height: upperH / h,
     },
   };
 }
 
 /**
- * Pass 1 image: Contrast-enhanced full frame for checking meter labels
- * and rejecting paper bills/receipts (`GSTIN`, `Receipt`, `Bill`, `IndianOil`).
+ * Pass 1 image: Contrast-enhanced full frame for verifying no paper receipts (`GSTIN`, `Receipt`, `Bill`).
  */
 function buildFullImageForLabelOcr(img: HTMLImageElement): string {
   const maxOcrDim = 1280;
@@ -292,14 +356,13 @@ function buildFullImageForLabelOcr(img: HTMLImageElement): string {
 }
 
 /**
- * Fast O(W*H) Local Adaptive Contrast Equalization using a 2D Integral Image.
- * Neutralizes uneven sunlight glare so dark 7-segment bars stand out uniformly.
+ * Local neighborhood glare equalization (O(W*H) integral image) -> dark LCD segments = 1, background = 0.
  */
-function applyLocalAdaptiveContrastEqualization(
+function adaptiveAntiGlareBinarize(
   gray: Uint8Array,
   w: number,
   h: number,
-  gain: number
+  sensitivity: number
 ): Uint8Array {
   const stride = w + 1;
   const integral = new Float64Array((w + 1) * (h + 1));
@@ -315,9 +378,9 @@ function applyLocalAdaptiveContrastEqualization(
     }
   }
 
-  const rx = Math.max(16, Math.round(h * 0.48));
+  const rx = Math.max(16, Math.round(h * 0.45));
   const ry = Math.max(12, Math.round(h * 0.36));
-  const equalized = new Uint8Array(w * h);
+  const binary = new Uint8Array(w * h);
 
   for (let y = 0; y < h; y++) {
     const y0 = Math.max(0, y - ry);
@@ -335,89 +398,110 @@ function applyLocalAdaptiveContrastEqualization(
         integral[y0 * stride + x0];
 
       const localMean = sum / area;
-      const diff = localMean - gray[rowOff + x];
-      if (diff <= 3) {
-        equalized[rowOff + x] = 255;
-      } else {
-        const val = 255 - diff * gain;
-        equalized[rowOff + x] = val < 0 ? 0 : Math.round(val);
+      binary[rowOff + x] = gray[rowOff + x] < localMean * (1 - sensitivity) ? 1 : 0;
+    }
+  }
+
+  // Remove isolated tiny noise speckles (single pixel / 2-pixel glare artifacts)
+  const cleaned = new Uint8Array(binary);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      if (binary[idx] === 1) {
+        const neighbors =
+          binary[idx - 1] +
+          binary[idx + 1] +
+          binary[idx - w] +
+          binary[idx + w] +
+          binary[idx - w - 1] +
+          binary[idx - w + 1] +
+          binary[idx + w - 1] +
+          binary[idx + w + 1];
+        if (neighbors <= 1) {
+          cleaned[idx] = 0;
+        }
       }
     }
   }
 
-  return equalized;
+  return cleaned;
 }
 
 /**
- * Separable Gaussian blur (~1px radius) to fuse hairline seven-segment bar gaps
- * without bleeding closely spaced adjacent digits into each other.
+ * Estimates LCD italic/camera slant angle and applies horizontal shear deskew
+ * across [bandY0..bandY1] so 7-segment vertical bars align upright for exact bitmask lookup.
  */
-function blurGrayscale1px(src: Uint8Array, w: number, h: number): Uint8Array {
-  const kernel = [0.1, 0.8, 0.1];
-  const temp = new Float32Array(w * h);
+function deskewBinaryBand(
+  binary: Uint8Array,
+  w: number,
+  h: number,
+  bandY0: number,
+  bandY1: number
+): Uint8Array {
+  const midY = (bandY0 + bandY1) * 0.5;
+  const slopes = [-0.18, -0.12, -0.06, 0.0, 0.06, 0.12, 0.18];
+  let bestSlope = 0.0;
+  let bestEnergy = -1;
+
+  for (const slope of slopes) {
+    const colSum = new Int32Array(w);
+    for (let y = bandY0; y <= bandY1; y++) {
+      const shiftX = Math.round((y - midY) * slope);
+      for (let x = 0; x < w; x++) {
+        if (binary[y * w + x] === 1) {
+          const nx = x - shiftX;
+          if (nx >= 0 && nx < w) {
+            colSum[nx]++;
+          }
+        }
+      }
+    }
+    let energy = 0;
+    for (let x = 0; x < w; x++) {
+      energy += colSum[x] * colSum[x];
+    }
+    if (energy > bestEnergy) {
+      bestEnergy = energy;
+      bestSlope = slope;
+    }
+  }
+
+  if (Math.abs(bestSlope) < 0.01) {
+    return binary;
+  }
+
   const out = new Uint8Array(w * h);
-
   for (let y = 0; y < h; y++) {
-    const rowOff = y * w;
+    const shiftX = Math.round((y - midY) * bestSlope);
     for (let x = 0; x < w; x++) {
-      const xL = Math.max(0, x - 1);
-      const xR = Math.min(w - 1, x + 1);
-      temp[rowOff + x] =
-        src[rowOff + xL] * kernel[0] +
-        src[rowOff + x] * kernel[1] +
-        src[rowOff + xR] * kernel[2];
+      if (binary[y * w + x] === 1) {
+        const nx = x - shiftX;
+        if (nx >= 0 && nx < w) {
+          out[y * w + nx] = 1;
+        }
+      }
     }
   }
-
-  for (let y = 0; y < h; y++) {
-    const yT = Math.max(0, y - 1);
-    const yB = Math.min(h - 1, y + 1);
-    for (let x = 0; x < w; x++) {
-      const val =
-        temp[yT * w + x] * kernel[0] +
-        temp[y * w + x] * kernel[1] +
-        temp[yB * w + x] * kernel[2];
-      out[y * w + x] = Math.max(0, Math.min(255, Math.round(val)));
-    }
-  }
-
   return out;
 }
 
-// ============================================================================
-// Column-by-Column 7-Segment Digit Decoder
-// ============================================================================
-
-// Canonical [A(top), B(top-right), C(bot-right), D(bot), E(bot-left), F(top-left), G(mid)]
-const SEVEN_SEGMENT_PATTERNS: { digit: number; segs: [number, number, number, number, number, number, number] }[] = [
-  { digit: 0, segs: [1, 1, 1, 1, 1, 1, 0] },
-  { digit: 1, segs: [0, 1, 1, 0, 0, 0, 0] },
-  { digit: 2, segs: [1, 1, 0, 1, 1, 0, 1] },
-  { digit: 3, segs: [1, 1, 1, 1, 0, 0, 1] },
-  { digit: 4, segs: [0, 1, 1, 0, 0, 1, 1] },
-  { digit: 5, segs: [1, 0, 1, 1, 0, 1, 1] },
-  { digit: 6, segs: [1, 0, 1, 1, 1, 1, 1] },
-  { digit: 6, segs: [0, 0, 1, 1, 1, 1, 1] }, // classic 7-seg 6 without top bar A
-  { digit: 7, segs: [1, 1, 1, 0, 0, 0, 0] },
-  { digit: 7, segs: [1, 1, 1, 0, 0, 1, 0] }, // 7 with short top-left serif F
-  { digit: 8, segs: [1, 1, 1, 1, 1, 1, 1] },
-  { digit: 9, segs: [1, 1, 1, 1, 0, 1, 1] },
-  { digit: 9, segs: [1, 1, 1, 0, 0, 1, 1] }, // classic 7-seg 9 without bottom bar D
-];
-
-function decodeSevenSegDigitBox(
+/**
+ * Pure Geometric 7-Segment Bitmask Lookup for one isolated digit box.
+ * Handles narrow `'1'` (`width / height < 0.35`) and exact 7-bit segment mapping (`a..g`).
+ */
+function decodeGeometricSevenSegmentDigit(
   binary: Uint8Array,
   imgW: number,
   x0: number,
   y0: number,
   x1: number,
   y1: number
-): { digit: string; score: number } {
+): string {
   const bw = x1 - x0 + 1;
   const bh = y1 - y0 + 1;
-  const ratio = bw / Math.max(1, bh);
+  const aspectRatio = bw / Math.max(1, bh);
 
-  const regionInkRatio = (
+  const sampleZoneDensity = (
     rx0: number,
     ry0: number,
     rx1: number,
@@ -438,73 +522,77 @@ function decodeSevenSegDigitBox(
     return total > 0 ? dark / total : 0;
   };
 
-  // Narrow vertical column check -> Digit '1'
-  const topLeftInk = regionInkRatio(0, 0, 0.45, 0.25);
-  if (ratio <= 0.36 && topLeftInk < 0.25) {
-    return { digit: '1', score: 0.9 };
+  // Narrow vertical column check -> '1'
+  const topLeftCheck = sampleZoneDensity(0.0, 0.0, 0.45, 0.25);
+  if (aspectRatio < 0.35 && topLeftCheck < 0.25) {
+    return '1';
   }
 
-  // Sample 7 segment zones [A, B, C, D, E, F, G]
-  const segFills = [
-    regionInkRatio(0.2, 0.0, 0.8, 0.22), // A: top
-    regionInkRatio(0.68, 0.08, 1.0, 0.48), // B: top-right
-    regionInkRatio(0.68, 0.52, 1.0, 0.92), // C: bottom-right
-    regionInkRatio(0.2, 0.78, 0.8, 1.0), // D: bottom
-    regionInkRatio(0.0, 0.52, 0.32, 0.92), // E: bottom-left
-    regionInkRatio(0.0, 0.08, 0.32, 0.48), // F: top-left
-    regionInkRatio(0.2, 0.39, 0.8, 0.61), // G: middle
+  // Non-overlapping interior zones for segments [a, b, c, d, e, f, g]
+  const densities: [number, number, number, number, number, number, number] = [
+    sampleZoneDensity(0.26, 0.0, 0.74, 0.2), // a: top horizontal
+    sampleZoneDensity(0.74, 0.14, 1.0, 0.44), // b: top-right vertical
+    sampleZoneDensity(0.74, 0.56, 1.0, 0.86), // c: bottom-right vertical
+    sampleZoneDensity(0.26, 0.8, 0.74, 1.0), // d: bottom horizontal
+    sampleZoneDensity(0.0, 0.56, 0.26, 0.86), // e: bottom-left vertical
+    sampleZoneDensity(0.0, 0.14, 0.26, 0.44), // f: top-left vertical
+    sampleZoneDensity(0.26, 0.41, 0.74, 0.59), // g: center horizontal
   ];
 
-  // Normalize relative to strongest active segment in this box (robust to thin/thick strokes)
-  const peak = Math.max(...segFills, 0.2);
-  const norm = segFills.map((v) => Math.min(1, v / (peak * 0.72)));
+  const peakDensity = Math.max(...densities, 0.2);
+  const onCutoff = Math.max(0.18, peakDensity * 0.42);
+  const bitmask = densities.map((d) => (d >= onCutoff ? '1' : '0')).join('');
 
+  if (BITMASK_TO_DIGIT[bitmask]) {
+    return BITMASK_TO_DIGIT[bitmask];
+  }
+
+  // Closest canonical 7-segment bitmask by continuous density match
+  const norm = densities.map((d) => Math.min(1, d / (peakDensity * 0.75)));
   let bestDigit = '0';
   let bestScore = -Infinity;
 
-  for (const pat of SEVEN_SEGMENT_PATTERNS) {
+  for (const pat of CANONICAL_BITMASKS) {
     let score = 0;
-    for (let s = 0; s < 7; s++) {
-      const expected = pat.segs[s];
-      score += expected === 1 ? norm[s] - 0.35 : 0.38 - norm[s];
+    for (let i = 0; i < 7; i++) {
+      score += pat.segs[i] === 1 ? norm[i] - 0.36 : 0.38 - norm[i];
     }
     if (score > bestScore) {
       bestScore = score;
-      bestDigit = String(pat.digit);
+      bestDigit = pat.digit;
     }
   }
 
-  return { digit: bestDigit, score: bestScore };
+  return bestDigit;
 }
 
 /**
- * Thresholds a clean cropped Volume (L) image to black digits on white background,
- * isolates the main horizontal digit band (dropping small labels/borders), segments each
- * digit column left-to-right (detecting narrow `.` dots), and decodes digits 0-9.
+ * Deterministic column-by-column 7-segment decoder on binary `Volume (L)` strip:
+ * isolates the main horizontal line, deskews slant, segments digits vs. low-lying `.` dots,
+ * and decodes each digit via exact 7-bit segment bitmask lookup.
  */
-export function decodeSevenSegmentVolumeStripFromBinary(
-  binary: Uint8Array,
+export function decodeGeometricVolumeFromBinary(
+  rawBinary: Uint8Array,
   w: number,
   h: number
 ): string | null {
-  // 1. Find primary horizontal digit band (tallest dark-ink band)
   const rowCounts = new Int32Array(h);
   for (let y = 2; y < h - 2; y++) {
-    let count = 0;
+    let c = 0;
     for (let x = 2; x < w - 2; x++) {
-      if (binary[y * w + x] === 1) count++;
+      if (rawBinary[y * w + x] === 1) c++;
     }
-    rowCounts[y] = count;
+    rowCounts[y] = c;
   }
 
-  const rowThreshold = Math.max(3, Math.floor(w * 0.025));
+  const rowThresh = Math.max(3, Math.floor(w * 0.025));
   const bands: { y0: number; y1: number; ink: number }[] = [];
   let inBand = false;
   let curY0 = 0;
   let curInk = 0;
 
   for (let y = 2; y < h - 2; y++) {
-    if (rowCounts[y] >= rowThreshold) {
+    if (rowCounts[y] >= rowThresh) {
       if (!inBand) {
         inBand = true;
         curY0 = y;
@@ -520,24 +608,24 @@ export function decodeSevenSegmentVolumeStripFromBinary(
     bands.push({ y0: curY0, y1: h - 3, ink: curInk });
   }
 
-  // Prefer substantial digit-height bands
-  const minBandH = Math.max(10, Math.round(h * 0.18));
+  const minBandH = Math.max(12, Math.round(h * 0.2));
   const validBands = bands.filter((b) => b.y1 - b.y0 + 1 >= minBandH);
   if (validBands.length === 0) return null;
 
-  // Pick the tallest/ink-richest band (the big Volume LCD digits, ignoring small printed labels)
   validBands.sort((a, b) => {
-    const hA = a.y1 - a.y0;
-    const hB = b.y1 - b.y0;
-    if (Math.abs(hB - hA) > 6) return hB - hA;
+    const hDiff = (b.y1 - b.y0) - (a.y1 - a.y0);
+    if (Math.abs(hDiff) > 6) return hDiff;
     return b.ink - a.ink;
   });
-  const band = validBands[0];
-  const bandY0 = band.y0;
-  const bandY1 = band.y1;
+
+  const mainBand = validBands[0];
+  const bandY0 = mainBand.y0;
+  const bandY1 = mainBand.y1;
   const bandH = bandY1 - bandY0 + 1;
 
-  // 2. Column-by-column connected component / interval segmentation inside [bandY0..bandY1]
+  // Deskew italic/camera slant inside the isolated digit band
+  const binary = deskewBinaryBand(rawBinary, w, h, bandY0, bandY1);
+
   const colCounts = new Int32Array(w);
   for (let x = 2; x < w - 2; x++) {
     let c = 0;
@@ -547,7 +635,7 @@ export function decodeSevenSegmentVolumeStripFromBinary(
     colCounts[x] = c;
   }
 
-  interface ColBox {
+  interface CharBox {
     x0: number;
     x1: number;
     y0: number;
@@ -555,7 +643,7 @@ export function decodeSevenSegmentVolumeStripFromBinary(
     isDot: boolean;
   }
 
-  const rawBoxes: ColBox[] = [];
+  const rawBoxes: CharBox[] = [];
   let active = false;
   let sx = 0;
 
@@ -582,12 +670,13 @@ export function decodeSevenSegmentVolumeStripFromBinary(
       const bw = ex - sx + 1;
       const bh = by1 - by0 + 1;
       if (ink >= 4) {
-        const isSmallDot =
-          bh <= bandH * 0.34 &&
-          bw <= bandH * 0.34 &&
-          by0 >= bandY0 + bandH * 0.58;
-        if (bh >= bandH * 0.48 || isSmallDot) {
-          rawBoxes.push({ x0: sx, x1: ex, y0: by0, y1: by1, isDot: isSmallDot });
+        // Decimal dot: low-lying small square blob near baseline (bottom 25-30%, height < 28% digit height)
+        const isDot =
+          bh < bandH * 0.28 &&
+          bw < bandH * 0.34 &&
+          by0 >= bandY0 + bandH * 0.65;
+        if (bh >= bandH * 0.5 || isDot) {
+          rawBoxes.push({ x0: sx, x1: ex, y0: by0, y1: by1, isDot });
         }
       }
       active = false;
@@ -596,29 +685,28 @@ export function decodeSevenSegmentVolumeStripFromBinary(
 
   if (rawBoxes.length < 2) return null;
 
-  // Merge vertically split upper/lower parts if separated by a <= 2px horizontal gap inside one digit width
-  const mergedBoxes: ColBox[] = [];
-  for (const box of rawBoxes) {
-    const prev = mergedBoxes[mergedBoxes.length - 1];
+  // Merge vertically broken halves of a single digit separated by <= 2px horizontal gap
+  const boxes: CharBox[] = [];
+  for (const b of rawBoxes) {
+    const prev = boxes[boxes.length - 1];
     if (
       prev &&
       !prev.isDot &&
-      !box.isDot &&
-      box.x0 - prev.x1 <= 2 &&
-      (prev.x1 - prev.x0 + 1 < bandH * 0.32 || box.x1 - box.x0 + 1 < bandH * 0.32) &&
-      box.x1 - prev.x0 + 1 <= bandH * 0.72
+      !b.isDot &&
+      b.x0 - prev.x1 <= 2 &&
+      (prev.x1 - prev.x0 + 1 < bandH * 0.32 || b.x1 - b.x0 + 1 < bandH * 0.32) &&
+      b.x1 - prev.x0 + 1 <= bandH * 0.72
     ) {
-      prev.x1 = box.x1;
-      prev.y0 = Math.min(prev.y0, box.y0);
-      prev.y1 = Math.max(prev.y1, box.y1);
+      prev.x1 = b.x1;
+      prev.y0 = Math.min(prev.y0, b.y0);
+      prev.y1 = Math.max(prev.y1, b.y1);
     } else {
-      mergedBoxes.push({ ...box });
+      boxes.push({ ...b });
     }
   }
 
-  // Decode left-to-right into digit + decimal string
   const tokens: string[] = [];
-  for (const box of mergedBoxes) {
+  for (const box of boxes) {
     if (box.isDot) {
       if (tokens.length > 0 && !tokens.includes('.')) {
         tokens.push('.');
@@ -626,7 +714,6 @@ export function decodeSevenSegmentVolumeStripFromBinary(
     } else {
       const bw = box.x1 - box.x0 + 1;
       const bh = box.y1 - box.y0 + 1;
-      // Guard against two joined wide digits: if wider than ~0.85 * height, split at vertical valley
       if (bw > bh * 0.92 && bw > 14) {
         const midStart = box.x0 + Math.floor(bw * 0.32);
         const midEnd = box.x0 + Math.ceil(bw * 0.68);
@@ -638,39 +725,63 @@ export function decodeSevenSegmentVolumeStripFromBinary(
             splitX = cx;
           }
         }
-        const leftDec = decodeSevenSegDigitBox(binary, w, box.x0, box.y0, splitX, box.y1);
-        const rightDec = decodeSevenSegDigitBox(binary, w, splitX + 1, box.y0, box.x1, box.y1);
-        tokens.push(leftDec.digit, rightDec.digit);
+        tokens.push(
+          decodeGeometricSevenSegmentDigit(binary, w, box.x0, box.y0, splitX, box.y1),
+          decodeGeometricSevenSegmentDigit(binary, w, splitX + 1, box.y0, box.x1, box.y1)
+        );
       } else {
-        const dec = decodeSevenSegDigitBox(binary, w, box.x0, box.y0, box.x1, box.y1);
-        tokens.push(dec.digit);
+        tokens.push(
+          decodeGeometricSevenSegmentDigit(binary, w, box.x0, box.y0, box.x1, box.y1)
+        );
       }
     }
   }
 
-  const rawJoined = tokens.join('');
-  if (!/\d{2,}/.test(rawJoined)) return null;
-  return rawJoined;
+  const joined = tokens.join('');
+  if (!/\d{2,}/.test(joined)) return null;
+  return joined;
 }
 
 /**
- * Renders one anti-glare Volume (L) variation (3x upscale, Local Adaptive Contrast Equalization,
- * 1px blur + sharp binary threshold), AND returns both its Tesseract dataURL and decoded 7-segment string!
+ * Dilates dark foreground pixels by radius 2px (`5x5` neighborhood) for secondary Tesseract check.
  */
-function renderVolumeAntiGlareStripAndDecode(
+function dilateBinary2px(binary: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(binary);
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      if (binary[y * w + x] === 1) continue;
+      let hit = false;
+      for (let dy = -2; dy <= 2 && !hit; dy++) {
+        const row = (y + dy) * w;
+        for (let dx = -2; dx <= 2; dx++) {
+          if (dx * dx + dy * dy <= 4 && binary[row + (x + dx)] === 1) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) out[y * w + x] = 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Runs adaptive glare equalization, Geometric 7-Segment decoding, and builds a 2px-dilated
+ * secondary Tesseract PNG for one cropped `Volume (L)` strip region.
+ */
+function processVolumeStripRegion(
   img: HTMLImageElement,
   sx: number,
   sy: number,
   sw: number,
   sh: number,
-  gain: number,
-  sharpCutoff: number
-): { ocrDataUrl: string | null; sevenSegReading: string | null } {
+  sensitivity: number
+): { geometricReading: string | null; dilatedOcrDataUrl: string | null } {
   const safeW = Math.max(16, Math.round(sw));
   const safeH = Math.max(16, Math.round(sh));
 
-  // Upscale 3x with bicubic smoothing
-  const targetW = Math.min(1440, Math.max(420, safeW * 3));
+  const targetW = Math.min(1200, Math.max(420, safeW * 3));
   const scale = targetW / safeW;
   const targetH = Math.max(36, Math.round(safeH * scale));
 
@@ -678,7 +789,7 @@ function renderVolumeAntiGlareStripAndDecode(
   workCanvas.width = targetW;
   workCanvas.height = targetH;
   const workCtx = workCanvas.getContext('2d');
-  if (!workCtx) return { ocrDataUrl: null, sevenSegReading: null };
+  if (!workCtx) return { geometricReading: null, dilatedOcrDataUrl: null };
 
   workCtx.fillStyle = '#FFFFFF';
   workCtx.fillRect(0, 0, targetW, targetH);
@@ -698,15 +809,13 @@ function renderVolumeAntiGlareStripAndDecode(
     );
   }
 
-  // Anti-glare local equalization + 1px blur + sharp threshold
-  const equalized = applyLocalAdaptiveContrastEqualization(gray, targetW, targetH, gain);
-  const fused = blurGrayscale1px(equalized, targetW, targetH);
-  const binary = new Uint8Array(pixelCount);
+  const binary = adaptiveAntiGlareBinarize(gray, targetW, targetH, sensitivity);
+  const geometricReading = decodeGeometricVolumeFromBinary(binary, targetW, targetH);
 
+  // Build 2px-dilated stroke image for secondary Tesseract confirmation
+  const dilated = dilateBinary2px(binary, targetW, targetH);
   for (let i = 0; i < pixelCount; i++) {
-    const isInk = fused[i] <= sharpCutoff ? 1 : 0;
-    binary[i] = isInk;
-    const val = isInk === 1 ? 0 : 255;
+    const val = dilated[i] === 1 ? 0 : 255;
     const p = i * 4;
     pixels[p] = val;
     pixels[p + 1] = val;
@@ -715,96 +824,75 @@ function renderVolumeAntiGlareStripAndDecode(
   }
   workCtx.putImageData(frame, 0, 0);
 
-  // Decode 7-segment digits directly on binary buffer
-  const sevenSegReading = decodeSevenSegmentVolumeStripFromBinary(
-    binary,
-    targetW,
-    targetH
-  );
-
   const pad = 24;
   const paddedCanvas = document.createElement('canvas');
   paddedCanvas.width = targetW + pad * 2;
   paddedCanvas.height = targetH + pad * 2;
   const paddedCtx = paddedCanvas.getContext('2d');
-  if (!paddedCtx) {
-    return { ocrDataUrl: workCanvas.toDataURL('image/png'), sevenSegReading };
-  }
+  const dilatedOcrDataUrl = paddedCtx
+    ? (() => {
+        paddedCtx.fillStyle = '#FFFFFF';
+        paddedCtx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
+        paddedCtx.drawImage(workCanvas, pad, pad);
+        return paddedCanvas.toDataURL('image/png');
+      })()
+    : workCanvas.toDataURL('image/png');
 
-  paddedCtx.fillStyle = '#FFFFFF';
-  paddedCtx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
-  paddedCtx.drawImage(workCanvas, pad, pad);
-
-  return {
-    ocrDataUrl: paddedCanvas.toDataURL('image/png'),
-    sevenSegReading,
-  };
+  return { geometricReading, dilatedOcrDataUrl };
 }
 
 /**
- * Crops strictly the `Volume (L)` digit window (28%–55% height, right 70% width + cushion pass),
- * builds the compact visual preview strip for above `LITRES`, and runs local anti-glare + 7-segment decoder.
+ * Crops strictly the `Volume (L)` digit region (`y: 48%–96%`, `x: 30%–96%` of upper LCD),
+ * renders the compact visual preview strip above `LITRES`, runs the Geometric 7-Segment Decoder,
+ * and builds 2px-dilated PNGs for secondary Tesseract confirmation.
  */
 function buildVolumeStripAndDecoders(
   img: HTMLImageElement,
-  lcdBox: NormalizedRect
+  upperLcdBox: NormalizedRect
 ): {
-  volumeOcrUrls: string[];
-  sevenSegCandidates: string[];
+  geometricCandidates: string[];
+  dilatedOcrUrls: string[];
   volumeStripPreviewDataUrl: string | null;
 } {
-  const rawX = Math.max(0, Math.floor(lcdBox.x * img.width));
-  const rawY = Math.max(0, Math.floor(lcdBox.y * img.height));
-  const rawW = Math.max(32, Math.min(img.width - rawX, Math.ceil(lcdBox.width * img.width)));
-  const fullLcdH = Math.max(
+  const rawX = Math.max(0, Math.floor(upperLcdBox.x * img.width));
+  const rawY = Math.max(0, Math.floor(upperLcdBox.y * img.height));
+  const rawW = Math.max(
     32,
-    Math.min(img.height - rawY, Math.ceil(lcdBox.height * img.height))
+    Math.min(img.width - rawX, Math.ceil(upperLcdBox.width * img.width))
+  );
+  const upperH = Math.max(
+    24,
+    Math.min(img.height - rawY, Math.ceil(upperLcdBox.height * img.height))
   );
 
+  // Strict Volume (L) window: y = 48%..96% of upper LCD, x = 30%..96%
   const volX = rawX + Math.round(rawW * 0.3);
-  const volW = Math.max(24, Math.round(rawW * 0.68));
-  const volY = rawY + Math.round(fullLcdH * 0.28);
-  const volH = Math.max(20, Math.round(fullLcdH * 0.27));
+  const volW = Math.max(24, Math.round(rawW * 0.66));
+  const volY = rawY + Math.round(upperH * 0.48);
+  const volH = Math.max(20, Math.round(upperH * 0.48));
 
-  const wideX = rawX + Math.round(rawW * 0.22);
-  const wideW = Math.max(24, Math.round(rawW * 0.76));
-  const wideY = rawY + Math.round(fullLcdH * 0.25);
-  const wideH = Math.max(20, Math.round(fullLcdH * 0.33));
+  const geometricCandidates: string[] = [];
+  const dilatedOcrUrls: string[] = [];
 
-  const volumeOcrUrls: string[] = [];
-  const sevenSegCandidates: string[] = [];
-
-  const passes = [
-    { x: volX, y: volY, w: volW, h: volH, gain: 4.4, cutoff: 175 },
-    { x: volX, y: volY, w: volW, h: volH, gain: 3.2, cutoff: 155 },
-    { x: wideX, y: wideY, w: wideW, h: wideH, gain: 4.0, cutoff: 170 },
-  ];
-
-  for (const pass of passes) {
-    const res = renderVolumeAntiGlareStripAndDecode(
+  for (const sensitivity of [0.1, 0.14]) {
+    const res = processVolumeStripRegion(
       img,
-      pass.x,
-      pass.y,
-      pass.w,
-      pass.h,
-      pass.gain,
-      pass.cutoff
+      volX,
+      volY,
+      volW,
+      volH,
+      sensitivity
     );
-    if (res.ocrDataUrl) volumeOcrUrls.push(res.ocrDataUrl);
-    if (res.sevenSegReading) sevenSegCandidates.push(res.sevenSegReading);
+    if (res.geometricReading) geometricCandidates.push(res.geometricReading);
+    if (res.dilatedOcrDataUrl) dilatedOcrUrls.push(res.dilatedOcrDataUrl);
   }
 
-  // Sharp compact visual preview strip for directly above `LITRES`
+  // Visual compact strip preview directly above LITRES box
   let volumeStripPreviewDataUrl: string | null = null;
   try {
-    const prevX = rawX + Math.round(rawW * 0.26);
-    const prevW = Math.max(24, Math.round(rawW * 0.72));
-    const prevY = rawY + Math.round(fullLcdH * 0.26);
-    const prevH = Math.max(20, Math.round(fullLcdH * 0.32));
-
-    const outW = Math.min(560, Math.max(280, prevW * 2));
-    const outScale = outW / prevW;
-    const outH = Math.max(24, Math.round(prevH * outScale));
+    const outW = Math.min(560, Math.max(280, volW * 2));
+    const outScale = outW / volW;
+    const outH = Math.max(24, Math.round(volH * outScale));
 
     const prevCanvas = document.createElement('canvas');
     prevCanvas.width = outW;
@@ -815,7 +903,7 @@ function buildVolumeStripAndDecoders(
       prevCtx.fillRect(0, 0, outW, outH);
       prevCtx.imageSmoothingEnabled = true;
       prevCtx.imageSmoothingQuality = 'high';
-      prevCtx.drawImage(img, prevX, prevY, prevW, prevH, 0, 0, outW, outH);
+      prevCtx.drawImage(img, volX, volY, volW, volH, 0, 0, outW, outH);
       volumeStripPreviewDataUrl = prevCanvas.toDataURL('image/jpeg', 0.88);
     }
   } catch {
@@ -823,15 +911,14 @@ function buildVolumeStripAndDecoders(
   }
 
   return {
-    volumeOcrUrls,
-    sevenSegCandidates,
+    geometricCandidates,
+    dilatedOcrUrls,
     volumeStripPreviewDataUrl,
   };
 }
 
 /**
- * Normalizes common seven-segment OCR character confusions:
- * O/D -> 0, I/l/] -> 1, Z -> 2, S -> 5, G/b -> 6, B -> 8, g/q -> 9, and spaces around `.`
+ * Normalizes seven-segment OCR confusions for secondary Tesseract validation.
  */
 export function normalizeSevenSegmentDigits(raw: string): string {
   return raw
@@ -874,10 +961,6 @@ function isLikelyDensity(rawToken: string, num: number, explicitDensity: number 
   return false;
 }
 
-/**
- * Checks whether OCR text contains meter-specific words (`Volume`, `Amount`, `Density`, `Rate`,
- * `Tokheim`, `Gilbarco`) and excludes paper bills/receipts (`GSTIN`, `Receipt`, `Bill`, `IndianOil`).
- */
 export function isStrictDispenserMeterText(rawText: string): boolean {
   const normalized = normalizeOcrDigits(rawText);
   if (PAPER_BILL_PATTERN.test(normalized)) {
@@ -887,12 +970,7 @@ export function isStrictDispenserMeterText(rawText: string): boolean {
 }
 
 /**
- * Enforces strict 2-decimal Volume (L) formatting (`XX.XX` or `XXX.XX`) from a raw Volume crop read:
- * - `74.39` -> `74.39`
- * - `121.01` -> `121.01`
- * - `7439` (missed dot) -> `74.39`
- * - `12101` (missed dot) -> `121.01`
- * - `1245.89` (shifted dot) -> `124.59`
+ * Enforces standard 2-decimal `XX.XX` / `XXX.XX` Volume formatting.
  */
 export function enforceVolumeTwoDecimals(
   rawToken: string
@@ -939,18 +1017,18 @@ export function enforceVolumeTwoDecimals(
 }
 
 /**
- * Cross-verifies the Column-by-Column 7-Segment Decoder readings AND Tesseract PSM 7 readings
- * on the cropped `VOLUME (L) METER STRIP`, returning the exact 2-decimal `LITRES` value.
+ * Selects the final Volume (L) reading: prioritizes Geometric 7-Segment Decoder readings
+ * (zero 3/5/6/8/9/0 confusion), using 2px-dilated Tesseract PSM 7 as secondary confirmation.
  */
 export function resolveVolumeOnlyFromOcrPasses(params: {
+  geometricCandidates?: string[];
   volumePassTexts: string[];
-  sevenSegCandidates?: string[];
   fullText: string;
   activeFuelPrice?: number;
 }): string | null {
   const {
+    geometricCandidates = [],
     volumePassTexts,
-    sevenSegCandidates = [],
     fullText,
     activeFuelPrice,
   } = params;
@@ -970,14 +1048,13 @@ export function resolveVolumeOnlyFromOcrPasses(params: {
     string,
     {
       value: number;
-      score: number;
+      geoScore: number;
+      tessScore: number;
       hasDotOrFullDigits: boolean;
-      fromTesseract: boolean;
-      fromSevenSeg: boolean;
     }
   >();
 
-  const tallyTokens = (rawTexts: string[], source: 'tesseract' | 'sevenSeg') => {
+  const tallyTokens = (rawTexts: string[], source: 'geo' | 'tess') => {
     for (const raw of rawTexts) {
       const cleaned = normalizeSevenSegmentDigits(raw).replace(
         /(?<=\d)\s+(?=\d)/g,
@@ -1001,45 +1078,44 @@ export function resolveVolumeOnlyFromOcrPasses(params: {
         const weight = normalized.hasDotOrFullDigits ? 2 : 1;
         const prev = votes.get(key);
         if (prev) {
-          prev.score += weight;
+          if (source === 'geo') prev.geoScore += weight;
+          else prev.tessScore += weight;
           if (normalized.hasDotOrFullDigits) prev.hasDotOrFullDigits = true;
-          if (source === 'tesseract') prev.fromTesseract = true;
-          if (source === 'sevenSeg') prev.fromSevenSeg = true;
         } else {
           votes.set(key, {
             value: normalized.value,
-            score: weight,
+            geoScore: source === 'geo' ? weight : 0,
+            tessScore: source === 'tess' ? weight : 0,
             hasDotOrFullDigits: normalized.hasDotOrFullDigits,
-            fromTesseract: source === 'tesseract',
-            fromSevenSeg: source === 'sevenSeg',
           });
         }
       }
     }
   };
 
-  tallyTokens(sevenSegCandidates, 'sevenSeg');
-  tallyTokens(volumePassTexts, 'tesseract');
+  tallyTokens(geometricCandidates, 'geo');
+  tallyTokens(volumePassTexts, 'tess');
 
   const ranked = Array.from(votes.values()).sort((a, b) => {
-    // 1. Cross-verified by BOTH 7-segment decoder AND Tesseract wins immediately
-    const aBoth = a.fromSevenSeg && a.fromTesseract;
-    const bBoth = b.fromSevenSeg && b.fromTesseract;
+    // 1. Confirmed by BOTH Geometric 7-Segment Decoder AND Tesseract
+    const aBoth = a.geoScore > 0 && a.tessScore > 0;
+    const bBoth = b.geoScore > 0 && b.tessScore > 0;
     if (aBoth !== bBoth) return aBoth ? -1 : 1;
-    // 2. Full 2-decimal / 4-5 digit reading beats truncated integer
+    // 2. Full 2-decimal / 4-5 digit reading
     if (a.hasDotOrFullDigits !== b.hasDotOrFullDigits) {
       return a.hasDotOrFullDigits ? -1 : 1;
     }
-    // 3. Higher consensus vote score
-    if (a.score !== b.score) return b.score - a.score;
-    return 0;
+    // 3. Geometric 7-Segment Decoder primary preference over raw Tesseract
+    if ((a.geoScore > 0) !== (b.geoScore > 0)) {
+      return a.geoScore > 0 ? -1 : 1;
+    }
+    return b.geoScore + b.tessScore - (a.geoScore + a.tessScore);
   });
 
   if (ranked.length > 0) {
     return ranked[0].value.toFixed(2);
   }
 
-  // Last-resort check for explicit "VOLUME (L)" label in Pass 1 fullText
   const volLabelMatch =
     normalizedFull.match(/(\d{1,3}\.\d{2})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
     normalizedFull.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d{1,3}\.\d{2})/i);
@@ -1087,9 +1163,6 @@ function matchRateFromFullTextToFuelType(
   return best?.type ?? null;
 }
 
-/**
- * Pure helper kept for unit/text checks using the strict Meter label + Volume-only rules.
- */
 export function analyzeDispenserMeterOcr(
   rawText: string,
   knownRate?: number
@@ -1118,10 +1191,11 @@ export function analyzeDispenserMeterOcr(
 }
 
 /**
- * Compresses up to 10 images, detects ANY real-world fuel dispenser meter photo (via meter labels
- * OR backlit LCD screen with 7-segment digits while excluding paper bills/plates/nozzles),
- * renders the compact `VOLUME (L) METER STRIP` preview, and decodes `LITRES` directly using the
- * Column-by-Column 7-Segment Decoder cross-verified with 3x Tesseract PSM 7 OCR.
+ * Universal Meter Photo Scanner:
+ * 1. Compresses full proof photos untouched for WhatsApp sharing.
+ * 2. Detects ANY backlit white/light-gray LCD screen surrounded by dark bezel (rejecting bills/plates/nozzles).
+ * 3. Crops strictly `Volume (L)` (`48%..96%` y, `30%..96%` x of upper LCD), builds compact visual strip.
+ * 4. Runs deterministic Geometric 7-Segment Decoder + 2px-dilated Tesseract confirmation -> sets `LITRES`.
  */
 export async function scanPhotosForDispenserMeter(
   files: File[],
@@ -1131,10 +1205,9 @@ export async function scanPhotosForDispenserMeter(
   const photoDataUrls: string[] = [];
   const preparedImages: {
     hasLcd: boolean;
-    brightRatio: number;
     fullOcrDataUrl: string | null;
-    volumeOcrUrls: string[];
-    sevenSegCandidates: string[];
+    geometricCandidates: string[];
+    dilatedOcrUrls: string[];
     volumeStripPreviewDataUrl: string | null;
   }[] = [];
 
@@ -1151,17 +1224,16 @@ export async function scanPhotosForDispenserMeter(
             ? buildFullImageForLabelOcr(img)
             : null;
         const {
-          volumeOcrUrls,
-          sevenSegCandidates,
+          geometricCandidates,
+          dilatedOcrUrls,
           volumeStripPreviewDataUrl,
         } = buildVolumeStripAndDecoders(img, lcdCheck.cropBox);
 
         preparedImages.push({
           hasLcd: lcdCheck.detected,
-          brightRatio: lcdCheck.brightRatio,
           fullOcrDataUrl,
-          volumeOcrUrls,
-          sevenSegCandidates,
+          geometricCandidates,
+          dilatedOcrUrls,
           volumeStripPreviewDataUrl,
         });
       } finally {
@@ -1170,10 +1242,9 @@ export async function scanPhotosForDispenserMeter(
     } catch {
       preparedImages.push({
         hasLcd: false,
-        brightRatio: 0,
         fullOcrDataUrl: null,
-        volumeOcrUrls: [],
-        sevenSegCandidates: [],
+        geometricCandidates: [],
+        dilatedOcrUrls: [],
         volumeStripPreviewDataUrl: null,
       });
     }
@@ -1208,7 +1279,7 @@ export async function scanPhotosForDispenserMeter(
           continue;
         }
 
-        // Pass 1: Full-frame OCR to check paper bills vs meter labels (`Volume`, `Amount`, `Density`, `Rate`, `Tokheim`, `Gilbarco`)
+        // Pass 1: Verify no paper bills/receipts (`GSTIN`, `Receipt`, `Bill`, `IndianOil`)
         await worker.setParameters({
           tessedit_pageseg_mode: PSM.AUTO,
           tessedit_char_whitelist: '',
@@ -1216,25 +1287,21 @@ export async function scanPhotosForDispenserMeter(
         const pass1 = await worker.recognize(item.fullOcrDataUrl);
         const fullText = pass1.data?.text || '';
 
-        // Always reject paper receipts / bills
         if (PAPER_BILL_PATTERN.test(fullText)) {
           continue;
         }
 
         const hasMeterLabel = METER_LABEL_PATTERN.test(normalizeOcrDigits(fullText));
-        const looksLikePlateOnly =
-          !hasMeterLabel && LICENSE_PLATE_PATTERN.test(fullText);
-        if (looksLikePlateOnly) {
+        if (!hasMeterLabel && LICENSE_PLATE_PATTERN.test(fullText)) {
           continue;
         }
 
-        // Must have EITHER meter labels OR a visual backlit LCD screen containing 7-segment numbers
-        const hasSevenSeg = item.sevenSegCandidates.length > 0;
-        if (!hasMeterLabel && !(item.hasLcd && hasSevenSeg)) {
+        const hasGeometricDigits = item.geometricCandidates.length > 0;
+        if (!hasMeterLabel && !(item.hasLcd && hasGeometricDigits)) {
           continue;
         }
 
-        // Run Tesseract PSM 7 across anti-glare Volume (L) strips to cross-verify 7-segment decoder
+        // Secondary Tesseract confirmation on 2px-dilated stroke Volume (L) strips
         const volumePassTexts: string[] = [];
         try {
           await worker.setParameters({
@@ -1242,7 +1309,7 @@ export async function scanPhotosForDispenserMeter(
             tessedit_char_whitelist: '0123456789.',
           });
 
-          for (const dataUrl of item.volumeOcrUrls) {
+          for (const dataUrl of item.dilatedOcrUrls) {
             const res = await worker.recognize(dataUrl);
             if (res.data?.text) {
               volumePassTexts.push(res.data.text);
@@ -1264,13 +1331,12 @@ export async function scanPhotosForDispenserMeter(
           : activeFuelPrice;
 
         const candidateLitres = resolveVolumeOnlyFromOcrPasses({
+          geometricCandidates: item.geometricCandidates,
           volumePassTexts,
-          sevenSegCandidates: item.sevenSegCandidates,
           fullText,
           activeFuelPrice: resolvedRate,
         });
 
-        // Confirm it decoded or had explicit meter labels + LCD
         if (!hasMeterLabel && !candidateLitres) {
           continue;
         }
@@ -1285,18 +1351,17 @@ export async function scanPhotosForDispenserMeter(
       await worker.terminate();
     }
   } catch {
-    // Graceful fallback if offline before tesseract language data is cached:
-    // use Column-by-Column 7-Segment Decoder result directly for any visual LCD candidate!
+    // Offline fallback: use deterministic Geometric 7-Segment Decoder directly
     const fallbackIdx = preparedImages.findIndex(
-      (item) => item.hasLcd && item.sevenSegCandidates.length > 0
+      (item) => item.hasLcd && item.geometricCandidates.length > 0
     );
     if (fallbackIdx >= 0) {
       const item = preparedImages[fallbackIdx];
       meterPhotoIndex = fallbackIdx;
       volumeStripPreviewDataUrl = item.volumeStripPreviewDataUrl;
       detectedLitres = resolveVolumeOnlyFromOcrPasses({
+        geometricCandidates: item.geometricCandidates,
         volumePassTexts: [],
-        sevenSegCandidates: item.sevenSegCandidates,
         fullText: '',
         activeFuelPrice,
       });
