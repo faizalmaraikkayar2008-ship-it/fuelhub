@@ -47,8 +47,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only cache HTTP(S) requests from same-origin app shell & built assets
-  if (url.origin !== self.location.origin) return;
+  const isSameOrigin = url.origin === self.location.origin;
+  const isOcrAsset =
+    url.hostname.includes('jsdelivr.net') || url.hostname.includes('unpkg.com');
+
+  // Only cache HTTP(S) requests from same-origin app shell/assets & Tesseract OCR runtime assets
+  if (!isSameOrigin && !isOcrAsset) return;
 
   // Navigation requests: Cache-First app shell with background refresh + offline fallback
   if (request.mode === 'navigate') {
