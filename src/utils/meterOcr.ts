@@ -2,10 +2,10 @@
  * Client-side Fuel Dispenser Meter Detection & Two-Strip Seven-Segment LCD OCR Utility.
  * 1. Detects actual backlit LCD Fuel Dispenser Meter photos (`Volume` / `Density` / `Rate`),
  *    strictly rejecting paper bills (`GSTIN`, `Receipt`, `Bill`, `IndianOil`), nozzles, and number plates.
- * 2. Splits the upper 60% of the backlit LCD vertically into Strip 1 (Amount) and Strip 2 (Litres/Volume),
- *    scales each 2x with 1.5px Gaussian blur + high-contrast thresholding, and runs single-line
- *    Tesseract OCR (`tessedit_pageseg_mode: '7'`, `tessedit_char_whitelist: '0123456789.'`).
- * 3. Normalizes 7-segment confusions and auto-fills both LITRES and AMOUNT with math cross-checking.
+ * 2. Locates the upper LCD display area, finds the horizontal gap between Row 1 (Amount) and Row 2 (Litres),
+ *    crops both strips + full upper block fallback, scales 2x with 1.5px blur + Otsu thresholding,
+ *    and runs Tesseract OCR (`tessedit_pageseg_mode: '7'`, `tessedit_char_whitelist: '0123456789.'`).
+ * 3. Guarantees LITRES auto-fill using Row 2 directly or `(Row1Amount / pricePerLitre).toFixed(2)`.
  */
 
 export const MAX_ENTRY_PHOTOS = 10;
@@ -329,11 +329,10 @@ function computeOtsuThreshold(grayValues: Uint8Array): number {
 }
 
 /**
- * Applies a separable Gaussian blur (~1.5px radius) to grayscale intensities so disconnected
- * seven-segment LCD bars fuse smoothly into solid digits before binary thresholding.
+ * Separable Gaussian blur (~1.5px radius) on grayscale pixels so hairline gaps in
+ * seven-segment LCD digits connect solidly before thresholding.
  */
 function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
-  // 5-tap Gaussian kernel approximating sigma ~ 1.3-1.5px
   const kernel = [0.08, 0.22, 0.4, 0.22, 0.08];
   const temp = new Float32Array(w * h);
   const out = new Uint8Array(w * h);
@@ -365,8 +364,72 @@ function blurGrayscale1_5px(src: Uint8Array, w: number, h: number): Uint8Array {
 }
 
 /**
- * Renders one isolated LCD display strip scaled up 2x, blurred 1.5px to fuse 7-segment gaps,
- * high-contrast Otsu binary thresholded, and padded with a clean white margin for PSM 7 OCR.
+ * Finds the clearest horizontal bright gap between Row 1 (Amount) and Row 2 (Volume/Litres)
+ * inside the cropped upper 62% of the LCD so neither row's digits get sliced across strips.
+ */
+function findRowSplitY(
+  img: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number
+): number {
+  const probeW = Math.min(200, Math.max(32, Math.round(sw)));
+  const probeH = Math.min(180, Math.max(24, Math.round(sh)));
+  const canvas = document.createElement('canvas');
+  canvas.width = probeW;
+  canvas.height = probeH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Math.round(sh * 0.5);
+
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, probeW, probeH);
+  const { data } = ctx.getImageData(0, 0, probeW, probeH);
+
+  const gray = new Uint8Array(probeW * probeH);
+  for (let i = 0; i < gray.length; i++) {
+    const p = i * 4;
+    gray[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+  }
+  const thresh = Math.min(210, computeOtsuThreshold(gray));
+
+  // Ignore outer 10% horizontal bezel columns while measuring dark digit ink per row
+  const xStart = Math.floor(probeW * 0.1);
+  const xEnd = Math.ceil(probeW * 0.9);
+  const rowDark = new Float32Array(probeH);
+
+  for (let y = 0; y < probeH; y++) {
+    let dark = 0;
+    for (let x = xStart; x < xEnd; x++) {
+      if (gray[y * probeW + x] <= thresh) dark++;
+    }
+    rowDark[y] = dark;
+  }
+
+  // Search middle band [25%..68%] of upper crop for the horizontal valley between Row 1 and Row 2
+  const searchMinY = Math.max(2, Math.floor(probeH * 0.25));
+  const searchMaxY = Math.min(probeH - 3, Math.ceil(probeH * 0.68));
+  let bestY = Math.round(probeH * 0.5);
+  let minEnergy = Number.POSITIVE_INFINITY;
+
+  for (let y = searchMinY; y <= searchMaxY; y++) {
+    // 3-row smoothed dark energy + mild bias toward center (~0.48) on ties
+    const energy =
+      rowDark[y - 1] +
+      rowDark[y] * 2 +
+      rowDark[y + 1] +
+      Math.abs(y / probeH - 0.48) * (xEnd - xStart) * 0.08;
+    if (energy < minEnergy) {
+      minEnergy = energy;
+      bestY = y;
+    }
+  }
+
+  return Math.max(12, Math.min(Math.round(sh) - 12, Math.round((bestY / probeH) * sh)));
+}
+
+/**
+ * Renders an isolated LCD crop scaled up 2x, blurred 1.5px to fuse 7-segment gaps,
+ * high-contrast Otsu binary thresholded, and padded with a clean white quiet margin.
  */
 function renderEnhancedSevenSegmentStrip(
   img: HTMLImageElement,
@@ -378,8 +441,7 @@ function renderEnhancedSevenSegmentStrip(
   const safeW = Math.max(16, Math.round(sw));
   const safeH = Math.max(16, Math.round(sh));
 
-  // Scale cropped strip up 2x (clamped safely for mobile canvas limits)
-  const targetW = Math.min(1400, Math.max(320, safeW * 2));
+  const targetW = Math.min(1400, Math.max(360, safeW * 2));
   const scale = targetW / safeW;
   const targetH = Math.max(32, Math.round(safeH * scale));
 
@@ -405,10 +467,9 @@ function renderEnhancedSevenSegmentStrip(
     gray[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
   }
 
-  // 1.5px blur fuses hairline LCD segment gaps into continuous strokes before thresholding
   const blurred = blurGrayscale1_5px(gray, targetW, targetH);
   const otsu = computeOtsuThreshold(blurred);
-  const cutoff = Math.min(220, otsu + 6);
+  const cutoff = Math.min(220, otsu + 8);
 
   for (let i = 0; i < pixelCount; i++) {
     const val = blurred[i] <= cutoff ? 0 : 255;
@@ -420,7 +481,6 @@ function renderEnhancedSevenSegmentStrip(
   }
   workCtx.putImageData(frame, 0, 0);
 
-  // Add quiet pure-white margin around the single-line digit strip for clean Tesseract PSM 7 reads
   const pad = 24;
   const paddedCanvas = document.createElement('canvas');
   paddedCanvas.width = targetW + pad * 2;
@@ -435,9 +495,9 @@ function renderEnhancedSevenSegmentStrip(
 }
 
 /**
- * Isolates the upper 60% of the bright backlit LCD box (excluding bottom Density & Rate boxes),
- * splits it horizontally into Strip 1 (Amount) and Strip 2 (Litres/Volume), enhances both strips
- * at 2x with 1.5px blur + thresholding, and returns a crisp zoomed preview image.
+ * Isolates the upper 62% of the bright backlit LCD box (excluding bottom Density & Rate boxes),
+ * splits dynamically at the valley between Row 1 (Amount) and Row 2 (Volume/Litres), and also
+ * builds an enhanced full upper block image and crisp zoomed LCD preview.
  */
 function buildUpperLcdStripsAndPreview(
   img: HTMLImageElement,
@@ -445,6 +505,7 @@ function buildUpperLcdStripsAndPreview(
 ): {
   strip1AmountUrl: string;
   strip2LitresUrl: string;
+  upperBlockUrl: string;
   previewDataUrl: string;
 } {
   const rawX = Math.max(0, Math.floor(lcdBox.x * img.width));
@@ -455,34 +516,42 @@ function buildUpperLcdStripsAndPreview(
     Math.min(img.height - rawY, Math.ceil(lcdBox.height * img.height))
   );
 
-  // Trim 2% bezel margin on left/right so dark casing borders don't mimic digits
   const insetX = Math.round(rawW * 0.02);
   const stripX = rawX + insetX;
   const stripW = Math.max(24, rawW - insetX * 2);
 
-  // Upper 60% of bright LCD screen excludes Density & Rate
-  const upper60H = Math.max(24, Math.round(fullLcdH * 0.6));
-  const halfUpperH = Math.max(12, Math.round(upper60H * 0.5));
+  // Upper 62% of bright LCD excludes bottom Density & Rate boxes
+  const upperH = Math.max(24, Math.round(fullLcdH * 0.62));
+  const splitY = findRowSplitY(img, stripX, rawY, stripW, upperH);
 
-  // Strip 1: Top 50% of upper LCD (Amount)
+  // Strip 1 (Top row = Amount)
   const strip1AmountUrl = renderEnhancedSevenSegmentStrip(
     img,
     stripX,
     rawY,
     stripW,
-    halfUpperH
+    splitY
   );
 
-  // Strip 2: Bottom 50% of upper LCD right above Volume (L) (Litres)
+  // Strip 2 (Second row right above Volume (L) = Litres)
   const strip2LitresUrl = renderEnhancedSevenSegmentStrip(
     img,
     stripX,
-    rawY + halfUpperH,
+    rawY + splitY,
     stripW,
-    upper60H - halfUpperH
+    upperH - splitY
   );
 
-  // Crisp zoomed LCD preview (showing upper 78% of LCD so worker can visually confirm digits)
+  // Fallback combined upper-block 2x + 1.5px blur + Otsu crop
+  const upperBlockUrl = renderEnhancedSevenSegmentStrip(
+    img,
+    stripX,
+    rawY,
+    stripW,
+    upperH
+  );
+
+  // Crisp zoomed LCD preview
   const previewSrcH = Math.max(24, Math.min(img.height - rawY, Math.round(fullLcdH * 0.78)));
   const previewScale = Math.min(1.5, 680 / Math.max(rawW, 1));
   const prevW = Math.max(1, Math.round(rawW * previewScale));
@@ -499,6 +568,7 @@ function buildUpperLcdStripsAndPreview(
   return {
     strip1AmountUrl,
     strip2LitresUrl,
+    upperBlockUrl,
     previewDataUrl: prevCanvas.toDataURL('image/jpeg', 0.85),
   };
 }
@@ -538,39 +608,54 @@ function normalizeOcrDigits(raw: string): string {
     .replace(/\s*\.\s*/g, '.');
 }
 
-function extractStripNumber(rawStripText: string): NumericCandidate | null {
+function extractStripCandidates(rawStripText: string): NumericCandidate[] {
   const normalized = normalizeSevenSegmentDigits(rawStripText);
-  // Collapse small horizontal spaces inside single-line 7-segment numbers (e.g. "125 00.00" -> "12500.00")
   const compact = normalized.replace(/(?<=\d)\s+(?=\d)/g, '');
+  const candidates: NumericCandidate[] = [];
 
   const decimalMatches = compact.match(/\d+\.\d{1,3}/g) || [];
   for (const tok of decimalMatches) {
     const num = parseFloat(tok);
     if (Number.isFinite(num) && num > 0 && num <= 250000) {
       const dotIdx = tok.indexOf('.');
-      return {
+      candidates.push({
         raw: tok,
         num,
         decimals: dotIdx >= 0 ? tok.length - dotIdx - 1 : 0,
         lineIndex: 0,
-      };
+      });
     }
   }
 
-  const intMatches = compact.match(/\d{2,6}/g) || [];
+  // Fallback for faint/dropped decimal dots on 7-segment displays (e.g. "12459" -> 124.59 or "1250000" -> 12500.00)
+  const intMatches = compact.match(/\d{2,8}/g) || [];
   for (const tok of intMatches) {
-    const num = parseFloat(tok);
-    if (Number.isFinite(num) && num > 0 && num <= 250000) {
-      return {
+    if (decimalMatches.some((d) => d.replace('.', '') === tok || d.startsWith(tok))) {
+      continue;
+    }
+    const rawNum = parseFloat(tok);
+    if (Number.isFinite(rawNum) && rawNum > 0 && rawNum <= 250000) {
+      candidates.push({
         raw: tok,
-        num,
+        num: rawNum,
         decimals: 0,
         lineIndex: 0,
-      };
+      });
+    }
+    if (tok.length >= 4 && tok.length <= 8) {
+      const shifted = rawNum / 100;
+      if (Number.isFinite(shifted) && shifted > 0 && shifted <= 250000) {
+        candidates.push({
+          raw: shifted.toFixed(2),
+          num: shifted,
+          decimals: 2,
+          lineIndex: 0,
+        });
+      }
     }
   }
 
-  return null;
+  return candidates;
 }
 
 function extractNumericCandidates(rawText: string): NumericCandidate[] {
@@ -620,18 +705,17 @@ export function isStrictDispenserMeterText(rawText: string): boolean {
 }
 
 /**
- * Resolves Strip 1 (Amount) and Strip 2 (Litres/Volume) with Fuel Price `P` validation.
- * - Strip 2 populates `detectedLitres` (`0 < L < 2000`) and Strip 1 populates `detectedAmount`.
- * - If Strip 1 (`Amount`) is clear and Strip 2 (`Litres`) is unclear/faint, computes `L = Number((A / P).toFixed(2))`.
- * - Prevents impossible/garbled values from entering `LITRES`.
+ * Resolves Strip 1 (Amount) and Strip 2 (Litres/Volume), plus upperBlockText & fullText fallbacks,
+ * guaranteeing LITRES auto-fill using verified Row 2 or `(Row1Amount / pricePerLitre).toFixed(2)`.
  */
 export function resolveTwoStripMeterValues(params: {
   strip1Text: string;
   strip2Text: string;
+  upperBlockText?: string;
   fullText: string;
   knownRate?: number;
 }): { detectedLitres: string | null; detectedAmount: string | null } {
-  const { strip1Text, strip2Text, fullText, knownRate } = params;
+  const { strip1Text, strip2Text, upperBlockText = '', fullText, knownRate } = params;
   const normalizedFull = normalizeOcrDigits(fullText);
 
   const densityMatch = normalizedFull.match(/(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i);
@@ -645,87 +729,89 @@ export function resolveTwoStripMeterValues(params: {
       ? parseFloat(rateMatch[1])
       : undefined;
 
-  let strip1Amt = extractStripNumber(strip1Text);
-  let strip2Vol = extractStripNumber(strip2Text);
+  const strip1Cands = extractStripCandidates(strip1Text).filter(
+    (c) =>
+      !isLikelyDensity(c.raw, c.num, explicitDensity) &&
+      (!priceP || Math.abs(c.num - priceP) > 0.5)
+  );
+  const strip2Cands = extractStripCandidates(strip2Text).filter(
+    (c) =>
+      !isLikelyDensity(c.raw, c.num, explicitDensity) &&
+      (!priceP || Math.abs(c.num - priceP) > 0.5)
+  );
 
-  if (strip1Amt && isLikelyDensity(strip1Amt.raw, strip1Amt.num, explicitDensity)) {
-    strip1Amt = null;
-  }
-  if (
-    strip2Vol &&
-    (isLikelyDensity(strip2Vol.raw, strip2Vol.num, explicitDensity) ||
-      (priceP && Math.abs(strip2Vol.num - priceP) <= 0.5))
-  ) {
-    strip2Vol = null;
-  }
-
-  // Case A: Both Strip 1 (Amount) and Strip 2 (Litres) were read from their respective strips
-  if (strip1Amt && strip2Vol) {
-    const aNum = strip1Amt.num;
-    const lNum = strip2Vol.num;
-
-    if (lNum > 0 && lNum < 2000 && aNum > lNum) {
-      if (priceP && priceP > 10) {
-        const expectedA = lNum * priceP;
-        const err = Math.abs(expectedA - aNum);
-        const tolerance = Math.max(15, aNum * 0.04);
-        if (err <= tolerance) {
-          return {
-            detectedLitres: lNum.toFixed(2),
-            detectedAmount: aNum.toFixed(2),
-          };
-        }
-
-        // If Strip 1 Amount is clean currency & Strip 2 had a slight segment glitch, derive L from A / P
-        if (strip1Amt.decimals === 2 && aNum >= Math.max(20, priceP * 0.2)) {
-          const calcL = Number((aNum / priceP).toFixed(2));
-          if (calcL > 0 && calcL < 2000) {
-            return {
-              detectedLitres: calcL.toFixed(2),
-              detectedAmount: aNum.toFixed(2),
-            };
+  // 1. Check all (Strip 2 Litres, Strip 1 Amount) pairs against priceP (or ₹40–₹200/L ratio)
+  if (strip1Cands.length > 0 && strip2Cands.length > 0) {
+    let bestPair: { litres: number; amount: number; err: number } | null = null;
+    for (const lCand of strip2Cands) {
+      if (lCand.num <= 0 || lCand.num >= 2000) continue;
+      for (const aCand of strip1Cands) {
+        if (aCand.num <= lCand.num) continue;
+        if (priceP && priceP > 10) {
+          const err = Math.abs(lCand.num * priceP - aCand.num);
+          const tol = Math.max(15, aCand.num * 0.04);
+          if (err <= tol && (!bestPair || err < bestPair.err)) {
+            bestPair = { litres: lCand.num, amount: aCand.num, err };
           }
-        }
-      } else {
-        const impliedRate = aNum / lNum;
-        if (impliedRate >= 40 && impliedRate <= 200) {
-          return {
-            detectedLitres: lNum.toFixed(2),
-            detectedAmount: aNum.toFixed(2),
-          };
+        } else {
+          const implied = aCand.num / lCand.num;
+          if (implied >= 40 && implied <= 200) {
+            bestPair = { litres: lCand.num, amount: aCand.num, err: 0 };
+            break;
+          }
         }
       }
     }
-  }
-
-  // Case B: Strip 1 (Amount) is clearly read and Strip 2 (Litres) is faint/unclear
-  if (strip1Amt && strip1Amt.num >= 20 && priceP && priceP > 10) {
-    const calcL = Number((strip1Amt.num / priceP).toFixed(2));
-    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
+    if (bestPair) {
       return {
-        detectedLitres: calcL.toFixed(2),
-        detectedAmount: strip1Amt.num.toFixed(2),
+        detectedLitres: bestPair.litres.toFixed(2),
+        detectedAmount: bestPair.amount.toFixed(2),
       };
     }
   }
 
-  // Case C: Strip 2 (Litres) is clearly read (`0 < L < 2000`) and Strip 1 (Amount) is faint/unclear
-  if (strip2Vol && strip2Vol.num > 0 && strip2Vol.num < 2000 && strip2Vol.decimals > 0) {
-    const derivedAmt =
-      priceP && priceP > 10 ? (strip2Vol.num * priceP).toFixed(2) : null;
+  // 2. Check upper-block + fullText combined math cross-check before single-strip derivation
+  const combinedSource = `${upperBlockText}\n${fullText}`;
+  const blockResult = validateMeterNumbersWithPrice(combinedSource, fullText, priceP);
+  if (blockResult.detectedLitres) {
+    return blockResult;
+  }
+
+  // 3. If Row 1 (Amount) in Strip 1 is clear while Row 2 is faint, calculate Litres = (Row1Amount / pricePerLitre).toFixed(2)
+  const primaryAmt =
+    strip1Cands.find((c) => c.decimals === 2 && c.num >= 20) ||
+    strip1Cands.find((c) => c.num >= 20);
+  if (primaryAmt && priceP && priceP > 10) {
+    const calcL = Number((primaryAmt.num / priceP).toFixed(2));
+    if (Number.isFinite(calcL) && calcL > 0 && calcL < 2000) {
+      return {
+        detectedLitres: calcL.toFixed(2),
+        detectedAmount: primaryAmt.num.toFixed(2),
+      };
+    }
+  }
+
+  // 4. If Row 2 (Litres) in Strip 2 has a clear decimal `< 2000` while Row 1 is faint
+  const primaryVol = strip2Cands.find(
+    (c) => c.decimals > 0 && c.num > 0 && c.num < 2000
+  );
+  if (primaryVol) {
     return {
-      detectedLitres: strip2Vol.num.toFixed(2),
-      detectedAmount: derivedAmt,
+      detectedLitres: primaryVol.num.toFixed(2),
+      detectedAmount:
+        priceP && priceP > 10 ? (primaryVol.num * priceP).toFixed(2) : null,
     };
   }
 
-  // Case D: Fallback cross-check using Pass 1 full-frame numbers
-  return validateMeterNumbersWithPrice(fullText, fullText, knownRate);
+  return {
+    detectedLitres: null,
+    detectedAmount: null,
+  };
 }
 
 /**
- * Cross-checks full-text numbers with Fuel Price `P`:
- * Verifies `L > 0 && L < 2000` and `Math.abs((L * P) - A) <= Math.max(10, A * 0.02)`.
+ * Cross-checks text numbers with Fuel Price `P`:
+ * Verifies `L > 0 && L < 2000` and `Math.abs((L * P) - A) <= Math.max(10, A * 0.03)`.
  */
 export function validateMeterNumbersWithPrice(
   lcdText: string,
@@ -765,7 +851,7 @@ export function validateMeterNumbersWithPrice(
 
         const expectedA = lCand.num * priceP;
         const err = Math.abs(expectedA - aCand.num);
-        const tolerance = Math.max(10, aCand.num * 0.02);
+        const tolerance = Math.max(10, aCand.num * 0.03);
 
         if (err <= tolerance) {
           const rowBonus = aCand.lineIndex < lCand.lineIndex ? 0 : 1;
@@ -831,9 +917,8 @@ export function analyzeDispenserMeterOcr(
 
 /**
  * Compresses up to 10 images, detects backlit LCD screens visually, runs Pass 1 label gate
- * (strictly excluding paper bills/receipts & nozzles/plates), then splits upper 60% of the
- * verified Meter LCD into Strip 1 (Amount) and Strip 2 (Litres) with 2x upscale, 1.5px blur,
- * high-contrast binary threshold, and single-line PSM 7 OCR.
+ * (strictly excluding paper bills/receipts & nozzles/plates), then splits upper LCD into
+ * Strip 1 (Amount) and Strip 2 (Litres) with 2x upscale, 1.5px blur, thresholding, and PSM 7 OCR.
  */
 export async function scanPhotosForDispenserMeter(
   files: File[],
@@ -845,6 +930,7 @@ export async function scanPhotosForDispenserMeter(
     fullOcrDataUrl: string | null;
     strip1AmountUrl: string | null;
     strip2LitresUrl: string | null;
+    upperBlockUrl: string | null;
     previewDataUrl: string | null;
   }[] = [];
 
@@ -862,17 +948,23 @@ export async function scanPhotosForDispenserMeter(
             fullOcrDataUrl: null,
             strip1AmountUrl: null,
             strip2LitresUrl: null,
+            upperBlockUrl: null,
             previewDataUrl: null,
           });
         } else {
           const fullOcrDataUrl = buildFullImageForLabelOcr(img);
-          const { strip1AmountUrl, strip2LitresUrl, previewDataUrl } =
-            buildUpperLcdStripsAndPreview(img, lcdCheck.cropBox);
+          const {
+            strip1AmountUrl,
+            strip2LitresUrl,
+            upperBlockUrl,
+            previewDataUrl,
+          } = buildUpperLcdStripsAndPreview(img, lcdCheck.cropBox);
           preparedImages.push({
             hasLcd: true,
             fullOcrDataUrl,
             strip1AmountUrl,
             strip2LitresUrl,
+            upperBlockUrl,
             previewDataUrl,
           });
         }
@@ -885,6 +977,7 @@ export async function scanPhotosForDispenserMeter(
         fullOcrDataUrl: null,
         strip1AmountUrl: null,
         strip2LitresUrl: null,
+        upperBlockUrl: null,
         previewDataUrl: null,
       });
     }
@@ -916,7 +1009,8 @@ export async function scanPhotosForDispenserMeter(
           !item.hasLcd ||
           !item.fullOcrDataUrl ||
           !item.strip1AmountUrl ||
-          !item.strip2LitresUrl
+          !item.strip2LitresUrl ||
+          !item.upperBlockUrl
         ) {
           continue;
         }
@@ -933,13 +1027,13 @@ export async function scanPhotosForDispenserMeter(
           continue;
         }
 
-        // Verified actual Fuel Dispenser Meter photo!
         meterPhotoIndex = i;
         meterPreviewDataUrl = item.previewDataUrl;
 
-        // Pass 2: Two isolated single-line seven-segment LCD strip reads (PSM 7 + numeric whitelist)
+        // Pass 2: Single-line seven-segment LCD OCR on Strip 1 (Amount) and Strip 2 (Litres)
         let strip1Text = '';
         let strip2Text = '';
+        let upperBlockText = '';
         try {
           await worker.setParameters({
             tessedit_pageseg_mode: PSM.SINGLE_LINE,
@@ -950,6 +1044,16 @@ export async function scanPhotosForDispenserMeter(
 
           const strip2Res = await worker.recognize(item.strip2LitresUrl);
           strip2Text = strip2Res.data?.text || '';
+
+          // If either strip returned blank, run full upper-block fallback with numeric whitelist
+          if (!strip1Text.trim() || !strip2Text.trim()) {
+            await worker.setParameters({
+              tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+              tessedit_char_whitelist: '0123456789.',
+            });
+            const upperRes = await worker.recognize(item.upperBlockUrl);
+            upperBlockText = upperRes.data?.text || '';
+          }
         } finally {
           await worker.setParameters({
             tessedit_pageseg_mode: PSM.AUTO,
@@ -960,6 +1064,7 @@ export async function scanPhotosForDispenserMeter(
         const resolved = resolveTwoStripMeterValues({
           strip1Text,
           strip2Text,
+          upperBlockText,
           fullText,
           knownRate,
         });

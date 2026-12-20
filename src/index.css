@@ -19,6 +19,7 @@
   #root {
     overscroll-behavior-y: none;
     overscroll-behavior: contain;
+    touch-action: pan-x pan-y;
     background-color: #F9F7F4;
   }
 

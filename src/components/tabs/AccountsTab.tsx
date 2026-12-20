@@ -32,6 +32,7 @@ import {
   shareTransactionPhotosOnly,
   shareVehicleCreditOnWhatsApp,
 } from '../../utils/shareVehicleCredit';
+import { MultiShotCameraModal } from '../MultiShotCameraModal';
 
 const FUEL_TYPE_LABELS: Record<FuelType | 'other', string> = {
   petrol: 'Petrol',
@@ -86,6 +87,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [ocrAmountOverride, setOcrAmountOverride] = useState<number | null>(null);
   const [ocrReadBadge, setOcrReadBadge] = useState<string>('');
   const [isScanningOcr, setIsScanningOcr] = useState(false);
+  const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [ocrStatusMsg, setOcrStatusMsg] = useState('');
   const [shareToastMsg, setShareToastMsg] = useState('');
   const [viewingGallery, setViewingGallery] = useState<{
@@ -139,10 +141,10 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const numericLitres = Math.max(0, toNum(litres));
   const numericPrice = Math.max(0, toNum(pricePerLitre));
   const calculatedAmount =
-    ocrAmountOverride !== null && ocrAmountOverride > 0
-      ? round2(ocrAmountOverride)
-      : numericLitres > 0 && numericPrice > 0
+    numericLitres > 0 && numericPrice > 0
       ? round2(numericLitres * numericPrice)
+      : ocrAmountOverride !== null && ocrAmountOverride > 0
+      ? round2(ocrAmountOverride)
       : editingId && litres.trim() === ''
       ? editingFallbackAmount
       : 0;
@@ -288,7 +290,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setErrorMsg('');
   };
 
-  const handleAddProofFiles = async (fileList: FileList | null) => {
+  const handleAddProofFiles = async (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const remainingSlots = Math.max(0, MAX_ENTRY_PHOTOS - meterPhotos.length);
     if (remainingSlots === 0) {
@@ -342,12 +344,12 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           setLitres(result.detectedLitres);
           setOcrAmountOverride(hasValidAmt ? round2(parsedAmt) : null);
 
-          const badgeText =
+          const statusLine =
             resolvedAmt > 0
-              ? `Meter Read: ${result.detectedLitres} L | ${formatCurrency2(resolvedAmt)}`
-              : `Meter Read: ${result.detectedLitres} L`;
-          setOcrReadBadge(badgeText);
-          setOcrStatusMsg(badgeText);
+              ? `Meter Detected: ${result.detectedLitres} L (Meter Amount: ${formatCurrency2(resolvedAmt)})`
+              : `Meter Detected: ${result.detectedLitres} L`;
+          setOcrReadBadge(statusLine);
+          setOcrStatusMsg(statusLine);
         } else {
           setLitres('');
           setOcrAmountOverride(null);
@@ -637,14 +639,14 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
           {/* 2. Dual Proof Photo Buttons: 📷 Camera & 🖼️ Gallery (Up to 10 Photos) */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
                 {state.language === 'ta'
                   ? `புகைப்பட ஆதாரங்கள் (${meterPhotos.length}/${MAX_ENTRY_PHOTOS})`
                   : `PROOF PHOTOS (${meterPhotos.length}/${MAX_ENTRY_PHOTOS})`}
               </span>
               {ocrStatusMsg && (
-                <span className="text-[11px] font-bold text-[#560B0B] truncate">
+                <span className="text-[11px] font-bold text-[#560B0B]">
                   {ocrStatusMsg}
                 </span>
               )}
@@ -672,7 +674,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={() => setIsCameraModalOpen(true)}
                 disabled={isScanningOcr || meterPhotos.length >= MAX_ENTRY_PHOTOS}
                 className="py-2.5 px-3 rounded-[12px] bg-[#560B0B] hover:bg-[#3B0606] active:scale-[0.98] text-[#EAD2AC] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-45"
               >
@@ -1336,6 +1338,22 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
           </div>
         </div>
       )}
+
+      {/* In-App Continuous Multi-Shot Rear Camera Modal */}
+      <MultiShotCameraModal
+        isOpen={isCameraModalOpen}
+        existingCount={meterPhotos.length}
+        maxTotal={MAX_ENTRY_PHOTOS}
+        language={state.language}
+        onClose={() => setIsCameraModalOpen(false)}
+        onDone={(capturedFiles) => {
+          setIsCameraModalOpen(false);
+          if (capturedFiles.length > 0) {
+            void handleAddProofFiles(capturedFiles);
+          }
+        }}
+        onFallbackDeviceCamera={() => cameraInputRef.current?.click()}
+      />
     </div>
   );
 };
