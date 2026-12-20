@@ -48,7 +48,16 @@ interface PixelRect {
 interface LcdInteriorResult {
   detected: boolean;
   brightRatio: number;
+  upperTopNormY: number;
+  leftNormX: number;
+  rightNormX: number;
   erodedCanvas: HTMLCanvasElement | null;
+}
+
+interface FullOcrImage {
+  dataUrl: string;
+  width: number;
+  height: number;
 }
 
 const PAPER_BILL_PATTERN =
@@ -131,12 +140,161 @@ export async function compressMeterPhoto(
   }
 }
 
+type SourceImageLike = HTMLImageElement | HTMLCanvasElement;
+
+function rotateSourceToCanvas(
+  img: HTMLImageElement,
+  angleDeg: number,
+  maxDim = 1280
+): HTMLCanvasElement {
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+  const outW = Math.max(32, Math.round(img.width * scale));
+  const outH = Math.max(32, Math.round(img.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  if (Math.abs(angleDeg) < 0.25) {
+    ctx.drawImage(img, 0, 0, outW, outH);
+    return canvas;
+  }
+
+  ctx.translate(outW * 0.5, outH * 0.5);
+  ctx.rotate((-angleDeg * Math.PI) / 180);
+  ctx.scale(scale, scale);
+  ctx.drawImage(img, -img.width * 0.5, -img.height * 0.5);
+  return canvas;
+}
+
+/**
+ * Estimates camera tilt angle (-15°..+15°) from the horizontal dark separator edge and
+ * LCD digit row projections BEFORE cropping, returning a 100% horizontally straight canvas.
+ */
+function autoDeskewPhotoForMeter(img: HTMLImageElement): {
+  canvas: HTMLCanvasElement;
+  angleDeg: number;
+} {
+  const maxProbe = 220;
+  const scale = Math.min(1, maxProbe / Math.max(img.width, img.height, 1));
+  const w = Math.max(24, Math.round(img.width * scale));
+  const h = Math.max(24, Math.round(img.height * scale));
+
+  const probe = document.createElement('canvas');
+  probe.width = w;
+  probe.height = h;
+  const pCtx = probe.getContext('2d');
+  if (!pCtx) {
+    return { canvas: rotateSourceToCanvas(img, 0), angleDeg: 0 };
+  }
+
+  pCtx.drawImage(img, 0, 0, w, h);
+  const { data } = pCtx.getImageData(0, 0, w, h);
+
+  const luma = new Float32Array(w * h);
+  const bright = new Uint8Array(w * h);
+  let brightSum = 0;
+  let brightCount = 0;
+
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const yVal = 0.299 * r + 0.587 * g + 0.114 * b;
+    luma[i] = yVal;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    const isYellow = r - b > 65 && g - b > 50;
+    const isOrange = r - b > 80 && g < r * 0.74;
+    if (yVal >= 105 && chroma <= 98 && !isYellow && !isOrange) {
+      bright[i] = 1;
+      brightSum += yVal;
+      brightCount++;
+    }
+  }
+
+  if (brightCount / (w * h) < 0.03) {
+    return { canvas: rotateSourceToCanvas(img, 0), angleDeg: 0 };
+  }
+
+  const avgBright = brightSum / Math.max(1, brightCount);
+  const darkCutoff = Math.min(130, avgBright - 24);
+
+  const angles = [-15, -12, -9, -7, -5, -3.5, -2, 0, 2, 3.5, 5, 7, 9, 12, 15];
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  let bestDeg = 0;
+  let bestScore = -1;
+  let zeroScore = 0;
+
+  for (const deg of angles) {
+    const rad = (deg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const rowBright = new Float32Array(h);
+    const rowDark = new Float32Array(h);
+
+    for (let ry = 0; ry < h; ry++) {
+      let bN = 0;
+      let dN = 0;
+      for (let rx = 0; rx < w; rx++) {
+        const sx = Math.round(cx + (rx - cx) * cos - (ry - cy) * sin);
+        const sy = Math.round(cy + (rx - cx) * sin + (ry - cy) * cos);
+        if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+          const idx = sy * w + sx;
+          if (bright[idx] === 1) {
+            bN++;
+          } else if (luma[idx] <= darkCutoff) {
+            dN++;
+          }
+        }
+      }
+      rowBright[ry] = bN / w;
+      rowDark[ry] = dN;
+    }
+
+    // Horizontal separator bar sharpness + horizontal digit row projection energy
+    let sepEdge = 0;
+    for (let ry = 3; ry < h; ry++) {
+      const drop = rowBright[ry - 3] - rowBright[ry];
+      if (drop > 0.15) sepEdge += drop * drop;
+    }
+
+    let darkEnergy = 0;
+    for (let ry = 0; ry < h; ry++) {
+      darkEnergy += rowDark[ry] * rowDark[ry];
+    }
+
+    const totalScore = darkEnergy + sepEdge * w * w * 0.35;
+    if (deg === 0) zeroScore = totalScore;
+    if (totalScore > bestScore) {
+      bestScore = totalScore;
+      bestDeg = deg;
+    }
+  }
+
+  // Keep 0° unless tilted angle improves alignment noticeably
+  const finalDeg = bestScore > zeroScore * 1.04 ? bestDeg : 0;
+  return {
+    canvas: rotateSourceToCanvas(img, finalDeg),
+    angleDeg: finalDeg,
+  };
+}
+
 /**
  * Stage 1: Finds the largest connected white/light-gray backlit LCD region (via BFS flood
  * component labeling), erodes its perimeter inward to strip dark bezel/frame edges,
- * and deskews camera tilt angle onto a clean high-resolution offscreen canvas.
+ * and fine-deskews the LCD interior onto a clean high-resolution offscreen canvas.
  */
-function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
+function extractDeskewedLcdInterior(img: SourceImageLike): LcdInteriorResult {
   const maxDim = 240;
   const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
   const w = Math.max(1, Math.round(img.width * scale));
@@ -147,7 +305,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
   probeCanvas.height = h;
   const probeCtx = probeCanvas.getContext('2d');
   if (!probeCtx) {
-    return { detected: false, brightRatio: 0, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio: 0,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   probeCtx.drawImage(img, 0, 0, w, h);
@@ -177,7 +342,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
 
   const brightRatio = brightCount / Math.max(1, w * h);
   if (brightRatio < 0.03) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   // Note: dark digit strokes inside the bright LCD break pixel connectivity slightly unless bridged,
@@ -250,7 +422,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
   }
 
   if (!bestComp) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   const compW = bestComp.rect.x1 - bestComp.rect.x0 + 1;
@@ -263,7 +442,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
     bestComp.area / (w * h) < 0.035 ||
     solidity < 0.45
   ) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   // Erode perimeter inward cleanly so ALL dark bezel/frame edges are stripped out
@@ -289,7 +475,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
   }
 
   if (brightN / Math.max(1, totalN) < 0.25) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   const avgBright = brightSum / Math.max(1, brightN);
@@ -303,7 +496,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
 
   const darkFrac = darkN / Math.max(1, totalN);
   if (darkFrac < 0.012 || darkFrac > 0.65) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   // Estimate small camera tilt angle (-5°..+5°) maximizing horizontal dark-row variance
@@ -358,7 +558,14 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
   outCanvas.height = outH;
   const outCtx = outCanvas.getContext('2d');
   if (!outCtx) {
-    return { detected: false, brightRatio, erodedCanvas: null };
+    return {
+      detected: false,
+      brightRatio,
+      upperTopNormY: 0,
+      leftNormX: 0,
+      rightNormX: 1,
+      erodedCanvas: null,
+    };
   }
 
   outCtx.fillStyle = '#FFFFFF';
@@ -376,58 +583,332 @@ function extractDeskewedLcdInterior(img: HTMLImageElement): LcdInteriorResult {
   return {
     detected: true,
     brightRatio,
+    upperTopNormY: inY0 / h,
+    leftNormX: inX0 / w,
+    rightNormX: (inX1 + 1) / w,
     erodedCanvas: outCanvas,
   };
 }
 
 /**
- * Local neighborhood glare equalization (O(W*H) integral image) -> dark segments = 1, white bg = 0.
+ * Detects a dark horizontal separator bar immediately below the bright upper LCD screen
+ * (works on tight close-up shots filling the entire frame even without an outer black bezel).
  */
-function adaptiveLocalBinarize(
-  gray: Uint8Array,
+function findDarkSeparatorBelowUpperLcd(img: SourceImageLike): {
+  detected: boolean;
+  topNormY: number;
+  separatorNormY: number;
+} {
+  const maxDim = 240;
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { detected: false, topNormY: 0, separatorNormY: 0.7 };
+
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+
+  const rowBrightRatio = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    let bright = 0;
+    for (let x = 0; x < w; x++) {
+      const p = (y * w + x) * 4;
+      const r = data[p];
+      const g = data[p + 1];
+      const b = data[p + 2];
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      if (luma >= 112 && chroma <= 95) bright++;
+    }
+    rowBrightRatio[y] = bright / w;
+  }
+
+  // Find top of bright upper LCD area
+  let topY = 0;
+  for (let y = 0; y < Math.floor(h * 0.45); y++) {
+    if (rowBrightRatio[y] >= 0.42) {
+      topY = y;
+      break;
+    }
+  }
+
+  // Verify sustained bright LCD zone before looking for the dark separator bar below it
+  const scanStart = Math.max(topY + Math.floor(h * 0.22), Math.floor(h * 0.35));
+  const scanEnd = Math.floor(h * 0.9);
+  for (let y = scanStart; y < scanEnd - 1; y++) {
+    // Check average brightness just above `y`
+    let aboveSum = 0;
+    let aboveN = 0;
+    for (let ay = Math.max(topY, y - 10); ay < y; ay++) {
+      aboveSum += rowBrightRatio[ay];
+      aboveN++;
+    }
+    const aboveAvg = aboveSum / Math.max(1, aboveN);
+
+    if (aboveAvg >= 0.45 && rowBrightRatio[y] < 0.32 && rowBrightRatio[y + 1] < 0.34) {
+      return {
+        detected: true,
+        topNormY: topY / h,
+        separatorNormY: y / h,
+      };
+    }
+  }
+
+  return { detected: false, topNormY: 0, separatorNormY: 0.7 };
+}
+
+/**
+ * Crops the rectangular `Volume (L)` digit strip immediately above an anchor (`"Volume (L)"` label
+ * or dark horizontal separator bar): height = ~28–32% of upper display height, right 65% width.
+ */
+function cropVolumeAboveAnchor(
+  img: SourceImageLike,
+  anchorBottomNormY: number,
+  upperTopNormY: number,
+  leftNormX: number,
+  rightNormX: number
+): HTMLCanvasElement | null {
+  const anchorY = Math.round(anchorBottomNormY * img.height);
+  const topY = Math.round(upperTopNormY * img.height);
+  const upperH = Math.max(48, anchorY - topY);
+
+  // Immediately above `"Volume (L)"` (~30% of upper display height, right 65% width)
+  const stripH = Math.max(28, Math.round(upperH * 0.3));
+  const stripY0 = Math.max(topY, anchorY - stripH);
+
+  const lcdX0 = Math.round(leftNormX * img.width);
+  const lcdX1 = Math.round(rightNormX * img.width);
+  const lcdW = Math.max(48, lcdX1 - lcdX0);
+  const stripX0 = Math.max(0, lcdX0 + Math.round(lcdW * 0.35));
+  const stripW = Math.max(32, Math.min(img.width - stripX0, Math.round(lcdW * 0.65)));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = stripW;
+  canvas.height = stripH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, stripW, stripH);
+  ctx.drawImage(img, stripX0, stripY0, stripW, stripH, 0, 0, stripW, stripH);
+  return canvas;
+}
+
+/**
+ * Red-channel Tile CLAHE / Local Min-Max Contrast Normalization across 8×3 blocks with bilinear
+ * interpolation. Turns faint gray digits on dull/low-light screens into crisp black on white
+ * while equalizing bright sun-glare reflection stripes across the strip.
+ */
+function applyRedClaheContrastStretch(
+  red: Uint8Array,
+  w: number,
+  h: number
+): Uint8Array {
+  const gridX = 8;
+  const gridY = 3;
+  const tileW = w / gridX;
+  const tileH = h / gridY;
+
+  const pLowGrid = new Float32Array(gridX * gridY);
+  const pRangeGrid = new Float32Array(gridX * gridY);
+  const hist = new Int32Array(256);
+
+  for (let gy = 0; gy < gridY; gy++) {
+    const y0 = Math.floor(gy * tileH);
+    const y1 = Math.min(h - 1, Math.ceil((gy + 1) * tileH) - 1);
+    for (let gx = 0; gx < gridX; gx++) {
+      const x0 = Math.floor(gx * tileW);
+      const x1 = Math.min(w - 1, Math.ceil((gx + 1) * tileW) - 1);
+
+      hist.fill(0);
+      let count = 0;
+      for (let y = y0; y <= y1; y++) {
+        const off = y * w;
+        for (let x = x0; x <= x1; x++) {
+          hist[red[off + x]]++;
+          count++;
+        }
+      }
+
+      const lowRank = Math.max(1, Math.ceil(count * 0.05));
+      const highRank = Math.max(1, Math.ceil(count * 0.9));
+      let acc = 0;
+      let pLow = 0;
+      let pHigh = 255;
+
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= lowRank) {
+          pLow = v;
+          break;
+        }
+      }
+      acc = 0;
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= highRank) {
+          pHigh = v;
+          break;
+        }
+      }
+
+      const tIdx = gy * gridX + gx;
+      pLowGrid[tIdx] = pLow;
+      // Enforce minimum range floor (26) so flat uniform patches don't amplify sensor noise
+      pRangeGrid[tIdx] = Math.max(26, pHigh - pLow);
+    }
+  }
+
+  const stretched = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const ty = Math.min(gridY - 1.0001, Math.max(0, y / tileH - 0.5));
+    const gy0 = Math.floor(ty);
+    const gy1 = Math.min(gridY - 1, gy0 + 1);
+    const fy = ty - gy0;
+
+    for (let x = 0; x < w; x++) {
+      const tx = Math.min(gridX - 1.0001, Math.max(0, x / tileW - 0.5));
+      const gx0 = Math.floor(tx);
+      const gx1 = Math.min(gridX - 1, gx0 + 1);
+      const fx = tx - gx0;
+
+      const i00 = gy0 * gridX + gx0;
+      const i10 = gy0 * gridX + gx1;
+      const i01 = gy1 * gridX + gx0;
+      const i11 = gy1 * gridX + gx1;
+
+      const lowTop = pLowGrid[i00] * (1 - fx) + pLowGrid[i10] * fx;
+      const lowBot = pLowGrid[i01] * (1 - fx) + pLowGrid[i11] * fx;
+      const low = lowTop * (1 - fy) + lowBot * fy;
+
+      const rngTop = pRangeGrid[i00] * (1 - fx) + pRangeGrid[i10] * fx;
+      const rngBot = pRangeGrid[i01] * (1 - fx) + pRangeGrid[i11] * fx;
+      const rng = rngTop * (1 - fy) + rngBot * fy;
+
+      const norm = ((red[y * w + x] - low) / rng) * 255;
+      stretched[y * w + x] = norm < 0 ? 0 : norm > 255 ? 255 : Math.round(norm);
+    }
+  }
+
+  return stretched;
+}
+
+/**
+ * Red-channel (`pixel.r`) 75th-percentile local background thresholding across a 25x25 window.
+ * Keeps dark LCD segments sharp inside both shaded regions and bright horizontal sun-glare stripes.
+ */
+function adaptiveRedPercentile25x25Binarize(
+  red: Uint8Array,
   w: number,
   h: number,
   sensitivity: number
 ): Uint8Array {
-  const stride = w + 1;
-  const integral = new Float64Array((w + 1) * (h + 1));
-
-  for (let y = 1; y <= h; y++) {
-    let rowSum = 0;
-    const gRow = (y - 1) * w;
-    const iRow = y * stride;
-    const prevRow = (y - 1) * stride;
-    for (let x = 1; x <= w; x++) {
-      rowSum += gray[gRow + (x - 1)];
-      integral[iRow + x] = integral[prevRow + x] + rowSum;
-    }
-  }
-
-  const rx = Math.max(14, Math.round(h * 0.42));
-  const ry = Math.max(10, Math.round(h * 0.34));
+  const r = 12; // 2*12 + 1 = 25 -> exact 25x25 sliding window
   const binary = new Uint8Array(w * h);
+  const hist = new Int32Array(256);
 
   for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - ry);
-    const y1 = Math.min(h - 1, y + ry);
-    const rowOff = y * w;
+    hist.fill(0);
+    const y0 = Math.max(0, y - r);
+    const y1 = Math.min(h - 1, y + r);
+    const yCount = y1 - y0 + 1;
+
+    const initX1 = Math.min(w - 1, r);
+    let winCount = 0;
+    for (let wy = y0; wy <= y1; wy++) {
+      const rowOff = wy * w;
+      for (let wx = 0; wx <= initX1; wx++) {
+        hist[red[rowOff + wx]]++;
+        winCount++;
+      }
+    }
 
     for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - rx);
-      const x1 = Math.min(w - 1, x + rx);
-      const area = (x1 - x0 + 1) * (y1 - y0 + 1);
-      const sum =
-        integral[(y1 + 1) * stride + (x1 + 1)] -
-        integral[y0 * stride + (x1 + 1)] -
-        integral[(y1 + 1) * stride + x0] +
-        integral[y0 * stride + x0];
+      if (x > 0) {
+        const removeX = x - r - 1;
+        if (removeX >= 0) {
+          for (let wy = y0; wy <= y1; wy++) {
+            hist[red[wy * w + removeX]]--;
+          }
+          winCount -= yCount;
+        }
+        const addX = x + r;
+        if (addX < w) {
+          for (let wy = y0; wy <= y1; wy++) {
+            hist[red[wy * w + addX]]++;
+          }
+          winCount += yCount;
+        }
+      }
 
-      const localMean = sum / area;
-      binary[rowOff + x] = gray[rowOff + x] < localMean * (1 - sensitivity) ? 1 : 0;
+      // 75th percentile = top 25% brightest pixel inside the 25x25 neighborhood
+      const targetRank = Math.max(1, Math.ceil(winCount * 0.25));
+      let acc = 0;
+      let bg75 = 255;
+      for (let b = 255; b >= 0; b--) {
+        acc += hist[b];
+        if (acc >= targetRank) {
+          bg75 = b;
+          break;
+        }
+      }
+
+      binary[y * w + x] = red[y * w + x] < bg75 * (1 - sensitivity) ? 1 : 0;
     }
   }
 
   return binary;
+}
+
+/**
+ * Vertical Morphological Closing (`1px × (2*radiusY + 1)` vertical kernel, 0px horizontally):
+ * Reconnects vertical digit strokes sliced by horizontal sun-glare reflection bars (like 74.39, 69.89)
+ * WITHOUT merging or widening adjacent digits side-by-side (`1` stays strictly narrow).
+ */
+function verticalMorphologicalClose(
+  binary: Uint8Array,
+  w: number,
+  h: number,
+  radiusY = 2
+): Uint8Array {
+  const dilated = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radiusY);
+    const y1 = Math.min(h - 1, y + radiusY);
+    for (let x = 0; x < w; x++) {
+      let hit = 0;
+      for (let vy = y0; vy <= y1; vy++) {
+        if (binary[vy * w + x] === 1) {
+          hit = 1;
+          break;
+        }
+      }
+      dilated[y * w + x] = hit;
+    }
+  }
+
+  const closed = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radiusY);
+    const y1 = Math.min(h - 1, y + radiusY);
+    for (let x = 0; x < w; x++) {
+      let allOne = 1;
+      for (let vy = y0; vy <= y1; vy++) {
+        if (dilated[vy * w + x] === 0) {
+          allOne = 0;
+          break;
+        }
+      }
+      closed[y * w + x] = allOne;
+    }
+  }
+
+  return closed;
 }
 
 /**
@@ -507,7 +988,12 @@ function isolateVolumeRowCanvas(lcdCanvas: HTMLCanvasElement): HTMLCanvasElement
   }
 
   const bin = removeBorderTouchingAndSpeckles(
-    adaptiveLocalBinarize(redChannel, w, h, 0.11),
+    verticalMorphologicalClose(
+      adaptiveRedPercentile25x25Binarize(redChannel, w, h, 0.13),
+      w,
+      h,
+      2
+    ),
     w,
     h
   );
@@ -653,7 +1139,7 @@ function isolateVolumeRowCanvas(lcdCanvas: HTMLCanvasElement): HTMLCanvasElement
   return rowCanvas;
 }
 
-function buildFullImageForLabelOcr(img: HTMLImageElement): string {
+function buildFullImageForLabelOcr(img: SourceImageLike): FullOcrImage {
   const maxOcrDim = 1280;
   const scale = Math.min(1, maxOcrDim / Math.max(img.width, img.height, 1));
   const targetW = Math.max(1, Math.round(img.width * scale));
@@ -679,7 +1165,86 @@ function buildFullImageForLabelOcr(img: HTMLImageElement): string {
     data[i + 2] = boosted;
   }
   ctx.putImageData(frame, 0, 0);
-  return canvas.toDataURL('image/png');
+  return {
+    dataUrl: canvas.toDataURL('image/png'),
+    width: targetW,
+    height: targetH,
+  };
+}
+
+/**
+ * Finds the normalized Y top edge of the `"Volume (L)"` text label inside Pass 1 OCR output
+ * so the `Volume` digit strip can be anchored directly above it on both close-ups and wide shots.
+ */
+function findVolumeLabelAnchorNormY(
+  pass1Data: unknown,
+  ocrW: number,
+  ocrH: number
+): number | null {
+  if (!pass1Data || typeof pass1Data !== 'object' || ocrH <= 0 || ocrW <= 0) {
+    return null;
+  }
+  const page = pass1Data as {
+    words?: { text?: string; bbox?: { y0?: number } }[];
+    blocks?: {
+      paragraphs?: {
+        lines?: {
+          text?: string;
+          bbox?: { y0?: number };
+          words?: { text?: string; bbox?: { y0?: number } }[];
+        }[];
+      }[];
+    }[];
+  };
+
+  const candidates: number[] = [];
+
+  if (Array.isArray(page.words)) {
+    for (const w of page.words) {
+      const txt = (w.text || '').trim();
+      const y0 = w.bbox?.y0;
+      if (
+        typeof y0 === 'number' &&
+        /^(?:VOLUME|VOL\.?)$/i.test(txt) &&
+        y0 > ocrH * 0.2 &&
+        y0 < ocrH * 0.94
+      ) {
+        candidates.push(y0 / ocrH);
+      }
+    }
+  }
+
+  if (candidates.length === 0 && Array.isArray(page.blocks)) {
+    for (const block of page.blocks) {
+      for (const para of block.paragraphs || []) {
+        for (const line of para.lines || []) {
+          for (const w of line.words || []) {
+            const txt = (w.text || '').trim();
+            const y0 = w.bbox?.y0;
+            if (
+              typeof y0 === 'number' &&
+              /^(?:VOLUME|VOL\.?)$/i.test(txt) &&
+              y0 > ocrH * 0.2 &&
+              y0 < ocrH * 0.94
+            ) {
+              candidates.push(y0 / ocrH);
+            }
+          }
+          if (
+            candidates.length === 0 &&
+            typeof line.bbox?.y0 === 'number' &&
+            /\b(?:VOLUME|VOL)\b/i.test(line.text || '') &&
+            line.bbox.y0 > ocrH * 0.2 &&
+            line.bbox.y0 < ocrH * 0.94
+          ) {
+            candidates.push(line.bbox.y0 / ocrH);
+          }
+        }
+      }
+    }
+  }
+
+  return candidates.length > 0 ? candidates[0] : null;
 }
 
 function deskewBinaryBand(
@@ -1012,13 +1577,37 @@ function prepareVolumeRowForConsensus(rowCanvas: HTMLCanvasElement): {
     redChannel[i] = pixels[i * 4];
   }
 
+  // Red-channel CLAHE / local min-max normalization turns dull gray digits crisp black on white
+  // while equalizing bright sun-glare reflection stripes across blocks
+  const claheRed = applyRedClaheContrastStretch(redChannel, targetW, targetH);
+
   const geoCandidates: { reading: string; clean: boolean; hasNarrowOne: boolean }[] = [];
   let hadAnyNarrowOne = false;
   const tesseractUrls: string[] = [];
 
-  for (const sensitivity of [0.08, 0.12, 0.16]) {
+  const passes: { useClahe: boolean; sens: number; ry: number }[] = [
+    { useClahe: true, sens: 0.16, ry: 2 }, // CLAHE + 1x5 vertical closing (low-light & glare)
+    { useClahe: true, sens: 0.22, ry: 2 }, // Stricter CLAHE + 1x5 vertical closing
+    { useClahe: false, sens: 0.14, ry: 2 }, // Raw Red percentile + 1x5 vertical closing
+    { useClahe: true, sens: 0.18, ry: 1 }, // CLAHE + 1x3 vertical closing (tight spacing)
+  ];
+
+  for (const spec of passes) {
+    const srcBuf = spec.useClahe ? claheRed : redChannel;
+    const rawBin = adaptiveRedPercentile25x25Binarize(
+      srcBuf,
+      targetW,
+      targetH,
+      spec.sens
+    );
+    const verticallyHealed = verticalMorphologicalClose(
+      rawBin,
+      targetW,
+      targetH,
+      spec.ry
+    );
     const cleaned = removeBorderTouchingAndSpeckles(
-      adaptiveLocalBinarize(redChannel, targetW, targetH, sensitivity),
+      verticallyHealed,
       targetW,
       targetH
     );
@@ -1300,7 +1889,12 @@ export async function scanPhotosForDispenserMeter(
   const photoDataUrls: string[] = [];
   const preparedImages: {
     hasLcd: boolean;
-    fullOcrDataUrl: string | null;
+    hasSepBar: boolean;
+    deskewAngleDeg: number;
+    upperTopNormY: number;
+    leftNormX: number;
+    rightNormX: number;
+    fullOcr: FullOcrImage | null;
     geoCandidates: { reading: string; clean: boolean; hasNarrowOne?: boolean }[];
     hadAnyNarrowOne: boolean;
     tesseractUrls: string[];
@@ -1314,44 +1908,61 @@ export async function scanPhotosForDispenserMeter(
     try {
       const { img, cleanup } = await loadImageFromFile(file);
       try {
-        const lcd = extractDeskewedLcdInterior(img);
-        if (!lcd.detected || !lcd.erodedCanvas) {
-          preparedImages.push({
-            hasLcd: false,
-            fullOcrDataUrl: lcd.brightRatio >= 0.03 ? buildFullImageForLabelOcr(img) : null,
-            geoCandidates: [],
-            hadAnyNarrowOne: false,
-            tesseractUrls: [],
-            volumeStripPreviewDataUrl: null,
-          });
-        } else {
-          const fullOcrDataUrl = buildFullImageForLabelOcr(img);
-          const row2Canvas = isolateVolumeRowCanvas(lcd.erodedCanvas);
-          const prep = row2Canvas
-            ? prepareVolumeRowForConsensus(row2Canvas)
-            : {
-                geoCandidates: [],
-                hadAnyNarrowOne: false,
-                tesseractUrls: [],
-                previewDataUrl: null,
-              };
+        // Step 1: Auto-rotate tilted/angled photos horizontally straight BEFORE cropping
+        const { canvas: levelCanvas, angleDeg } = autoDeskewPhotoForMeter(img);
+        const lcd = extractDeskewedLcdInterior(levelCanvas);
+        const sepBar = findDarkSeparatorBelowUpperLcd(levelCanvas);
+        const canScan = lcd.detected || sepBar.detected || lcd.brightRatio >= 0.025;
+        const fullOcr = canScan ? buildFullImageForLabelOcr(levelCanvas) : null;
 
-          preparedImages.push({
-            hasLcd: true,
-            fullOcrDataUrl,
-            geoCandidates: prep.geoCandidates,
-            hadAnyNarrowOne: prep.hadAnyNarrowOne,
-            tesseractUrls: prep.tesseractUrls,
-            volumeStripPreviewDataUrl: prep.previewDataUrl,
-          });
+        let rowCanvas: HTMLCanvasElement | null = null;
+        if (lcd.detected && lcd.erodedCanvas) {
+          rowCanvas = isolateVolumeRowCanvas(lcd.erodedCanvas);
+        } else if (sepBar.detected) {
+          // Close-up shot without outer black bezel -> crop immediately above horizontal separator bar
+          rowCanvas = cropVolumeAboveAnchor(
+            levelCanvas,
+            sepBar.separatorNormY,
+            sepBar.topNormY,
+            0,
+            1
+          );
         }
+
+        const prep = rowCanvas
+          ? prepareVolumeRowForConsensus(rowCanvas)
+          : {
+              geoCandidates: [],
+              hadAnyNarrowOne: false,
+              tesseractUrls: [],
+              previewDataUrl: null,
+            };
+
+        preparedImages.push({
+          hasLcd: lcd.detected,
+          hasSepBar: sepBar.detected,
+          deskewAngleDeg: angleDeg,
+          upperTopNormY: lcd.detected ? lcd.upperTopNormY : sepBar.topNormY,
+          leftNormX: lcd.detected ? lcd.leftNormX : 0,
+          rightNormX: lcd.detected ? lcd.rightNormX : 1,
+          fullOcr,
+          geoCandidates: prep.geoCandidates,
+          hadAnyNarrowOne: prep.hadAnyNarrowOne,
+          tesseractUrls: prep.tesseractUrls,
+          volumeStripPreviewDataUrl: prep.previewDataUrl,
+        });
       } finally {
         cleanup();
       }
     } catch {
       preparedImages.push({
         hasLcd: false,
-        fullOcrDataUrl: null,
+        hasSepBar: false,
+        deskewAngleDeg: 0,
+        upperTopNormY: 0,
+        leftNormX: 0,
+        rightNormX: 1,
+        fullOcr: null,
         geoCandidates: [],
         hadAnyNarrowOne: false,
         tesseractUrls: [],
@@ -1366,7 +1977,7 @@ export async function scanPhotosForDispenserMeter(
   let volumeStripPreviewDataUrl: string | null = null;
 
   const hasAnyCandidate = preparedImages.some(
-    (item) => item.hasLcd || item.fullOcrDataUrl !== null
+    (item) => item.hasLcd || item.hasSepBar || item.fullOcr !== null
   );
   if (!hasAnyCandidate) {
     return {
@@ -1385,14 +1996,14 @@ export async function scanPhotosForDispenserMeter(
     try {
       for (let i = 0; i < preparedImages.length; i++) {
         const item = preparedImages[i];
-        if (!item.fullOcrDataUrl) continue;
+        if (!item.fullOcr) continue;
 
-        // Pass 1: Reject paper receipts / bills (`GSTIN`, `Receipt`, `Bill`) & yellow license plates
+        // Pass 1: Reject paper receipts / bills & plates, and locate `"Volume (L)"` anchor word
         await worker.setParameters({
           tessedit_pageseg_mode: PSM.AUTO,
           tessedit_char_whitelist: '',
         });
-        const pass1 = await worker.recognize(item.fullOcrDataUrl);
+        const pass1 = await worker.recognize(item.fullOcr.dataUrl);
         const fullText = pass1.data?.text || '';
 
         if (PAPER_BILL_PATTERN.test(fullText)) {
@@ -1404,19 +2015,65 @@ export async function scanPhotosForDispenserMeter(
           continue;
         }
 
-        if (!hasMeterLabel && !item.hasLcd) {
+        if (!hasMeterLabel && !item.hasLcd && !item.hasSepBar) {
           continue;
         }
 
-        // Pass 2: Secondary Tesseract confirmation on border-cleaned, 2px-dilated single-row strip
+        // Anchor directly above `"Volume (L)"` word bbox when available (works identically on close-ups & wide shots)
+        let activeGeo = item.geoCandidates;
+        let activeHadNarrowOne = item.hadAnyNarrowOne;
+        let activeTessUrls = item.tesseractUrls;
+        let activePreviewUrl = item.volumeStripPreviewDataUrl;
+
+        const volLabelNormY = findVolumeLabelAnchorNormY(
+          pass1.data,
+          item.fullOcr.width,
+          item.fullOcr.height
+        );
+        if (volLabelNormY !== null) {
+          try {
+            const { img, cleanup } = await loadImageFromFile(files[i]);
+            try {
+              const levelCanvas = rotateSourceToCanvas(img, item.deskewAngleDeg);
+              const anchoredCanvas = cropVolumeAboveAnchor(
+                levelCanvas,
+                volLabelNormY,
+                item.upperTopNormY,
+                item.leftNormX,
+                item.rightNormX
+              );
+              if (anchoredCanvas) {
+                const anchoredPrep = prepareVolumeRowForConsensus(anchoredCanvas);
+                // Use anchored prep if it produced a valid preview, combining decoded candidates
+                if (anchoredPrep.previewDataUrl) {
+                  activePreviewUrl = anchoredPrep.previewDataUrl;
+                }
+                if (anchoredPrep.geoCandidates.length > 0) {
+                  activeGeo = [...anchoredPrep.geoCandidates, ...activeGeo];
+                  activeHadNarrowOne =
+                    activeHadNarrowOne || anchoredPrep.hadAnyNarrowOne;
+                }
+                if (anchoredPrep.tesseractUrls.length > 0) {
+                  activeTessUrls = anchoredPrep.tesseractUrls;
+                }
+              }
+            } finally {
+              cleanup();
+            }
+          } catch {
+            // Keep precomputed lcd/sepBar prep cleanly on fallback
+          }
+        }
+
+        // Pass 2: Secondary Tesseract confirmation on 1x5 vertically-closed, border-cleaned Volume strip
         const tesseractTexts: string[] = [];
-        if (item.tesseractUrls.length > 0) {
+        if (activeTessUrls.length > 0) {
           try {
             await worker.setParameters({
               tessedit_pageseg_mode: PSM.SINGLE_LINE,
               tessedit_char_whitelist: '0123456789.',
             });
-            for (const url of item.tesseractUrls) {
+            for (const url of activeTessUrls) {
               const res = await worker.recognize(url);
               if (res.data?.text) tesseractTexts.push(res.data.text);
             }
@@ -1437,19 +2094,19 @@ export async function scanPhotosForDispenserMeter(
           : activeFuelPrice;
 
         const consensusLitres = resolveStrictVolumeConsensus({
-          geoCandidates: item.geoCandidates,
-          hadAnyNarrowOne: item.hadAnyNarrowOne,
+          geoCandidates: activeGeo,
+          hadAnyNarrowOne: activeHadNarrowOne,
           tesseractTexts,
           fullText,
           activeFuelPrice: resolvedRate,
         });
 
-        if (!hasMeterLabel && !consensusLitres && item.geoCandidates.length === 0) {
+        if (!hasMeterLabel && !consensusLitres && activeGeo.length === 0) {
           continue;
         }
 
         meterPhotoIndex = i;
-        volumeStripPreviewDataUrl = item.volumeStripPreviewDataUrl;
+        volumeStripPreviewDataUrl = activePreviewUrl;
         detectedFuelType = candidateFuelType;
         detectedLitres = consensusLitres;
         break;
@@ -1460,7 +2117,7 @@ export async function scanPhotosForDispenserMeter(
   } catch {
     // Offline fallback: accept ONLY strictly clean geometric bitmask reading
     const fallbackIdx = preparedImages.findIndex(
-      (item) => item.hasLcd && item.geoCandidates.length > 0
+      (item) => (item.hasLcd || item.hasSepBar) && item.geoCandidates.length > 0
     );
     if (fallbackIdx >= 0) {
       const item = preparedImages[fallbackIdx];
