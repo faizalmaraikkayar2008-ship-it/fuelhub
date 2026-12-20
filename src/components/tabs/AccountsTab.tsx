@@ -82,6 +82,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [litres, setLitres] = useState('');
   const [meterPhotos, setMeterPhotos] = useState<string[]>([]);
   const [ocrMeterIndex, setOcrMeterIndex] = useState<number | null>(null);
+  const [meterPreviewUrl, setMeterPreviewUrl] = useState<string | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrStatusMsg, setOcrStatusMsg] = useState('');
   const [shareToastMsg, setShareToastMsg] = useState('');
@@ -272,6 +273,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres('');
     setMeterPhotos([]);
     setOcrMeterIndex(null);
+    setMeterPreviewUrl(null);
     setOcrStatusMsg('');
     setEditingId(null);
     setEditingFallbackAmount(0);
@@ -284,8 +286,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     if (remainingSlots === 0) {
       setOcrStatusMsg(
         state.language === 'ta'
-          ? 'அதிகபட்சம் 7 புகைப்படங்கள் மட்டுமே இணைக்க முடியும்'
-          : 'Maximum 7 photos allowed per entry'
+          ? `அதிகபட்சம் ${MAX_ENTRY_PHOTOS} புகைப்படங்கள் மட்டுமே இணைக்க முடியும்`
+          : `Maximum ${MAX_ENTRY_PHOTOS} photos allowed per entry`
       );
       return;
     }
@@ -311,19 +313,30 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         [...prev, ...result.photoDataUrls].slice(0, MAX_ENTRY_PHOTOS)
       );
 
-      if (result.detectedLitres) {
-        setLitres(result.detectedLitres);
-        if (result.meterPhotoIndex !== null) {
-          setOcrMeterIndex(startIdx + result.meterPhotoIndex);
+      if (result.meterPhotoIndex !== null) {
+        setOcrMeterIndex(startIdx + result.meterPhotoIndex);
+        if (result.meterPreviewDataUrl) {
+          setMeterPreviewUrl(result.meterPreviewDataUrl);
         }
-        const amtPart = result.detectedAmount
-          ? ` (Meter ₹${result.detectedAmount})`
-          : '';
-        setOcrStatusMsg(
-          state.language === 'ta'
-            ? `மீட்டர் அளவு: ${result.detectedLitres} L${amtPart} — சரிபார்த்து சேர்க்கவும்`
-            : `Meter Volume: ${result.detectedLitres} L${amtPart} — verify before adding`
-        );
+
+        if (result.detectedLitres) {
+          setLitres(result.detectedLitres);
+          const amtPart = result.detectedAmount
+            ? ` (Meter ₹${result.detectedAmount})`
+            : '';
+          setOcrStatusMsg(
+            state.language === 'ta'
+              ? `மீட்டர் அளவு: ${result.detectedLitres} L${amtPart} — சரிபார்த்து சேர்க்கவும்`
+              : `Meter Volume: ${result.detectedLitres} L${amtPart} — verify before adding`
+          );
+        } else {
+          setLitres('');
+          setOcrStatusMsg(
+            state.language === 'ta'
+              ? 'மீட்டர் படம் கண்டறியப்பட்டது — மேலே உள்ள LCD படத்தைப் பார்த்து லிட்டரை உள்ளிடவும்'
+              : 'Meter LCD detected — check zoomed preview above & enter Litres'
+          );
+        }
       } else {
         setOcrStatusMsg(
           state.language === 'ta'
@@ -360,7 +373,10 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setMeterPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
     setOcrMeterIndex((prevIdx) => {
       if (prevIdx === null) return null;
-      if (prevIdx === indexToRemove) return null;
+      if (prevIdx === indexToRemove) {
+        setMeterPreviewUrl(null);
+        return null;
+      }
       return prevIdx > indexToRemove ? prevIdx - 1 : prevIdx;
     });
   };
@@ -433,6 +449,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres(entry.litres);
     setMeterPhotos(getEntryPhotos(entry));
     setOcrMeterIndex(null);
+    setMeterPreviewUrl(null);
     setOcrStatusMsg('');
     setEditingFallbackAmount(entry.amount);
     setErrorMsg('');
@@ -542,6 +559,32 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
+          {/* Zoomed Meter LCD Preview right above LITRES box for effortless verification */}
+          {meterPreviewUrl && (
+            <div className="p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#560B0B]/25 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#560B0B]">
+                  {state.language === 'ta'
+                    ? 'மீட்டர் LCD அளவு (சரிபார்க்கவும்)'
+                    : 'METER LCD PREVIEW (ZOOMED)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMeterPreviewUrl(null)}
+                  aria-label="Close zoomed LCD preview"
+                  className="text-[10px] font-bold text-[#7A6B6B] hover:text-[#560B0B] px-1.5 py-0.5 rounded-md cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <img
+                src={meterPreviewUrl}
+                alt="Zoomed Fuel Dispenser LCD Display"
+                className="w-full max-h-36 object-contain rounded-lg border border-[#E6E0D6] bg-white"
+              />
+            </div>
+          )}
+
           {/* 1. LITRES */}
           <div>
             <label
@@ -563,12 +606,12 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
             />
           </div>
 
-          {/* 2. Dual Proof Photo Buttons: 📷 Camera & 🖼️ Gallery (Up to 7 Photos) */}
+          {/* 2. Dual Proof Photo Buttons: 📷 Camera & 🖼️ Gallery (Up to 10 Photos) */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A6B6B]">
                 {state.language === 'ta'
-                  ? `புகைப்பட ஆதாரங்கள் (${meterPhotos.length}/7)`
+                  ? `புகைப்பட ஆதாரங்கள் (${meterPhotos.length}/${MAX_ENTRY_PHOTOS})`
                   : `PROOF PHOTOS (${meterPhotos.length}/${MAX_ENTRY_PHOTOS})`}
               </span>
               {ocrStatusMsg && (
@@ -610,7 +653,8 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                   <Camera className="w-4 h-4 shrink-0" />
                 )}
                 <span>
-                  📷 {state.language === 'ta' ? 'கேமரா' : 'Camera'} ({meterPhotos.length}/7)
+                  📷 {state.language === 'ta' ? 'கேமரா' : 'Camera'} ({meterPhotos.length}/
+                  {MAX_ENTRY_PHOTOS})
                 </span>
               </button>
 
@@ -626,14 +670,15 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
                   <ImagePlus className="w-4 h-4 shrink-0" />
                 )}
                 <span>
-                  🖼️ {state.language === 'ta' ? 'கேலரி' : 'Gallery'} ({meterPhotos.length}/7)
+                  🖼️ {state.language === 'ta' ? 'கேலரி' : 'Gallery'} ({meterPhotos.length}/
+                  {MAX_ENTRY_PHOTOS})
                 </span>
               </button>
             </div>
 
             {meterPhotos.length > 0 && (
               <div className="p-2.5 rounded-[12px] bg-[#F4F1EC] border border-[#E6E0D6]">
-                <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                <div className="grid grid-cols-5 gap-2">
                   {meterPhotos.map((src, idx) => (
                     <div
                       key={`${idx}-${src.slice(-16)}`}
@@ -1143,7 +1188,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
         </div>
       )}
 
-      {/* Multi-Photo Proof Preview Lightbox (Supports 1 to 7 photos) */}
+      {/* Multi-Photo Proof Preview Lightbox (Supports 1 to 10 photos) */}
       {viewingGallery && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
