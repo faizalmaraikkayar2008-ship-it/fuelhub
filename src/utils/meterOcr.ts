@@ -33,6 +33,7 @@ export interface BatchPhotoScanResult {
   detectedAmount: string | null;
   detectedFuelType: FuelType | null;
   meterPhotoIndex: number | null;
+  volumeStripPreviewDataUrl: string | null;
 }
 
 interface NormalizedRect {
@@ -478,11 +479,15 @@ function renderVolumeAntiGlareStrip(
  * - Primary focus: 28%–55% height of full LCD, right 70% width (directly above `Volume (L)` label),
  *   completely ignoring top `Amount` row sun glare and bottom `Density`/`Rate` boxes.
  * - Cushion pass: 25%–58% height, right 78% width in case framing shifts slightly.
+ * - Also renders a compact, crisp visual preview strip of that exact `Volume (L)` window.
  */
 function buildVolumeAntiGlareVariations(
   img: HTMLImageElement,
   lcdBox: NormalizedRect
-): string[] {
+): {
+  volumeAntiGlareVars: string[];
+  volumeStripPreviewDataUrl: string | null;
+} {
   const rawX = Math.max(0, Math.floor(lcdBox.x * img.width));
   const rawY = Math.max(0, Math.floor(lcdBox.y * img.height));
   const rawW = Math.max(32, Math.min(img.width - rawX, Math.ceil(lcdBox.width * img.width)));
@@ -503,7 +508,7 @@ function buildVolumeAntiGlareVariations(
   const wideY = rawY + Math.round(fullLcdH * 0.25);
   const wideH = Math.max(20, Math.round(fullLcdH * 0.33));
 
-  const variations: string[] = [];
+  const volumeAntiGlareVars: string[] = [];
   const passes = [
     { x: volX, y: volY, w: volW, h: volH, gain: 4.4, cutoff: 175 },
     { x: volX, y: volY, w: volW, h: volH, gain: 3.2, cutoff: 155 },
@@ -520,10 +525,41 @@ function buildVolumeAntiGlareVariations(
       pass.gain,
       pass.cutoff
     );
-    if (url) variations.push(url);
+    if (url) volumeAntiGlareVars.push(url);
   }
 
-  return variations;
+  // Render crisp compact preview strip of strictly the `Volume (L)` window (26%..58% height, right 72%)
+  let volumeStripPreviewDataUrl: string | null = null;
+  try {
+    const prevX = rawX + Math.round(rawW * 0.26);
+    const prevW = Math.max(24, Math.round(rawW * 0.72));
+    const prevY = rawY + Math.round(fullLcdH * 0.26);
+    const prevH = Math.max(20, Math.round(fullLcdH * 0.32));
+
+    const outW = Math.min(560, Math.max(280, prevW * 2));
+    const outScale = outW / prevW;
+    const outH = Math.max(24, Math.round(prevH * outScale));
+
+    const prevCanvas = document.createElement('canvas');
+    prevCanvas.width = outW;
+    prevCanvas.height = outH;
+    const prevCtx = prevCanvas.getContext('2d');
+    if (prevCtx) {
+      prevCtx.fillStyle = '#FFFFFF';
+      prevCtx.fillRect(0, 0, outW, outH);
+      prevCtx.imageSmoothingEnabled = true;
+      prevCtx.imageSmoothingQuality = 'high';
+      prevCtx.drawImage(img, prevX, prevY, prevW, prevH, 0, 0, outW, outH);
+      volumeStripPreviewDataUrl = prevCanvas.toDataURL('image/jpeg', 0.88);
+    }
+  } catch {
+    volumeStripPreviewDataUrl = null;
+  }
+
+  return {
+    volumeAntiGlareVars,
+    volumeStripPreviewDataUrl,
+  };
 }
 
 /**
@@ -803,6 +839,7 @@ export async function scanPhotosForDispenserMeter(
     hasLcd: boolean;
     fullOcrDataUrl: string | null;
     volumeAntiGlareVars: string[];
+    volumeStripPreviewDataUrl: string | null;
   }[] = [];
 
   for (const file of files) {
@@ -818,17 +855,17 @@ export async function scanPhotosForDispenserMeter(
             hasLcd: false,
             fullOcrDataUrl: null,
             volumeAntiGlareVars: [],
+            volumeStripPreviewDataUrl: null,
           });
         } else {
           const fullOcrDataUrl = buildFullImageForLabelOcr(img);
-          const volumeAntiGlareVars = buildVolumeAntiGlareVariations(
-            img,
-            lcdCheck.cropBox
-          );
+          const { volumeAntiGlareVars, volumeStripPreviewDataUrl } =
+            buildVolumeAntiGlareVariations(img, lcdCheck.cropBox);
           preparedImages.push({
             hasLcd: true,
             fullOcrDataUrl,
             volumeAntiGlareVars,
+            volumeStripPreviewDataUrl,
           });
         }
       } finally {
@@ -839,6 +876,7 @@ export async function scanPhotosForDispenserMeter(
         hasLcd: false,
         fullOcrDataUrl: null,
         volumeAntiGlareVars: [],
+        volumeStripPreviewDataUrl: null,
       });
     }
   }
@@ -846,6 +884,7 @@ export async function scanPhotosForDispenserMeter(
   let detectedLitres: string | null = null;
   let detectedFuelType: FuelType | null = null;
   let meterPhotoIndex: number | null = null;
+  let volumeStripPreviewDataUrl: string | null = null;
 
   const hasAnyLcdCandidate = preparedImages.some((item) => item.hasLcd);
   if (!hasAnyLcdCandidate) {
@@ -855,6 +894,7 @@ export async function scanPhotosForDispenserMeter(
       detectedAmount: null,
       detectedFuelType: null,
       meterPhotoIndex: null,
+      volumeStripPreviewDataUrl: null,
     };
   }
 
@@ -881,6 +921,7 @@ export async function scanPhotosForDispenserMeter(
         }
 
         meterPhotoIndex = i;
+        volumeStripPreviewDataUrl = item.volumeStripPreviewDataUrl;
         detectedFuelType = matchRateFromFullTextToFuelType(fullText, savedFuelPrices);
 
         const resolvedRate = detectedFuelType
@@ -928,5 +969,6 @@ export async function scanPhotosForDispenserMeter(
     detectedAmount: null,
     detectedFuelType,
     meterPhotoIndex,
+    volumeStripPreviewDataUrl,
   };
 }

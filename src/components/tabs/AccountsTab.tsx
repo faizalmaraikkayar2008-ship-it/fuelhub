@@ -83,6 +83,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
   const [litres, setLitres] = useState('');
   const [meterPhotos, setMeterPhotos] = useState<string[]>([]);
   const [ocrMeterIndex, setOcrMeterIndex] = useState<number | null>(null);
+  const [volumeStripPreviewUrl, setVolumeStripPreviewUrl] = useState<string | null>(null);
   const [ocrAmountOverride, setOcrAmountOverride] = useState<number | null>(null);
   const [ocrReadBadge, setOcrReadBadge] = useState<string>('');
   const [isScanningOcr, setIsScanningOcr] = useState(false);
@@ -280,6 +281,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres('');
     setMeterPhotos([]);
     setOcrMeterIndex(null);
+    setVolumeStripPreviewUrl(null);
     setOcrAmountOverride(null);
     setOcrReadBadge('');
     setOcrStatusMsg('');
@@ -329,6 +331,9 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
       if (result.meterPhotoIndex !== null) {
         setOcrMeterIndex(startIdx + result.meterPhotoIndex);
+        if (result.volumeStripPreviewDataUrl) {
+          setVolumeStripPreviewUrl(result.volumeStripPreviewDataUrl);
+        }
 
         if (result.detectedFuelType) {
           setFuelType(result.detectedFuelType);
@@ -407,6 +412,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setOcrMeterIndex((prevIdx) => {
       if (prevIdx === null) return null;
       if (prevIdx === indexToRemove) {
+        setVolumeStripPreviewUrl(null);
         setOcrAmountOverride(null);
         setOcrReadBadge('');
         return null;
@@ -483,6 +489,7 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
     setLitres(entry.litres);
     setMeterPhotos(getEntryPhotos(entry));
     setOcrMeterIndex(null);
+    setVolumeStripPreviewUrl(null);
     setOcrAmountOverride(null);
     setOcrReadBadge('');
     setOcrStatusMsg('');
@@ -594,6 +601,32 @@ export const AccountsTab: React.FC<{ onOpenVoiceEntry?: () => void }> = ({
 
         {/* Form Fields in Exact Order */}
         <form onSubmit={handleSubmitEntry} className="space-y-3">
+          {/* Compact Cropped Volume (L) Strip directly above LITRES for instant verification */}
+          {volumeStripPreviewUrl && (
+            <div className="p-2 rounded-[12px] bg-[#F4F1EC] border border-[#560B0B]/25 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#560B0B]">
+                  {state.language === 'ta'
+                    ? 'மீட்டர் அளவு (Volume L)'
+                    : 'VOLUME (L) METER STRIP'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setVolumeStripPreviewUrl(null)}
+                  aria-label="Hide Volume strip preview"
+                  className="text-[10px] font-bold text-[#7A6B6B] hover:text-[#560B0B] px-1.5 py-0.5 rounded cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <img
+                src={volumeStripPreviewUrl}
+                alt="Cropped Meter Volume (L) Display Strip"
+                className="w-full max-h-16 object-contain rounded-lg border border-[#E6E0D6] bg-white"
+              />
+            </div>
+          )}
+
           {/* 1. LITRES */}
           <div>
             <label
