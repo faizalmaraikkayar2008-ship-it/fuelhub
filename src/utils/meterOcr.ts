@@ -114,9 +114,21 @@ function normalizeOcrDigits(raw: string): string {
     .replace(/\s*\.\s*/g, '.');
 }
 
+function isLikelyDensity(rawToken: string, num: number, explicitDensity: number | null): boolean {
+  if (explicitDensity !== null && Math.abs(num - explicitDensity) < 0.25) {
+    return true;
+  }
+  // Fuel density (Kg/m³) on Indian dispensers is ~700.0 to 900.0 with 1 decimal place (e.g., 817.7, 742.5)
+  if (num >= 700 && num <= 900 && /^\d{3}\.\d$/.test(rawToken)) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Strictly inspects OCR text for Fuel Dispenser Meter indicators (`Amount`, `Volume (L)`, `Density`, `Rate`)
- * and formatted decimal Volume/Amount numbers, ignoring number plates / bills / non-meter photos.
+ * and enforces mathematical cross-verification (`Litres × Price ≈ Amount`) BEFORE any fallback
+ * so Rupee Amount (`12500.00`) or Density (`817.7`) can NEVER enter the LITRES field.
  */
 export function analyzeDispenserMeterOcr(
   rawText: string,
@@ -125,20 +137,30 @@ export function analyzeDispenserMeterOcr(
   const normalized = normalizeOcrDigits(rawText);
 
   const hasMeterKeywords =
-    /\b(?:AMOUNT|AMT|VOLUME|VOL|DENSITY|RATE|SALE|LITRES?|LTR|LTRS|PRICE|RS|INR)\b/i.test(
+    /\b(?:AMOUNT|AMT|VOLUME|VOL|DENSITY|DEN|RATE|SALE|LITRES?|LTR|LTRS|PRICE|RS|INR)\b/i.test(
       normalized
     );
 
-  // Extract formatted decimal values (fuel dispenser Amount & Volume displays always show decimals)
-  const decimalMatches = normalized.match(/\d+\.\d{1,3}/g) || [];
-  const decimalCandidates = decimalMatches
+  // Extract formatted decimal values (Amount & Volume displays on fuel dispensers show decimals)
+  const decimalTokens = normalized.match(/\d+\.\d{1,3}/g) || [];
+  const decimalCandidates = decimalTokens
     .map((tok) => ({
       raw: tok,
       num: parseFloat(tok),
     }))
     .filter((c) => Number.isFinite(c.num) && c.num >= 0.2 && c.num <= 250000);
 
-  // Reject non-meter photos (e.g., vehicle license plate, tank nozzle, random scene without meter cues)
+  // Also capture standalone integer amounts (e.g. if ".00" on "12500.00" was faint) for Sale ≈ L × Rate check
+  const allNumberTokens = normalized.match(/\d+(?:\.\d{1,3})?/g) || [];
+  const allNumbers = allNumberTokens
+    .map((tok) => ({
+      raw: tok,
+      num: parseFloat(tok),
+      hasDecimal: tok.includes('.'),
+    }))
+    .filter((c) => Number.isFinite(c.num) && c.num >= 0.2 && c.num <= 250000);
+
+  // Reject non-meter photos (e.g., vehicle license plate, tank nozzle, scene without meter cues)
   if (decimalCandidates.length === 0 && !hasMeterKeywords) {
     return {
       isMeterPhoto: false,
@@ -148,49 +170,64 @@ export function analyzeDispenserMeterOcr(
     };
   }
 
-  // Filter out Density lines (~680.0 - 880.0 kg/m3 next to DENSITY label)
+  // Detect explicit Density label if present (e.g., "Density 817.7")
   const densityMatch = normalized.match(
     /(?:DENSITY|DEN)[^\d]{0,12}(\d{3}\.\d{1,2})/i
   );
-  const densityVal = densityMatch ? parseFloat(densityMatch[1]) : null;
+  const explicitDensity = densityMatch ? parseFloat(densityMatch[1]) : null;
 
-  const isDensityNoise = (num: number) =>
-    densityVal !== null && Math.abs(num - densityVal) < 0.2;
+  // Detect explicit Rate label if present (or use saved Fuel Price setting)
+  const rateLabelMatch = normalized.match(
+    /(?:RATE|PRICE)[^\d]{0,12}(\d{2,3}\.\d{1,2})/i
+  );
+  const effectiveRate =
+    knownRate && knownRate > 10
+      ? knownRate
+      : rateLabelMatch
+      ? parseFloat(rateLabelMatch[1])
+      : undefined;
 
-  // 1. Label-anchored Volume (L) extraction
-  const volLabelMatch =
-    normalized.match(/(\d+\.\d{1,3})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
-    normalized.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d+\.\d{1,3})/i) ||
-    normalized.match(/(\d+\.\d{1,3})\s*(?:L|LTR|LITRES?)\b/i);
+  // --- PRIORITY 1: Exact Mathematical Cross-Verification (`|(L × pricePerLitre) − A| <= 5`) ---
+  // Guarantees e.g. 124.59 × 100.33 = 12500.11 ≈ 12500.00 locks L = 124.59 & A = 12500.00
+  if (effectiveRate && effectiveRate > 10 && allNumbers.length >= 2) {
+    let bestPair: { litres: number; amount: number; err: number } | null = null;
 
-  const amtLabelMatch =
-    normalized.match(/(\d+\.\d{2})[^\n]{0,12}\n[^\n]*(?:AMOUNT|AMT|SALE)/i) ||
-    normalized.match(/(?:AMOUNT|AMT|SALE|RS)[^\d]{0,18}(\d+\.\d{2})/i);
+    for (const lCand of allNumbers) {
+      if (!lCand.hasDecimal) continue; // Dispenser Volume (L) is always formatted with decimals (e.g., 124.59)
+      if (Math.abs(lCand.num - effectiveRate) <= 0.5) continue; // Ignore Rate itself
+      if (isLikelyDensity(lCand.raw, lCand.num, explicitDensity)) continue; // Ignore Density (e.g., 817.7)
+      if (lCand.num > 2000) continue;
 
-  if (volLabelMatch?.[1]) {
-    const vol = parseFloat(volLabelMatch[1]);
-    if (Number.isFinite(vol) && vol >= 0.2 && vol <= 3000) {
-      let amtStr: string | null = amtLabelMatch?.[1]
-        ? parseFloat(amtLabelMatch[1]).toFixed(2)
-        : null;
-      if (!amtStr && knownRate && knownRate > 10) {
-        const expected = vol * knownRate;
-        const matchedAmt = decimalCandidates.find(
-          (c) => Math.abs(c.num - expected) <= Math.max(5, expected * 0.03)
-        );
-        if (matchedAmt) amtStr = matchedAmt.num.toFixed(2);
+      const expectedAmt = lCand.num * effectiveRate;
+      for (const aCand of allNumbers) {
+        if (aCand === lCand) continue;
+        if (aCand.num <= lCand.num) continue; // Amount is ALWAYS larger than Litres (since Price/L > ₹1)
+        const err = Math.abs(expectedAmt - aCand.num);
+        if (err <= 5) {
+          if (!bestPair || err < bestPair.err) {
+            bestPair = { litres: lCand.num, amount: aCand.num, err };
+          }
+        }
       }
+    }
+
+    if (bestPair) {
       return {
         isMeterPhoto: true,
-        detectedLitres: vol.toFixed(2),
-        detectedAmount: amtStr,
+        detectedLitres: bestPair.litres.toFixed(2),
+        detectedAmount: bestPair.amount.toFixed(2),
         rawText,
       };
     }
   }
 
-  // Require at least 2 decimal readings (Amount + Volume) OR meter keywords + decimal to confirm Dispenser display
-  const cleanDecimals = decimalCandidates.filter((c) => !isDensityNoise(c.num));
+  // Filter out Density (700.0–900.0 1-decimal) and Rate (~effectiveRate) before fallbacks
+  const cleanDecimals = decimalCandidates.filter((c) => {
+    if (isLikelyDensity(c.raw, c.num, explicitDensity)) return false;
+    if (effectiveRate && Math.abs(c.num - effectiveRate) <= 0.5) return false;
+    return true;
+  });
+
   if (!hasMeterKeywords && cleanDecimals.length < 2) {
     return {
       isMeterPhoto: false,
@@ -200,62 +237,68 @@ export function analyzeDispenserMeterOcr(
     };
   }
 
-  // 2. Match Amount ≈ Litres × Rate if known fuel price is configured
-  if (knownRate && knownRate > 10 && cleanDecimals.length >= 2) {
-    const nonRate = cleanDecimals.filter((c) => Math.abs(c.num - knownRate) > 0.5);
-    for (const qty of nonRate) {
-      if (qty.num > 3000) continue;
-      const expectedSale = qty.num * knownRate;
-      const saleMatch = nonRate.find(
-        (sale) =>
-          sale !== qty &&
-          sale.num > qty.num &&
-          Math.abs(sale.num - expectedSale) <= Math.max(5, expectedSale * 0.03)
-      );
-      if (saleMatch) {
-        return {
-          isMeterPhoto: true,
-          detectedLitres: qty.num.toFixed(2),
-          detectedAmount: saleMatch.num.toFixed(2),
-          rawText,
-        };
+  // --- PRIORITY 2: Top-to-Bottom Main Dispenser Pair (Top = Amount, Second = smaller Volume L) ---
+  // Look at any 2 clean decimals where top/large is Amount and smaller is Volume (with realistic ₹50–₹200/L ratio)
+  if (cleanDecimals.length >= 2) {
+    for (let i = 0; i < cleanDecimals.length; i++) {
+      for (let j = i + 1; j < cleanDecimals.length; j++) {
+        const larger = Math.max(cleanDecimals[i].num, cleanDecimals[j].num);
+        const smaller = Math.min(cleanDecimals[i].num, cleanDecimals[j].num);
+        if (smaller <= 0 || smaller > 1500) continue;
+        const impliedRate = larger / smaller;
+        if (impliedRate >= 50 && impliedRate <= 200) {
+          return {
+            isMeterPhoto: true,
+            detectedLitres: smaller.toFixed(2),
+            detectedAmount: larger.toFixed(2),
+            rawText,
+          };
+        }
       }
     }
   }
 
-  // 3. Top-to-bottom dispenser pair: Top large decimal = Amount (₹), second decimal = Volume (L)
-  // Validated by realistic implied fuel rate (₹50 - ₹200 / L)
-  for (let i = 0; i < cleanDecimals.length; i++) {
-    const topAmt = cleanDecimals[i].num;
-    for (let j = i + 1; j < cleanDecimals.length; j++) {
-      const vol = cleanDecimals[j].num;
-      if (vol <= 0 || vol > 3000 || topAmt <= vol) continue;
-      const impliedRate = topAmt / vol;
-      if (impliedRate >= 50 && impliedRate <= 200) {
-        return {
-          isMeterPhoto: true,
-          detectedLitres: vol.toFixed(2),
-          detectedAmount: topAmt.toFixed(2),
-          rawText,
-        };
-      }
+  // --- PRIORITY 3: Label-Anchored Volume (L) Fallback (When Amount was cropped/unreadable) ---
+  const volLabelMatch =
+    normalized.match(/(\d+\.\d{1,3})[^\n]{0,12}\n[^\n]*(?:VOLUME|VOL\b|LITRES?|LTR)/i) ||
+    normalized.match(/(?:VOLUME|VOL\b|LITRES?|LTR)[^\d]{0,18}(\d+\.\d{1,3})/i) ||
+    normalized.match(/(\d+\.\d{1,3})\s*(?:L|LTR|LITRES?)\b/i);
+
+  const amtLabelMatch =
+    normalized.match(/(\d+\.\d{2})[^\n]{0,12}\n[^\n]*(?:AMOUNT|AMT|SALE)/i) ||
+    normalized.match(/(?:AMOUNT|AMT|SALE|RS)[^\d]{0,18}(\d+\.\d{2})/i);
+  const labeledAmt = amtLabelMatch?.[1] ? parseFloat(amtLabelMatch[1]) : null;
+
+  if (volLabelMatch?.[1]) {
+    const vol = parseFloat(volLabelMatch[1]);
+    const token = volLabelMatch[1];
+    const notDensity = !isLikelyDensity(token, vol, explicitDensity);
+    const notRate = !effectiveRate || Math.abs(vol - effectiveRate) > 0.5;
+    const notAmount = labeledAmt === null || Math.abs(vol - labeledAmt) > 0.5;
+    // Never put an unverified Amount-sized number (> 1500) into LITRES
+    if (Number.isFinite(vol) && vol >= 0.2 && vol <= 1500 && notDensity && notRate && notAmount) {
+      return {
+        isMeterPhoto: true,
+        detectedLitres: vol.toFixed(2),
+        detectedAmount: labeledAmt !== null ? labeledAmt.toFixed(2) : null,
+        rawText,
+      };
     }
   }
 
+  // Last-resort single clean decimal when meter labels exist (strictly <= 1500 and not Density/Rate/Amount)
   if (hasMeterKeywords && cleanDecimals.length > 0) {
-    const nonRate =
-      knownRate && knownRate > 10
-        ? cleanDecimals.filter((c) => Math.abs(c.num - knownRate) > 0.5)
-        : cleanDecimals;
-    const target = nonRate.find((c) => c.num <= 3000) || cleanDecimals[0];
-    return {
-      isMeterPhoto: true,
-      detectedLitres: target.num.toFixed(2),
-      detectedAmount: amtLabelMatch?.[1]
-        ? parseFloat(amtLabelMatch[1]).toFixed(2)
-        : null,
-      rawText,
-    };
+    const candidatesUnderCap = cleanDecimals
+      .filter((c) => c.num <= 1500 && (labeledAmt === null || c.num < labeledAmt))
+      .sort((a, b) => a.num - b.num);
+    if (candidatesUnderCap.length > 0) {
+      return {
+        isMeterPhoto: true,
+        detectedLitres: candidatesUnderCap[0].num.toFixed(2),
+        detectedAmount: labeledAmt !== null ? labeledAmt.toFixed(2) : null,
+        rawText,
+      };
+    }
   }
 
   return {
