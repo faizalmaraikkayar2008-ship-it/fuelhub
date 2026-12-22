@@ -1,22 +1,24 @@
 {
-  "name": "Fuel Hub",
-  "short_name": "Fuel Hub",
-  "description": "Universal plug-and-play petrol pump shift management app",
+  "name": "Arivex Studio",
+  "short_name": "Arivex",
+  "description": "Arivex Studio — Web & App Development, AI Video Generation, Video Editing & Photo Editing",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#560B0B",
-  "theme_color": "#560B0B",
+  "background_color": "#050505",
+  "theme_color": "#D4AF37",
+  "orientation": "any",
+  "categories": ["business", "design", "productivity"],
   "icons": [
     {
-      "src": "/fuelhub-logo.png",
+      "src": "logo.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/fuelhub-logo.png",
+      "src": "logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

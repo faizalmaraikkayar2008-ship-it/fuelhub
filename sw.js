@@ -1,56 +1,78 @@
-const CACHE_NAME = 'fuel-hub-v6';
+/**
+ * Arivex Studio — Offline-Ready Service Worker (PWABuilder Compliant)
+ */
 
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
+const CACHE_NAME = "arivex-studio-v1";
+const PRECACHE_ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./data.js",
+  "./script.js",
+  "./manifest.json",
+  "./logo.png",
+  "./404.html"
+];
+
+// Install: pre-cache core app shell
+self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) =>
-        cache
-          .addAll(['/', '/index.html', '/fuelhub-logo.png', '/manifest.json'])
-          .catch(() => {})
-      )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
+  self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+// Activate: remove outdated caches immediately
+self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+// Fetch: offline-capable strategy (never caches FormSubmit POSTs)
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
 
-  // Network-first for HTML navigations so deployments never serve stale JS/CSS hashes
-  if (event.request.mode === 'navigate') {
+  const url = new URL(request.url);
+  if (url.hostname.includes("formsubmit.co")) return;
+
+  // Navigation requests: network-first with cached index.html fallback
+  if (request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request)
+      fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match("./index.html"))
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      });
-    })
-  );
+  // Same-origin static assets: stale-while-revalidate
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
+      })
+    );
+  }
 });
