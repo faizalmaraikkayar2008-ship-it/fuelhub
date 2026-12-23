@@ -27,8 +27,21 @@ const ICONS = {
   aperture: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="14.31" y1="8" x2="20.05" y2="17.94"/><line x1="9.69" y1="8" x2="21.17" y2="8"/><line x1="7.38" y1="12" x2="13.12" y2="2.06"/><line x1="9.69" y1="16" x2="3.95" y2="6.06"/><line x1="14.31" y1="16" x2="2.83" y2="16"/><line x1="16.62" y1="12" x2="10.88" y2="21.94"/></svg>`,
   folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m9 13 3-3 3 3"/></svg>`,
   "more-vertical": `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>`,
-  download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+  download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+  eye: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  "eye-off": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`,
+  sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`,
+  moon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  image: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>`,
+  layout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  presentation: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+  trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+  pen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><circle cx="11" cy="11" r="2"/></svg>`
 };
+
+const THEME_STORAGE_KEY = "arivex_theme";
 
 const VIEW_ORDER = ["home", "services", "portfolio", "team", "contact"];
 const VIEW_STORAGE_KEY = "arivex_active_view";
@@ -57,6 +70,15 @@ const I18N = {
     navContact: "Contact",
     settingsTitle: "Settings",
     languageLabel: "Language",
+    themeLabel: "Theme",
+    darkMode: "Dark",
+    lightMode: "Light",
+    aboutTitle: "About Arivex Studio",
+    visionLabel: "Vision",
+    visionText: "To empower businesses, creators, and students with next-generation websites, apps, and AI-powered visual storytelling",
+    missionLabel: "Mission",
+    missionText: "Delivering innovative, high-converting digital products, software solutions, and creative media under one roof",
+    unlockingAdmin: "Unlocking Admin Mode...",
     qrTitle: "Website QR Code",
     downloadQr: "Download QR",
     adminAccess: "Admin Access",
@@ -124,6 +146,36 @@ const I18N = {
         title: "Photo Editing",
         desc: "Editorial retouching, luxury product compositing, and studio-grade color finishing.",
         highlights: ["Portrait Retouching", "Product Compositing", "Tone Grading"]
+      },
+      "thumbnail-design": {
+        title: "Thumbnail Design",
+        desc: "Scroll-stopping YouTube and social thumbnails crafted for maximum click-through rate and visual punch.",
+        highlights: ["YouTube Thumbnails", "A/B Concepts", "High-CTR Visuals"]
+      },
+      "landing-pages": {
+        title: "Landing Pages",
+        desc: "Sleek, fast-loading campaign and product pages engineered to convert visitors into paying clients.",
+        highlights: ["High-Converting Layouts", "Speed Optimized", "Lead Capture Flows"]
+      },
+      "website-redesign": {
+        title: "Website Redesign",
+        desc: "Transforming outdated websites into modern, luxury, mobile-responsive digital experiences.",
+        highlights: ["UI/UX Modernization", "Mobile Upgrade", "Performance Boost"]
+      },
+      "pitch-decks": {
+        title: "PPT & Pitch Decks",
+        desc: "Investor-ready presentations and business decks with sharp storytelling, charts, and cohesive branding.",
+        highlights: ["Investor Pitch Decks", "Academic & Corporate PPT", "Custom Slide Systems"]
+      },
+      "hackathon-projects": {
+        title: "Hackathon Projects",
+        desc: "Complete software and app prototypes built rapidly for hackathons, demos, and student showcases.",
+        highlights: ["Software & App Solutions", "Live Working Demos", "Demo Pitch Support"]
+      },
+      "logo-design": {
+        title: "Logo Design",
+        desc: "Memorable, scalable brand marks and visual identities designed to stand out across digital and print.",
+        highlights: ["Custom Brand Marks", "Dark & Light Variants", "Vector & PNG Files"]
       }
     },
     roles: {
@@ -171,6 +223,15 @@ const I18N = {
     navContact: "தொடர்புக்கு",
     settingsTitle: "அமைப்புகள்",
     languageLabel: "மொழி",
+    themeLabel: "தீம்",
+    darkMode: "டார்க்",
+    lightMode: "லைட்",
+    aboutTitle: "Arivex Studio பற்றி",
+    visionLabel: "நோக்கம் (Vision)",
+    visionText: "நிறுவனங்கள், படைப்பாளர்கள் மற்றும் மாணவர்களுக்கு நவீன இணையதளங்கள், செயலிகள் மற்றும் AI காட்சி கதைசொல்லல் மூலம் வலுச்சேர்ப்பது",
+    missionLabel: "பணி (Mission)",
+    missionText: "புதுமையான, அதிக மாற்றம் தரும் டிஜிட்டல் தயாரிப்புகள், மென்பொருள் தீர்வுகள் மற்றும் படைப்பாற்றல் ஊடகங்களை ஒரே கூரையின் கீழ் வழங்குவது",
+    unlockingAdmin: "நிர்வாக முறை திறக்கிறது...",
     qrTitle: "இணையதள QR குறியீடு",
     downloadQr: "QR பதிவிறக்கு",
     adminAccess: "நிர்வாக அணுகல்",
@@ -238,6 +299,36 @@ const I18N = {
         title: "ஃபோட்டோ எடிட்டிங்",
         desc: "தொழில்முறை புகைப்படச் சீரமைப்பு, தயாரிப்பு வடிவமைப்பு மற்றும் ஸ்டுடியோ தர வண்ண மெருகூட்டல்.",
         highlights: ["போர்ட்ரெய்ட் ரீடச்சிங்", "தயாரிப்பு வடிவமைப்பு", "வண்ண மெருகூட்டல்"]
+      },
+      "thumbnail-design": {
+        title: "தம்ப்நெயில் வடிவமைப்பு",
+        desc: "அதிக கிளிக்குகளைப் பெறும் YouTube மற்றும் சமூக ஊடக தம்ப்நெயில் வடிவமைப்புகள்.",
+        highlights: ["YouTube தம்ப்நெயில்", "A/B வடிவமைப்பு", "உயர் CTR காட்சிகள்"]
+      },
+      "landing-pages": {
+        title: "லேண்டிங் பக்கங்கள்",
+        desc: "பார்வையாளர்களை வாடிக்கையாளர்களாக மாற்றும் வேகமான, நவீன பிரச்சார இணையப் பக்கங்கள்.",
+        highlights: ["உயர் மாற்ற வடிவமைப்பு", "வேகமான செயல்திறன்", "லீட் சேகரிப்பு"]
+      },
+      "website-redesign": {
+        title: "இணையதள மறுவடிவமைப்பு",
+        desc: "பழைய இணையதளங்களை நவீன, மொபைல்-நட்பு ஆடம்பர அனுபவங்களாக மாற்றுகிறோம்.",
+        highlights: ["UI/UX புதுப்பிப்பு", "மொபைல் மேம்பாடு", "வேக மேம்பாடு"]
+      },
+      "pitch-decks": {
+        title: "PPT & பிட்ச் டெக்",
+        desc: "முதலீட்டாளர் மற்றும் வணிக விளக்கக்காட்சிகளைத் தெளிவான கதைசொல்லலுடன் வடிவமைக்கிறோம்.",
+        highlights: ["பிட்ச் டெக்குகள்", "நிறுவன PPT", "தனிப்பயன் ஸ்லைடுகள்"]
+      },
+      "hackathon-projects": {
+        title: "ஹேக்கத்தான் திட்டங்கள்",
+        desc: "ஹேக்கத்தான் மற்றும் மாணவர் காட்சிகளுக்கான முழுமையான மென்பொருள் & செயலி தீர்வுகள்.",
+        highlights: ["மென்பொருள் & செயலி தீர்வுகள்", "நேரடி டெமோக்கள்", "பிட்ச் ஆதரவு"]
+      },
+      "logo-design": {
+        title: "லோகோ வடிவமைப்பு",
+        desc: "டிஜிட்டல் மற்றும் அச்சு ஊடகங்களில் தனித்து நிற்கும் நினைவுகூரக்கூடிய பிராண்ட் சின்னங்கள்.",
+        highlights: ["தனிப்பயன் லோகோ", "டார்க் & லைட் பதிப்புகள்", "வெக்டர் & PNG"]
       }
     },
     roles: {
@@ -486,7 +577,19 @@ function initAdminAccess() {
     if (entered === getAdminPasscode()) {
       if (errorEl) errorEl.textContent = "";
       if (passInput) passInput.value = "";
-      setAdminMode(true);
+      // Smooth 1-second refresh/transition animation before unlocking Admin Mode
+      const overlay = document.getElementById("adminTransitionOverlay");
+      if (overlay) {
+        overlay.hidden = false;
+        overlay.setAttribute("aria-hidden", "false");
+        setTimeout(() => {
+          overlay.hidden = true;
+          overlay.setAttribute("aria-hidden", "true");
+          setAdminMode(true);
+        }, 1000);
+      } else {
+        setAdminMode(true);
+      }
     } else {
       if (errorEl) errorEl.textContent = t("wrongPasscode");
       if (passInput) passInput.value = "";
@@ -647,6 +750,86 @@ function initContactEditor() {
 }
 
 /* ============================================================
+   PASSWORD SHOW / HIDE EYE TOGGLE & LUXURY TOAST
+   ============================================================ */
+function initPasswordEyeToggles() {
+  document.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-toggle-pass");
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.setAttribute("aria-pressed", String(!showing));
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      btn.innerHTML = showing ? ICONS.eye : ICONS["eye-off"];
+    });
+  });
+}
+
+let toastTimer = null;
+function showInquiryToast(message, isError = false) {
+  const toast = document.getElementById("inquiryToast");
+  const textEl = document.getElementById("inquiryToastText");
+  if (!toast || !textEl) return;
+  textEl.textContent = message;
+  toast.classList.toggle("is-error", isError);
+  toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 4200);
+}
+
+/* ============================================================
+   DARK / LIGHT THEME TOGGLE & DYNAMIC LOGO SWITCHING
+   ============================================================ */
+function applyTheme(mode) {
+  const theme = mode === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* ignore */ }
+
+  document.querySelectorAll(".theme-opt").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-theme-mode") === theme);
+  });
+
+  // Switch navbar & footer logos dynamically (with graceful fallback to logo.png)
+  const logoSrc = theme === "light" ? "logo-light.png" : "logo-dark.png";
+  document.querySelectorAll(".js-brand-logo").forEach((img) => {
+    img.dataset.fb = "";
+    img.setAttribute("src", logoSrc);
+  });
+}
+
+function initThemeSwitcher() {
+  document.querySelectorAll(".theme-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyTheme(btn.getAttribute("data-theme-mode"));
+    });
+  });
+
+  let saved = "dark";
+  try { saved = localStorage.getItem(THEME_STORAGE_KEY) || "dark"; } catch { /* ignore */ }
+  applyTheme(saved);
+}
+
+/* ============================================================
+   SYNC CONTACT SERVICE DROPDOWN WITH ALL 10 SERVICES
+   ============================================================ */
+function populateServiceSelect() {
+  const select = document.getElementById("serviceSelect");
+  if (!select) return;
+  const previous = select.value;
+  const optionsHtml = SERVICES.map((service) => {
+    const loc = (I18N[currentLang] && I18N[currentLang].services[service.id]) || null;
+    const label = loc ? loc.title : service.title;
+    return `<option value="${service.title}">${label}</option>`;
+  }).join("");
+  select.innerHTML = `<option value="" disabled ${previous ? "" : "selected"}>${t("formChooseService")}</option>${optionsHtml}`;
+  if (previous) select.value = previous;
+}
+
+/* ============================================================
    LANGUAGE & SETTINGS PANEL
    ============================================================ */
 function applyLanguage(lang) {
@@ -684,6 +867,7 @@ function applyLanguage(lang) {
   setPh("projDesc", t("phProjDesc"));
 
   renderServices();
+  populateServiceSelect();
   renderFilterTabs();
   renderPortfolioContent();
   renderTeam();
@@ -1981,10 +2165,12 @@ function initContactForm() {
 
       if (!response.ok) throw new Error("FormSubmit request failed");
       feedback.textContent = t("inquirySuccess");
+      showInquiryToast(t("inquirySuccess"), false);
       form.reset();
     } catch {
       feedback.classList.add("error");
       feedback.textContent = t("inquiryError");
+      showInquiryToast(t("inquiryError"), true);
     } finally {
       if (submitBtn) submitBtn.disabled = false;
       if (btnTextSpan) btnTextSpan.textContent = t("sendInquiry");
@@ -2009,6 +2195,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initContactEditor();
   initContactForm();
   initSettingsMenu();
+  initThemeSwitcher();
+  initPasswordEyeToggles();
   initWebsiteQrCode();
   initAdminAccess();
   initHomeLiquidShader();

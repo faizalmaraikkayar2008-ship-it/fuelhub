@@ -879,6 +879,427 @@ code {
   width: 100%;
 }
 
+.theme-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 200ms ease, color 200ms ease;
+}
+
+.theme-opt .mini-icon {
+  display: inline-flex;
+}
+
+.theme-opt svg {
+  width: 14px;
+  height: 14px;
+}
+
+.theme-opt:hover {
+  color: var(--text-primary);
+}
+
+.theme-opt.active {
+  background: var(--gold-gradient);
+  color: #090806;
+}
+
+/* About Arivex Studio (Vision & Mission) inside Settings */
+.about-title {
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+.about-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+}
+
+.about-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.about-tag {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-mid);
+}
+
+.about-text {
+  font-size: 0.74rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+/* Passcode Input with Eye Toggle */
+.pass-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pass-field-wrap input {
+  padding-right: 38px !important;
+}
+
+.pass-eye-btn {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 200ms ease, background 200ms ease;
+}
+
+.pass-eye-btn:hover {
+  color: var(--gold-light);
+  background: rgba(212, 175, 55, 0.12);
+}
+
+.pass-eye-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 1-Second Smooth Admin Unlock Transition Overlay */
+.admin-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 4, 6, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: adminOverlayFade 1s ease forwards;
+}
+
+@keyframes adminOverlayFade {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.admin-transition-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-transition-ring {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(212, 175, 55, 0.22);
+  border-top-color: #f8e2a0;
+  animation: adminSpin 0.8s linear infinite;
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.3);
+}
+
+@keyframes adminSpin {
+  to { transform: rotate(360deg); }
+}
+
+.admin-transition-text {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--gold-light);
+}
+
+/* Luxury Confirmation Toast Alert */
+.inquiry-toast {
+  position: fixed;
+  top: calc(var(--nav-height) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 480;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 22px;
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.96);
+  border: 1.5px solid rgba(212, 175, 55, 0.65);
+  color: var(--gold-light);
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 18px 46px -14px rgba(0, 0, 0, 0.85), 0 0 24px -8px rgba(212, 175, 55, 0.45);
+  backdrop-filter: blur(18px);
+  max-width: min(92vw, 480px);
+  text-align: center;
+  animation: toastSlideIn 320ms var(--ease-cinematic) both;
+}
+
+.inquiry-toast.is-error {
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fecaca;
+}
+
+.toast-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.toast-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ============================================================
+   LIGHT MODE — LUXURY WHITE & GOLD THEME
+   ============================================================ */
+html[data-theme="light"] {
+  --bg-obsidian: #faf7f0;
+  --bg-deep: #f2ede1;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fdfbf7;
+
+  --border-subtle: rgba(18, 17, 13, 0.11);
+  --border-gold-soft: rgba(176, 130, 22, 0.36);
+  --border-gold-strong: rgba(160, 114, 14, 0.72);
+
+  --gold-light: #8f650b;
+  --gold-mid: #b68618;
+  --gold-deep: #7a5408;
+  --gold-gradient: linear-gradient(135deg, #c99a24 0%, #a87810 55%, #875c07 100%);
+  --gold-gradient-hover: linear-gradient(135deg, #d7a82e 0%, #b98614 55%, #96680a 100%);
+
+  --text-primary: #14120e;
+  --text-secondary: #4e493e;
+  --text-muted: #766f61;
+}
+
+html[data-theme="light"] body {
+  background: #faf7f0;
+  color: #14120e;
+}
+
+html[data-theme="light"] .app-topbar,
+html[data-theme="light"] .app-bottom-nav {
+  background: rgba(252, 250, 245, 0.92);
+  border-color: rgba(176, 130, 22, 0.22);
+}
+
+html[data-theme="light"] .desktop-nav {
+  background: rgba(20, 18, 14, 0.04);
+  border-color: rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .desktop-nav-link.active,
+html[data-theme="light"] .app-tab.active {
+  color: #7c5607;
+  background: rgba(182, 134, 24, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(182, 134, 24, 0.4);
+}
+
+html[data-theme="light"] .settings-btn {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(182, 134, 24, 0.42);
+  color: #8f650b;
+}
+
+html[data-theme="light"] .settings-panel {
+  background: rgba(255, 253, 248, 0.98);
+  border-color: rgba(182, 134, 24, 0.36);
+  box-shadow: 0 24px 54px -16px rgba(20, 18, 14, 0.18);
+}
+
+html[data-theme="light"] .settings-header,
+html[data-theme="light"] .settings-divider,
+html[data-theme="light"] .admin-inbox-section,
+html[data-theme="light"] .admin-pass-form {
+  border-color: rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .lang-switch {
+  background: rgba(20, 18, 14, 0.05);
+  border-color: rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .lang-opt.active,
+html[data-theme="light"] .theme-opt.active,
+html[data-theme="light"] .btn-gold,
+html[data-theme="light"] .filter-tab.active {
+  color: #ffffff;
+}
+
+html[data-theme="light"] .about-card {
+  background: rgba(182, 134, 24, 0.06);
+  border-color: rgba(182, 134, 24, 0.28);
+}
+
+html[data-theme="light"] .home-liquid-canvas {
+  filter: invert(0.92) hue-rotate(180deg) saturate(1.25) brightness(1.06);
+}
+
+html[data-theme="light"] .home-liquid-vignette {
+  background: radial-gradient(ellipse at 50% 50%, rgba(250, 247, 240, 0.22) 25%, rgba(250, 247, 240, 0.78) 100%);
+}
+
+html[data-theme="light"] .hero-3d-title {
+  background: linear-gradient(110deg, #7c5607 0%, #c4931d 30%, #1a1610 52%, #b68618 76%, #7c5607 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(176, 130, 22, 0.28));
+}
+
+html[data-theme="light"] .hero-3d-title::after {
+  opacity: 0.18;
+}
+
+html[data-theme="light"] .view-services,
+html[data-theme="light"] .view-portfolio,
+html[data-theme="light"] .view-team,
+html[data-theme="light"] .view-contact {
+  background: #faf7f0;
+}
+
+html[data-theme="light"] .service-card {
+  --card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(247, 242, 230, 0.96) 100%);
+  --card-border: rgba(182, 134, 24, 0.36);
+  --card-accent: #8f650b;
+  --card-icon-bg: rgba(182, 134, 24, 0.14);
+  --card-glow: rgba(182, 134, 24, 0.22);
+  --holo-tint: rgba(212, 175, 55, 0.26);
+  box-shadow: 0 18px 42px -22px rgba(20, 18, 14, 0.14);
+}
+
+html[data-theme="light"] .service-title {
+  color: #14120e;
+}
+
+html[data-theme="light"] .service-desc,
+html[data-theme="light"] .service-list li {
+  color: #464136;
+}
+
+html[data-theme="light"] .service-list {
+  border-top-color: rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .portfolio-empty,
+html[data-theme="light"] .portfolio-card,
+html[data-theme="light"] .contact-shell,
+html[data-theme="light"] .footer-compact,
+html[data-theme="light"] .modal-dialog {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(182, 134, 24, 0.3);
+  box-shadow: 0 22px 50px -24px rgba(20, 18, 14, 0.16);
+}
+
+html[data-theme="light"] .empty-title,
+html[data-theme="light"] .team-name,
+html[data-theme="light"] .channel-value,
+html[data-theme="light"] .portfolio-title {
+  color: #14120e;
+}
+
+html[data-theme="light"] .team-card-inner,
+html[data-theme="light"] .team-card:hover .team-card-inner {
+  background: linear-gradient(165deg, #ffffff 0%, #f5f0e4 100%);
+}
+
+html[data-theme="light"] .team-crest {
+  background: linear-gradient(145deg, rgba(212, 175, 55, 0.18), #ffffff);
+}
+
+html[data-theme="light"] .team-crest-icon {
+  background: #ffffff;
+}
+
+html[data-theme="light"] .channel-card {
+  background: rgba(250, 246, 236, 0.92);
+  border-color: rgba(182, 134, 24, 0.32);
+}
+
+html[data-theme="light"] .channel-card:hover {
+  background: rgba(212, 175, 55, 0.14);
+}
+
+html[data-theme="light"] .form-group input,
+html[data-theme="light"] .form-group select,
+html[data-theme="light"] .form-group textarea,
+html[data-theme="light"] .admin-unlock-form input,
+html[data-theme="light"] .admin-email-form input,
+html[data-theme="light"] .admin-pass-form input,
+html[data-theme="light"] .contact-editor {
+  background: #ffffff;
+  border-color: rgba(20, 18, 14, 0.16);
+  color: #14120e;
+}
+
+html[data-theme="light"] .form-group select option {
+  background: #ffffff;
+  color: #14120e;
+}
+
+html[data-theme="light"] .filter-tab {
+  background: #ffffff;
+  border-color: rgba(20, 18, 14, 0.14);
+  color: #464136;
+}
+
+html[data-theme="light"] .inquiry-toast {
+  background: rgba(255, 253, 248, 0.98);
+  color: #7c5607;
+  box-shadow: 0 18px 40px -14px rgba(20, 18, 14, 0.22);
+}
+
+html[data-theme="light"] .admin-transition-overlay {
+  background: rgba(250, 247, 240, 0.92);
+}
+
+html[data-theme="light"] .inbox-item {
+  background: rgba(20, 18, 14, 0.03);
+  border-color: rgba(20, 18, 14, 0.1);
+}
+
+html[data-theme="light"] .inbox-item.unread {
+  background: rgba(212, 175, 55, 0.12);
+  border-color: rgba(182, 134, 24, 0.5);
+}
+
 .mobile-lang-row {
   display: flex;
   align-items: center;
@@ -1251,8 +1672,8 @@ code {
 
 .services-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
   perspective: 1400px;
 }
 

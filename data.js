@@ -16,8 +16,12 @@ const AGENCY_CONFIG = {
   instagramUrl: "https://instagram.com/your_instagram_id",
   instagramHandle: "@your_instagram_id",
   // Default email receiving FormSubmit inquiry notifications (editable in Admin Mode)
-  notifyEmail: "your-email@gmail.com",
-  availability: "Available for Projects"
+  notifyEmail: "arivexstudio@gmail.com",
+  availability: "Available for Projects",
+  vision:
+    "To empower businesses, creators, and students with next-generation websites, apps, and AI-powered visual storytelling",
+  mission:
+    "Delivering innovative, high-converting digital products, software solutions, and creative media under one roof"
 };
 
 const SERVICES = [
@@ -56,6 +60,60 @@ const SERVICES = [
       "Editorial retouching, luxury product compositing, and studio-grade color finishing.",
     highlights: ["Portrait Retouching", "Product Compositing", "Tone Grading"],
     icon: "aperture"
+  },
+  {
+    id: "thumbnail-design",
+    title: "Thumbnail Design",
+    category: "Photo Editing",
+    description:
+      "Scroll-stopping YouTube and social thumbnails crafted for maximum click-through rate and visual punch.",
+    highlights: ["YouTube Thumbnails", "A/B Concepts", "High-CTR Visuals"],
+    icon: "image"
+  },
+  {
+    id: "landing-pages",
+    title: "Landing Pages",
+    category: "Websites & Apps",
+    description:
+      "Sleek, fast-loading campaign and product pages engineered to convert visitors into paying clients.",
+    highlights: ["High-Converting Layouts", "Speed Optimized", "Lead Capture Flows"],
+    icon: "layout"
+  },
+  {
+    id: "website-redesign",
+    title: "Website Redesign",
+    category: "Websites & Apps",
+    description:
+      "Transforming outdated websites into modern, luxury, mobile-responsive digital experiences.",
+    highlights: ["UI/UX Modernization", "Mobile Upgrade", "Performance Boost"],
+    icon: "refresh"
+  },
+  {
+    id: "pitch-decks",
+    title: "PPT & Pitch Decks",
+    category: "Websites & Apps",
+    description:
+      "Investor-ready presentations and business decks with sharp storytelling, charts, and cohesive branding.",
+    highlights: ["Investor Pitch Decks", "Academic & Corporate PPT", "Custom Slide Systems"],
+    icon: "presentation"
+  },
+  {
+    id: "hackathon-projects",
+    title: "Hackathon Projects",
+    category: "Websites & Apps",
+    description:
+      "Complete software and app prototypes built rapidly for hackathons, demos, and student showcases.",
+    highlights: ["Software & App Solutions", "Live Working Demos", "Demo Pitch Support"],
+    icon: "trophy"
+  },
+  {
+    id: "logo-design",
+    title: "Logo Design",
+    category: "Photo Editing",
+    description:
+      "Memorable, scalable brand marks and visual identities designed to stand out across digital and print.",
+    highlights: ["Custom Brand Marks", "Dark & Light Variants", "Vector & PNG Files"],
+    icon: "pen"
   }
 ];
 

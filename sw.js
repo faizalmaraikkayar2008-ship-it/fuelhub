@@ -2,7 +2,7 @@
  * Arivex Studio — Offline-Ready Service Worker (PWABuilder Compliant)
  */
 
-const CACHE_NAME = "arivex-studio-v1";
+const CACHE_NAME = "arivex-studio-v2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,8 @@ const PRECACHE_ASSETS = [
   "./script.js",
   "./manifest.json",
   "./logo.png",
+  "./logo-dark.png",
+  "./logo-light.png",
   "./404.html"
 ];
 

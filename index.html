@@ -40,11 +40,12 @@
     <div class="container app-topbar-inner">
       <a href="#home" class="brand" data-view-target="home" aria-label="Arivex Studio Home">
         <img
-          src="logo.png"
+          src="logo-dark.png"
           alt="Arivex Studio Logo"
-          class="brand-logo-img"
+          class="brand-logo-img js-brand-logo"
           width="40"
           height="40"
+          onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}"
         />
         <span class="brand-name">Arivex <span class="gold-text">Studio</span></span>
       </a>
@@ -87,7 +88,41 @@
 
             <div class="settings-divider"></div>
 
-            <!-- b) Scannable Website QR Code -->
+            <!-- b) Theme Toggle (Dark Mode / Light Mode) -->
+            <div class="settings-group">
+              <span class="settings-label" data-i18n="themeLabel">Theme</span>
+              <div class="lang-switch theme-switch" role="group" aria-label="Theme switcher">
+                <button type="button" class="theme-opt active" data-theme-mode="dark">
+                  <span class="mini-icon" data-icon="moon" aria-hidden="true"></span>
+                  <span data-i18n="darkMode">Dark</span>
+                </button>
+                <button type="button" class="theme-opt" data-theme-mode="light">
+                  <span class="mini-icon" data-icon="sun" aria-hidden="true"></span>
+                  <span data-i18n="lightMode">Light</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <!-- c) About Arivex Studio (Vision & Mission) -->
+            <div class="settings-group about-section">
+              <span class="settings-label about-title" data-i18n="aboutTitle">About Arivex Studio</span>
+              <div class="about-card">
+                <div class="about-block">
+                  <span class="about-tag" data-i18n="visionLabel">Vision</span>
+                  <p class="about-text" data-i18n="visionText">To empower businesses, creators, and students with next-generation websites, apps, and AI-powered visual storytelling</p>
+                </div>
+                <div class="about-block">
+                  <span class="about-tag" data-i18n="missionLabel">Mission</span>
+                  <p class="about-text" data-i18n="missionText">Delivering innovative, high-converting digital products, software solutions, and creative media under one roof</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-divider"></div>
+
+            <!-- d) Scannable Website QR Code -->
             <div class="settings-group qr-section">
               <span class="settings-label" data-i18n="qrTitle">Website QR Code</span>
               <div class="qr-card" id="qrContainer" aria-label="Website QR Code"></div>
@@ -104,12 +139,23 @@
             <div class="settings-group" id="adminLockBox">
               <span class="settings-label" data-i18n="adminAccess">Admin Access</span>
               <form class="admin-unlock-form" id="adminUnlockForm" novalidate>
-                <input
-                  type="password"
-                  id="adminPasscodeInput"
-                  placeholder="Passcode"
-                  autocomplete="off"
-                />
+                <div class="pass-field-wrap">
+                  <input
+                    type="password"
+                    id="adminPasscodeInput"
+                    placeholder="Passcode"
+                    autocomplete="off"
+                  />
+                  <button
+                    type="button"
+                    class="pass-eye-btn"
+                    data-toggle-pass="adminPasscodeInput"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="eye" aria-hidden="true"></span>
+                  </button>
+                </div>
                 <button type="submit" class="btn btn-gold btn-xs ripple-btn">
                   <span data-i18n="unlockBtn">Unlock</span>
                 </button>
@@ -151,12 +197,23 @@
               <!-- 3. Change Admin Passcode -->
               <form class="admin-pass-form" id="adminPassForm" novalidate>
                 <label class="settings-label" for="newPasscodeInput" data-i18n="changePassLabel">Change Admin Passcode</label>
-                <input
-                  type="password"
-                  id="newPasscodeInput"
-                  placeholder="New Passcode"
-                  autocomplete="off"
-                />
+                <div class="pass-field-wrap">
+                  <input
+                    type="password"
+                    id="newPasscodeInput"
+                    placeholder="New Passcode"
+                    autocomplete="off"
+                  />
+                  <button
+                    type="button"
+                    class="pass-eye-btn"
+                    data-toggle-pass="newPasscodeInput"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <span data-icon="eye" aria-hidden="true"></span>
+                  </button>
+                </div>
                 <button type="submit" class="btn btn-outline btn-xs ripple-btn">
                   <span data-i18n="updatePassBtn">Save New Passcode</span>
                 </button>
@@ -454,11 +511,12 @@
           <footer class="footer-compact">
             <div class="footer-compact-brand">
               <img
-                src="logo.png"
+                src="logo-dark.png"
                 alt="Arivex Studio Logo"
-                class="brand-logo-img brand-logo-sm"
+                class="brand-logo-img brand-logo-sm js-brand-logo"
                 width="28"
                 height="28"
+                onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}"
               />
               <span class="brand-name brand-name-sm">Arivex <span class="gold-text">Studio</span></span>
             </div>
@@ -630,6 +688,20 @@
       <span class="app-tab-label" data-i18n="navContact">Contact</span>
     </a>
   </nav>
+
+  <!-- Smooth 1-Second Admin Unlock Transition Overlay -->
+  <div class="admin-transition-overlay" id="adminTransitionOverlay" aria-hidden="true" hidden>
+    <div class="admin-transition-box">
+      <div class="admin-transition-ring"></div>
+      <span class="admin-transition-text" data-i18n="unlockingAdmin">Unlocking Admin Mode...</span>
+    </div>
+  </div>
+
+  <!-- Luxury Toast Confirmation Alert (Inquiry Sent / Status) -->
+  <div class="inquiry-toast" id="inquiryToast" role="alert" aria-live="assertive" hidden>
+    <span class="toast-icon" data-icon="check" aria-hidden="true"></span>
+    <span id="inquiryToastText"></span>
+  </div>
 
   <script src="data.js"></script>
   <script src="script.js"></script>
